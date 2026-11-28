@@ -102,15 +102,6 @@ module FoiAttachment::Maskable
     file_blob.update!(metadata: file_blob.metadata.except('rasterized'))
   end
 
-  def clear_conversion_metadata!
-    return unless file.attached? && file_blob&.metadata.present?
-
-    remaining = file_blob.metadata.except(*CONVERSION_NOTES)
-    return if remaining == file_blob.metadata
-
-    file_blob.update!(metadata: remaining)
-  end
-
   def html_attachment?(type = content_type, name = filename)
     return true if type == 'text/html'
     return false if name.blank?
