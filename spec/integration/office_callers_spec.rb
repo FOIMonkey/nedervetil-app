@@ -120,9 +120,8 @@ RSpec.describe 'Office files read by their callers, in the worker and here' do
 
       it 'decides the same for a spreadsheet hold' do
         attachment = instance_double(FoiAttachment, id: 1)
-        allow(attachment).to receive_message_chain(:file, :download).
-          and_return(bytes)
-        blob = instance_double(ActiveStorage::Blob, content_type: type)
+        blob = instance_double(ActiveStorage::Blob, content_type: type,
+                                                    download: bytes)
         hold = FoiAttachment::SpreadsheetHold.new(blob, {})
         here, there = both { hold.send(:looks_personal?, attachment) }
         expect(there).to eq(here)

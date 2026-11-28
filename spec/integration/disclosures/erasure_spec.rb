@@ -76,4 +76,39 @@ RSpec.describe 'Disclosures erasure' do
     expect(attachment.file).not_to be_attached
     expect(file_blob.service.exist?(file_blob.key)).to be false
   end
+
+  it 'keeps a document erased when a publisher holding an old copy resumes' do
+    stale = make_document
+    current = Disclosures::Document.find(stale.id)
+    Disclosures::Publication.new(current, user: admin).erase!
+
+    expect { Disclosures::Publication.new(stale, user: admin).publish! }.
+      to raise_error(Disclosures::Error::Refused)
+    expect(current.reload.state).to eq('withdrawn')
+    expect(current.foi_attachment.prominence).to eq('requester_only')
+  end
+
+  it 'erases a public attachment, its document pages and its raw email together' do
+    document = make_document
+    part = document.foi_attachment
+
+    expect(part.erase(editor: admin, reason: 'Remove file')).to be(true)
+    expect(part.reload).to be_erased
+    expect(part.prominence).to eq('hidden')
+    expect(part.file).not_to be_attached
+    expect(document.reload).to be_erased
+    expect(document.pages).to be_empty
+    expect(part.raw_email).to be_erased
+  end
+
+  it 'rolls back document and email erasure if the attachment audit fails' do
+    document = make_document
+    part = document.foi_attachment
+    allow(part).to receive(:log_event).and_return(false)
+
+    expect(part.erase(editor: admin, reason: 'Remove file')).to be(false)
+    expect(document.reload).to be_listed
+    expect(part.reload.file).to be_attached
+    expect(part.raw_email).not_to be_erased
+  end
 end

@@ -647,10 +647,26 @@ RSpec.describe 'In-place rule masking' do
           m.call(*args, **kwargs)
         end
 
-      with_setting(Disclosures, :review_requester_redactions, true) do
-        replacement.apply!(publish: true)
+      locks = []
+      record_lock = ->(event) do
+        sql = event.payload[:sql]
+        mode = sql[/FOR (?:NO KEY )?UPDATE/]
+        locks << [sql[/FROM "([^"]+)"/, 1], mode] if mode
+      end
+      events = ActiveSupport::Notifications
+      events.subscribed(record_lock, 'sql.active_record') do
+        with_setting(Disclosures, :review_requester_redactions, true) do
+          replacement.apply!(publish: true)
+        end
       end
 
+      apply_locks = [
+        ['info_requests', 'FOR NO KEY UPDATE'],
+        ['disclosure_documents', 'FOR UPDATE'],
+        ['foi_attachments', 'FOR UPDATE'],
+        ['attachment_management_revisions', 'FOR UPDATE']
+      ]
+      expect(locks.first(4)).to eq(apply_locks)
       expect(observed_before_state_update[:prominence]).to eq('requester_only')
       expect(observed_before_state_update[:blob_id]).not_to eq(old_blob.id)
       expect(old_blob.service.download(old_key)).to eq('Public line one.')

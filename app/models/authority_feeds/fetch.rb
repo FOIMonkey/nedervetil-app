@@ -35,9 +35,12 @@ module AuthorityFeeds
                       outcome: notice[:outcome],
                       url: notice[:url])
       end
-      counts = Store.new(feed).save_items(rows.uniq { |row| row[:dedupe_key] })
-      feed.update!(checked_at: Time.current, check_error: nil)
-      counts
+      rows.uniq! { |row| row[:dedupe_key] }
+      feed.with_lock do
+        counts = Store.new(feed).save_items(rows)
+        feed.update!(checked_at: Time.current, check_error: nil)
+        counts
+      end
     rescue Http::Failed, JSON::ParserError => e
       feed.update!(check_error: e.message.first(250))
       { error: e.message }

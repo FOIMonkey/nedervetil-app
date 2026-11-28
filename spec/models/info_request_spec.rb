@@ -1228,8 +1228,8 @@ RSpec.describe InfoRequest do
       dirs = info_request.foi_fragment_cache_directories
       expect(dirs.count).to be > 0
       dirs.each { |dir| expect(FileUtils).to receive(:rm_rf).with(dir) }
-      expect(FileUtils).to receive(:rm_rf).
-        with(RegulatorPack.request_dir(info_request.id))
+      expect(RegulatorPack).to receive(:purge_for_request!).
+        with(info_request.id)
       info_request.expire
     end
   end

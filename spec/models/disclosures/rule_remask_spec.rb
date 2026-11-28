@@ -81,6 +81,104 @@ RSpec.describe Disclosures::RuleRemask do
       end
     end
 
+    context 'when another writer acts during the remask' do
+      def before_step(step)
+        allow(described_class).to receive(step).
+          and_wrap_original do |original, *args|
+          yield
+          original.call(*args)
+        end
+      end
+
+      it 'reloads the published state before taking a file down' do
+        before_step(:hide_for_remask!) do
+          copy = Disclosures::Document.find(document.id)
+          Disclosures::Publication.new(copy, user: admin).
+            withdraw!(reason: 'Owner decision')
+        end
+        expect(remask('blue')).to include(result: :skipped,
+                                          prominence: 'requester_only')
+        expect(document.withdrawal_kind).to eq('manual')
+      end
+
+      it 'preserves a replacement that arrives between hide and masking' do
+        before_step(:remask_public_file!) do
+          FoiAttachment.find(attachment.id).replace_file!('New private copy')
+        end
+        expect(remask('blue')).to include(result: :left_private, pages: 0)
+        expect(attachment.file.download).to eq('New private copy')
+      end
+
+      it 'preserves a manual withdrawal made after rebuilding' do
+        before_step(:restore_public!) do
+          Disclosures::Document.find(document.id).withdraw!(kind: 'manual',
+                                                            reason: 'Keep down')
+        end
+        expect(remask('blue')).to include(
+          result: :left_private, prominence: 'requester_only', pages: 0
+        )
+        expect(document.withdrawal_kind).to eq('manual')
+      end
+
+      it 'leaves an erased document down' do
+        before_step(:restore_public!) do
+          copy = Disclosures::Document.find(document.id)
+          Disclosures::Publication.new(copy, user: admin).erase!
+        end
+        expect(remask('blue')).to include(
+          result: :left_private, prominence: 'requester_only', pages: 0
+        )
+        expect(document).to be_erased
+      end
+
+      it 'refuses to publish pages which were purged after the rebuild' do
+        before_step(:restore_public!) do
+          Disclosures::Document.find(document.id).purge_public_pages!
+        end
+        expect(remask('blue')).to include(
+          result: :left_private, prominence: 'requester_only', pages: 0
+        )
+      end
+
+      it 'invalidates a rebuild if the stored file was replaced' do
+        before_step(:restore_public!) do
+          FoiAttachment.find(attachment.id).replace_file!('Later private edit')
+        end
+        expect(remask('blue')).to include(result: :left_private, pages: 0)
+        expect(attachment.file.download).to eq('Later private edit')
+      end
+
+      it 'leaves a document with newly edited details down for review' do
+        before_step(:remask_public_file!) do
+          Disclosures::Document.find(document.id).update!(title: 'SecretTerm')
+        end
+        expect(remask('blue')).to include(result: :left_private, pages: 0)
+        expect(document.reload.title).to eq('SecretTerm')
+      end
+
+      it 'keeps a file with a newly recorded masking fault private' do
+        before_step(:restore_public!) do
+          part = FoiAttachment.find(attachment.id)
+          part.update!(masking_failed_at: Time.current)
+        end
+        expect(remask('blue')).to include(result: :left_private, pages: 0)
+        expect(attachment.reload).to be_masking_failed
+      end
+
+      it 'finishes quietly if request deletion removes the target document' do
+        before_step(:restore_public!) { Disclosures::Document.find(document.id).destroy! }
+        expect(described_class.apply_to_attachment!(attachment, rule('blue'))).
+          to eq(:left_private)
+        expect(attachment.reload.prominence).to eq('requester_only')
+      end
+
+      it 'finds the owning document even if the association cached nil' do
+        attachment.association(:disclosure_document).target = nil
+        expect(remask('blue')).to include(result: :republished, pages: 1)
+        expect(document.pages.pluck(:text).join).to include('[removed]')
+      end
+    end
+
     context 'when the masker reports a part it could not mask' do
       before { masker_leaves_a_part_unmasked }
 
@@ -350,6 +448,28 @@ RSpec.describe Disclosures::RuleRemask do
         prominence: 'public', hidden_because: nil,
         black_masked: true, masking_failed: false, file_masked: true
       )
+    end
+
+    it 'leaves a document created after the takedown in charge of the file' do
+      allow(described_class).to receive(:restore_public!).
+        and_wrap_original do |restore, *args|
+        document_from_attachment(attachment, by: info_request.user)
+        restore.call(*args)
+      end
+      expect(described_class.apply_to_attachment!(attachment, rule('blue'))).
+        to eq(:left_private)
+      expect(attachment.reload.prominence).to eq('requester_only')
+      expect(attachment.disclosure_document).to be_draft
+    end
+
+    it 'finishes quietly if request deletion removes the attachment' do
+      allow(described_class).to receive(:restore_public!).
+        and_wrap_original do |restore, *args|
+        FoiAttachment.find(attachment.id).destroy!
+        restore.call(*args)
+      end
+      expect(described_class.apply_to_attachment!(attachment, rule('blue'))).
+        to eq(:left_private)
     end
   end
 

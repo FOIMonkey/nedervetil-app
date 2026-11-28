@@ -6,6 +6,7 @@ class InfoRequest::RegulatorPackJob < ApplicationJob
   MASKING_RETRY_KEY = [RegulatorPack::MaskingError].to_s.freeze
 
   retry_on MailHandler::ReadRefused, wait: :polynomially_longer, attempts: 5
+  retry_on RegulatorPack::StaleBuildError, wait: 1.minute, attempts: 10
   retry_on RegulatorPack::MaskingError, wait: :polynomially_longer,
                                         attempts: MAX_MASKING_ATTEMPTS
 

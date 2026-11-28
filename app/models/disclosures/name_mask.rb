@@ -34,6 +34,7 @@ module Disclosures
       refuse_unless_redactable!(attachment, user)
 
       bytes = attachment.body
+      source_sha256 = Digest::SHA256.hexdigest(bytes)
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
       unless maskable?(attachment, format, document: document)
         raise Error::Refused,
@@ -47,8 +48,9 @@ module Disclosures
                          hide(bytes, format, user)
                        end
 
-      save_masked!(attachment, masked, user, document)
-      publish_masked!(attachment, user, document) if publish
+      doc = save_masked!(attachment, masked, user, document,
+                         source_sha256: source_sha256, publish: publish)
+      RequesterPublication.publish_or_queue!(doc, user) if publish && doc
 
       report
     end
@@ -67,18 +69,30 @@ module Disclosures
       end
     end
 
-    def save_masked!(attachment, masked, user, document)
-      attachment.replace_file!(masked)
-      attachment.update!(masked_at: Time.zone.now, masking_failed_at: nil)
-      document.log!('name_masked', user: user) if document
+    def save_masked!(attachment, masked, user, document, source_sha256:, publish:)
+      FoiAttachment.transaction do
+        doc = document || attachment.reload_disclosure_document
+        doc&.lock!
+        current = FoiAttachment.lock.find(attachment.id)
+        refuse_unless_redactable!(current, user)
+        unless editable_source?(current, doc, source_sha256)
+          raise Error::Refused, _('The attachment changed. Try again.')
+        end
+
+        current.replace_file!(masked)
+        current.update!(masked_at: Time.current, masking_failed_at: nil)
+        doc&.log!('name_masked', user: user)
+        current.make_public! if publish && !doc
+        doc
+      end
     end
 
-    def publish_masked!(attachment, user, document)
-      if document
-        RequesterPublication.publish_or_queue!(document, user)
-      else
-        attachment.make_public!
-      end
+    def editable_source?(attachment, document, expected_sha256)
+      return false if attachment.is_public?
+      return false if document&.erased? || document&.published?
+      return false unless attachment.reload_disclosure_document == document
+
+      Digest::SHA256.hexdigest(attachment.file.download) == expected_sha256
     end
 
     def hide(bytes, format, user)

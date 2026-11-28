@@ -41,6 +41,11 @@ module AuthorityFeeds
 
     private
 
+    def lock_feed!
+      super
+      feed.lock!
+    end
+
     def reader
       READERS.fetch(feed.kind).constantize.new(body, feed)
     end

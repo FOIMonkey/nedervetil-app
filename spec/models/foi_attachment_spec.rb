@@ -1193,8 +1193,11 @@ RSpec.describe FoiAttachment do
     end
 
     it 'expires the associated info_request' do
-      expect(foi_attachment.info_request).to receive(:expire)
+      path = RegulatorPack.path_for('a' * 32, info_request_id: info_request.id)
+      FileUtils.mkdir_p(path.dirname)
+      File.write(path, 'cached pack')
       subject
+      expect(path).not_to exist
     end
 
     it 'persists changes' do
@@ -1213,7 +1216,7 @@ RSpec.describe FoiAttachment do
         expect(foi_attachment).to_not receive(:log_event)
         expect(foi_attachment).to_not receive(:save!)
         expect(foi_attachment).to_not receive(:delete_cached_file!)
-        expect(foi_attachment.raw_email).to_not receive(:erase)
+        expect(foi_attachment.raw_email).to_not receive(:erase_with_attachment)
         expect(foi_attachment.info_request).to_not receive(:expire)
         subject
       end
@@ -1290,13 +1293,16 @@ RSpec.describe FoiAttachment do
 
     context 'when the raw email cannot be erased' do
       before do
-        allow(foi_attachment.raw_email).to receive(:erase).
-          and_raise(RawEmail::UnmaskedAttachmentsError)
+        allow(foi_attachment.raw_email).to receive(:erasable?).
+          and_return(false)
       end
 
       it 'does not erase the attachment' do
-        subject
-        expect(foi_attachment.reload).not_to be_erased
+        FoiAttachment.transaction do
+          expect(subject).to be(false)
+          expect(foi_attachment.reload).not_to be_erased
+          expect(foi_attachment.file).to be_attached
+        end
       end
 
       it { is_expected.to eq(false) }

@@ -61,11 +61,10 @@ class OneTimePasswordsController < ApplicationController
 
   def destroy
     return ask_to_login unless current_user
-    unless current_user.active? && !current_user.is_admin?
-      return head(:forbidden)
-    end
 
     removed = current_user.with_lock do
+      next :forbidden unless current_user.active? && !current_user.is_admin?
+
       unless current_user.valid_password?(params[:password].to_s) &&
              current_user.verify_second_factor!(params[:otp_code])
         next false
@@ -74,6 +73,8 @@ class OneTimePasswordsController < ApplicationController
       current_user.update!(otp_required_for_login: false, otp_secret: nil,
                            devise_otp_backup_codes: [], consumed_timestep: nil)
     end
+    return head(:forbidden) if removed == :forbidden
+
     unless removed
       flash.now[:error] = _('The password or code was not recognised.')
       return render :show, status: :unprocessable_content

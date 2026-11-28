@@ -21,6 +21,9 @@ module Disclosures
 
     def publish_all!(documents, user:, **_ignored)
       ActiveRecord::Base.transaction(requires_new: true) do
+        # The outer transaction retains every row lock. Take the whole
+        # document set before publishing the first attachment.
+        Document.where(id: documents.map(&:id)).order(:id).lock.pluck(:id)
         documents.map { |document| publish!(document, user: user) }
       end
     end

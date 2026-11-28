@@ -7,6 +7,7 @@ module AuthorityFeeds
 
     # The preview reads the whole file again on every view.
     MAX_BYTES = 10.megabytes
+    LOCK_NAMESPACE = 0x46454544 # FEED, paired with the upload table name hash.
 
     class Refused < StandardError; end
 
@@ -60,6 +61,7 @@ module AuthorityFeeds
       with_lock do
         raise Refused, 'This import has already been applied.' unless preview?
 
+        lock_feed!
         fresh = reader.result
         counts = save_rows(fresh)
         self[self.class.text_column] = nil
@@ -67,6 +69,18 @@ module AuthorityFeeds
                 rows_count: fresh.rows.size, added_count: counts[:added],
                 updated_count: counts[:updated],
                 skipped_count: fresh.problems.size)
+      end
+    end
+
+    private
+
+    def lock_feed!
+      self.class.with_connection do |connection|
+        table = connection.quote(self.class.table_name)
+        connection.execute(
+          "SELECT pg_advisory_xact_lock(#{LOCK_NAMESPACE}, " \
+          "hashtext(#{table}))"
+        )
       end
     end
   end

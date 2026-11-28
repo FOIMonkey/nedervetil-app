@@ -236,13 +236,16 @@ class User < ApplicationRecord
 
   # Raises for a name outside Role.allowed_roles.
   def add_role(name)
-    role = Role.site_wide.find_or_create_by!(name: name.to_s)
-    roles << role unless roles.include?(role)
-    role
+    transaction do
+      lock!
+      role = Role.site_wide.find_or_create_by!(name: name.to_s)
+      roles << role unless roles.include?(role)
+      role
+    end
   end
 
   def remove_role(name)
-    roles.delete(roles.select { |role| role.name == name.to_s })
+    with_lock { roles.delete(roles.select { |role| role.name == name.to_s }) }
   end
 
   def self.record_bounce_for_email(email, message)

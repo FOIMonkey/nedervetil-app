@@ -45,6 +45,181 @@ RSpec.describe 'Background regulator pack with 48-hour signed link',
     CGI.unescape(mail.body.decoded[/token=([^\s&]+)/, 1].to_s)
   end
 
+  describe 'invalidating an in-flight build' do
+    let(:pack) { RegulatorPack.new(info_request, user: requester) }
+    let(:directory) { RegulatorPack.request_dir(info_request.id) }
+    let!(:message) do
+      AttachmentFixtures.deliver(
+        info_request, [['notes.txt', 'text/plain', 'Original contents']],
+        text: 'Reply with PrivateWord'
+      )
+    end
+
+    it 'rebuilds a purged partial after another builder recreates the directory' do
+      admin = FactoryBot.create(:admin_user)
+      second = nil
+      allow(pack).to receive(:render_correspondence).
+        and_wrap_original do |render, bodies|
+        summary = render.call(bodies)
+        unless second
+          expect(directory.glob('*.partial').size).to eq(1)
+          RegulatorPack.purge_for_request!(info_request.id)
+          second = RegulatorPack.new(info_request, user: admin).build!
+        end
+        summary
+      end
+
+      first = pack.build!
+      [first, second].each do |token|
+        expect(zip_entries_from_token(token).fetch('correspondence.txt')).
+          to include('PrivateWord')
+      end
+      expect(directory.children.size).to eq(2)
+    end
+
+    it 'retries when a purge removes the directory just before tempfile creation' do
+      purged = false
+      allow(Tempfile).to receive(:create).
+        and_wrap_original do |create, *args, **opts, &block|
+        if args[1] == directory && !purged
+          RegulatorPack.purge_for_request!(info_request.id)
+          purged = true
+        end
+        create.call(*args, **opts, &block)
+      end
+      expect(zip_entries_from_token(pack.build!).fetch('correspondence.txt')).
+        to include('PrivateWord')
+      expect(purged).to be(true)
+    end
+
+    it 'requeues two interrupted attempts and emails the completed retry' do
+      purges = 0
+      allow(pack).to receive(:write_zip).
+        and_wrap_original do |write, file, &check|
+        write.call(file, &check)
+        if purges < 2
+          RegulatorPack.purge_for_request!(info_request.id)
+          purges += 1
+        end
+      end
+      allow(RegulatorPack).to receive(:new).
+        with(info_request, user: requester, retry_on_masking_error: true).
+        and_return(pack)
+      job = InfoRequest::RegulatorPackJob
+      expect { job.perform_now(info_request, requester) }.
+        to have_enqueued_job(job).with(info_request, requester)
+      expect { perform_enqueued_jobs(only: job) }.
+        to change { ActionMailer::Base.deliveries.size }.by(1)
+      entries = zip_entries_from_token(last_emailed_token)
+      expect(entries.fetch('correspondence.txt')).to include('PrivateWord')
+    end
+
+    it 'rebuilds without a reply hidden after the first ZIP was written' do
+      allow(pack).to receive(:write_zip).
+        and_wrap_original do |write, file, &check|
+        write.call(file, &check)
+        message.update_column(:prominence, 'hidden')
+      end
+      entries = zip_entries_from_token(pack.build!)
+      expect(entries.keys.grep(/notes\.txt\z/)).to be_empty
+      expect(entries.fetch('correspondence.txt')).not_to include('PrivateWord')
+    end
+
+    it 'rebuilds correspondence when an applicable black rule changes ahead of expiry' do
+      rule = FactoryBot.create(
+        :censor_rule, :blue,
+        censorable: body, text: 'PrivateWord', replacement: '[masked]'
+      )
+      allow(pack).to receive(:render_correspondence).
+        and_wrap_original do |render, bodies|
+        summary = render.call(bodies)
+        rule.update_columns(colour: 'black') if rule.blue?
+        summary
+      end
+
+      token = Current.memoising do
+        info_request.applicable_censor_rules
+        pack.build!
+      end
+      text = zip_entries_from_token(token).fetch('correspondence.txt')
+      expect(text).to include('[masked]')
+      expect(text).not_to include('PrivateWord')
+      expect(directory.children.size).to eq(1)
+    end
+
+    it 'rechecks attachment erasure after ZIP writes and before rename' do
+      part = message.foi_attachments.find_by!(filename: 'notes.txt')
+      allow(pack).to receive(:write_zip).
+        and_wrap_original do |write, file, &check|
+        write.call(file, &check)
+        part.update_column(:erased_at, Time.current) unless part.erased?
+      end
+
+      entries = zip_entries_from_token(pack.build!)
+      expect(entries.keys.grep(/notes\.txt\z/)).to be_empty
+      expect(directory.children.size).to eq(1)
+    end
+
+    it 'discards completed bytes when the reloaded request has another owner' do
+      allow(pack).to receive(:write_zip).
+        and_wrap_original do |write, file, &check|
+        write.call(file, &check)
+        InfoRequest.find(info_request.id).update_column(:user_id, other_user.id)
+      end
+
+      expect(pack.build!).to be_nil
+      expect(directory.children).to be_empty
+    end
+
+    it 'rebuilds when a replacement changes the blob with the same row timestamp' do
+      part = message.foi_attachments.find_by!(filename: 'notes.txt')
+      # Manual redactions are always packed from the stored file.
+      part.file_blob.update!(metadata: { manual_black_mask: true })
+      replaced = false
+      allow(pack).to receive(:write_zip).
+        and_wrap_original do |write, file, &check|
+          write.call(file, &check)
+          unless replaced
+            timestamp = part.reload.updated_at
+            part.replace_file!('Replacement contents')
+            part.update_column(:updated_at, timestamp)
+            replaced = true
+          end
+        end
+
+      entries = zip_entries_from_token(pack.build!)
+      expect(entries.values).to include('Replacement contents')
+      expect(entries.values).not_to include('Original contents')
+    end
+
+    it 'rebuilds when only the stored checksum changes' do
+      part = message.foi_attachments.find_by!(filename: 'notes.txt')
+      part.file_blob.update!(metadata: { manual_black_mask: true })
+      allow(pack).to receive(:write_zip).
+        and_wrap_original do |write, file, &check|
+        write.call(file, &check)
+        stamp = part.reload.updated_at
+        part.store_file!('Changed in place')
+        part.update_column(:updated_at, stamp)
+      end
+      entries = zip_entries_from_token(pack.build!)
+      expect(entries.values).to include('Changed in place')
+      expect(entries.values).not_to include('Original contents')
+    end
+
+    it 'discards a queued build for a requester whose account closed' do
+      allow(pack).to receive(:render_correspondence).
+        and_wrap_original do |render, bodies|
+          summary = render.call(bodies)
+          User.find(requester.id).close!
+          summary
+        end
+
+      expect(pack.build!).to be_nil
+      expect(directory.children).to be_empty
+    end
+  end
+
   it 'queues the job, emails a signed link, remasks black_masked files from ' \
      'RawEmail with black rules only, and includes non-matching files' do
     CensorRule.create!(text: 'BlackSecret', replacement: '[black]',

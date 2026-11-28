@@ -5,6 +5,7 @@ module FoiAttachment::Maskable
   FAULT_NOTES = %w[masking_fault served_after_fault].freeze
   CONVERSION_NOTES = %w[converted_from_content_type
                         converted_from_extension].freeze
+  MaskResult = Data.define(:bytes, :matched, :unmasked, :error)
 
   included do
     scope :masked, -> { where.not(masked_at: nil) }
@@ -34,61 +35,56 @@ module FoiAttachment::Maskable
   # Masks the stored file in place with black rules; never reads RawEmail.
   def mask
     ensure_not_erased!
-    current = stored_bytes
-
-    unmasked = []
     @masking_error = nil
-    rule_matched = false
-    begin
-      masked_body, rule_matched = mask_bytes(current, unmasked)
-    rescue Regexp::TimeoutError, AlaveteliTextMasker::PDFMaskingError => e
-      @masking_error = e
-    end
+    expected = file_revision
+    current = stored_bytes(file_blob)
 
-    if @masking_error
-      store_fallback(current)
-    else
-      changed = masked_body.b != current.b
-      store_masked!(masked_body, changed: changed) do
+    result = prepare_mask(current, content_type, filename)
+    changed = result.bytes.b != current.b
+    stored = store_masked!(result.bytes, expected: expected,
+                                         changed: changed) do
+      if result.error
+        record_fault
+        remember_fault(result.error)
+      else
         attrs = { masked_at: Time.zone.now, masking_failed_at: nil }
-        attrs[:black_masked] = true if rule_matched
+        attrs[:black_masked] = true if result.matched
         update(attrs)
-        remember_mask(unmasked)
+        remember_mask(result.unmasked)
       end
-      incoming_message&.clear_in_database_caches! if changed && main_body_part?
     end
+    @masking_error = result.error if stored
+    return unless stored && !result.error && changed && main_body_part?
+
+    incoming_message&.clear_in_database_caches!
   end
 
   def remask_from_email!
+    @masking_error = nil
     return false unless raw_email&.kept? && !erased?
 
-    raw = original_attributes
-    bytes = raw[:body]
-    type = raw[:content_type]
-    if main_body_part?
-      bytes = incoming_message.normalize_main_body(self, bytes,
-                                                   content_type: type)
-      type = 'text/plain'
+    expected = file_revision
+    source = email_mask_source
+    result = Current.without_memo do
+      CensorRule.uncached do
+        prepare_mask(source.fetch(:body), source.fetch(:content_type),
+                     source[:filename].presence || filename)
+      end
     end
+    stored = with_masking_lock(expected) do
+      return false if manual_black_mask? || !raw_email&.kept?
 
-    self.black_masked = false
-    self.content_type = type if type.present?
-    if raw[:filename].present? && !main_body_part?
-      self.filename = raw[:filename]
+      restore_masked_file!(source, result)
+      applied_revisions.update_all(status: 'superseded',
+                                   updated_at: Time.current)
     end
-    store_file!(bytes, content_type: type)
-    clear_rasterized_metadata!
-    clear_conversion_metadata!
-    self.masked_at = nil
-    self.masking_failed_at = nil
-    save!
-    mask
-    AttachmentManagement::Revision.
-      where(foi_attachment_id: id, status: 'applied').
-      update_all(status: 'superseded', updated_at: Time.current)
+    return false unless stored
+
+    @masking_error = result.error
     applied_revisions.reset
-    AttachmentManagement::Previews.clear(id)
-    incoming_message&.clear_in_database_caches! if main_body_part?
+    ActiveRecord.after_all_transactions_commit do
+      AttachmentManagement::Previews.clear(id)
+    end
     true
   end
 
@@ -115,12 +111,12 @@ module FoiAttachment::Maskable
     file_blob.update!(metadata: remaining)
   end
 
-  def html_attachment?
-    return true if content_type == 'text/html'
-    return false if filename.blank?
+  def html_attachment?(type = content_type, name = filename)
+    return true if type == 'text/html'
+    return false if name.blank?
 
-    [filename, FoiAttachment.display_form(filename)].any? do |name|
-      AlaveteliFileTypes.filename_to_mimetype(name) == 'text/html'
+    [name, FoiAttachment.display_form(name)].any? do |candidate|
+      AlaveteliFileTypes.filename_to_mimetype(candidate) == 'text/html'
     end
   end
 
@@ -132,8 +128,9 @@ module FoiAttachment::Maskable
     end
     return :email_gone unless raw_email&.kept?
 
-    remask_from_email!
-    :restored
+    return :restored if remask_from_email!
+
+    raise Disclosures::Error::Refused, _('The attachment changed. Try again.')
   end
 
   def mask_later
@@ -161,40 +158,70 @@ module FoiAttachment::Maskable
 
   private
 
-  def stored_bytes
-    unless file.attached?
+  def email_mask_source
+    raw = original_attributes
+    unless main_body_part?
+      type = raw[:content_type].presence || content_type
+      return raw.merge(content_type: type)
+    end
+
+    body = incoming_message.normalize_main_body(
+      self, raw[:body], content_type: raw[:content_type]
+    )
+    { body: body, content_type: 'text/plain' }
+  end
+
+  # Swap the blob pointer so readers of the previous version keep its bytes
+  # until the restored file and its masking state commit together.
+  def restore_masked_file!(source, result)
+    self.content_type = source.fetch(:content_type)
+    self.filename = source[:filename] if source[:filename].present?
+    self.black_masked = result.matched
+    self.masked_at = Time.current
+    self.masking_failed_at = (masked_at if result.error)
+    notes = (file_blob&.metadata || {}).except(
+      'identified', 'analyzed', 'rasterized', 'unmasked_parts',
+      *CONVERSION_NOTES, *FAULT_NOTES
+    )
+    notes['unmasked_parts'] = result.unmasked if result.unmasked.any?
+    notes.merge!(fault_notes(result.error)) if result.error
+    replace_file!(result.bytes, metadata: notes)
+  end
+
+  def stored_bytes(blob)
+    unless blob
       raise FoiAttachment::MissingError, "attachment missing (ID=#{id})"
     end
 
-    file.download
+    blob.download
   rescue ActiveStorage::FileNotFoundError
     raise FoiAttachment::MissingError,
           "attachment missing from storage (ID=#{id})"
   end
 
-  def mask_bytes(current, unmasked)
-    source = if text_type?
+  def prepare_mask(current, type, name)
+    unmasked = []
+    body, matched = mask_bytes(current, unmasked, type)
+    body = sanitise_html(body) if html_attachment?(type, name)
+    MaskResult.new(body, matched, unmasked, nil)
+  rescue Regexp::TimeoutError, AlaveteliTextMasker::PDFMaskingError => e
+    fallback = html_attachment?(type, name) ? sanitise_html(current) : current
+    MaskResult.new(fallback, false, [], e)
+  end
+
+  def mask_bytes(current, unmasked, type)
+    source = if AlaveteliTextMasker::TEXT_MASK.include?(type)
                convert_string_to_utf8(current, 'UTF-8').string
              else
                current
              end
     matched = []
-    masked = apply_censor_rules(source, content_type,
+    masked = apply_censor_rules(source, type,
                                 redacted_attribute: :body,
                                 masked: true,
                                 unmasked: unmasked,
                                 matched: matched)
-    rule_matched = matched.any?
-    final_body = html_attachment? ? sanitise_html(masked) : masked
-    [final_body, rule_matched]
-  end
-
-  def store_fallback(current)
-    fallback = html_attachment? ? sanitise_html(current) : current
-    store_masked!(fallback, changed: fallback.b != current.b) do
-      record_fault
-      remember_fault(@masking_error)
-    end
+    [masked, matched.any?]
   end
 
   def record_fault
@@ -213,12 +240,13 @@ module FoiAttachment::Maskable
   def remember_fault(fault)
     return unless file.attached?
 
+    file_blob.update!(metadata: file_blob.metadata.merge(fault_notes(fault)))
+  end
+
+  def fault_notes(fault)
     what = "#{fault.class}: #{fault.message.lines.first.to_s.strip}".
            truncate(300)
-    file_blob.update!(
-      metadata: file_blob.metadata.merge('masking_fault' => what,
-                                         'served_after_fault' => 'as_it_came')
-    )
+    { 'masking_fault' => what, 'served_after_fault' => 'as_it_came' }
   end
 
   def mask_notes

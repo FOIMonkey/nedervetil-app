@@ -139,6 +139,24 @@ RSpec.describe 'One-file storage and 120-day email clock' do
   end
 
   describe '120-day last_activity_at clock and cleanup' do
+    %i[pending processing failed delivered bounced].each do |status|
+      it "honours the #{status} inbound delivery state at expiry" do
+        message = receive_reply(body: 'A reply')
+        raw = message.raw_email
+        raw.mark_read!
+        info_request.update_column(:last_activity_at, 121.days.ago)
+        inbound = ActionMailbox::InboundEmail.create!(
+          message_id: raw.message_id, message_checksum: raw.message_checksum,
+          status: status
+        )
+
+        RawEmail.purge_expired!
+        expect(raw.reload.file).not_to be_attached
+        expect(ActionMailbox::InboundEmail.exists?(inbound.id)).
+          to eq(%i[pending processing failed].include?(status))
+      end
+    end
+
     it 'purges RawEmail#file 120 days after last_activity_at and resets on activity' do
       message = receive_reply(body: 'Hello authority reply')
       IncomingMessage::StoreTextJob.perform_now(message)
