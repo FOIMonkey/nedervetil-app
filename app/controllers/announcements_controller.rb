@@ -1,6 +1,8 @@
 # Dismisses an Announcement for the current user via AnnouncementDismissal or
 # in the visitor's session, supporting both XHR and standard form submissions.
 class AnnouncementsController < ApplicationController
+  MAX_SESSION_DISMISSALS = 50
+
   def destroy
     if announcement
       store_dismissal_in_session unless dismissal.save
@@ -31,7 +33,8 @@ class AnnouncementsController < ApplicationController
   end
 
   def store_dismissal_in_session
-    session[:announcement_dismissals] ||= []
-    session[:announcement_dismissals] << announcement.id
+    ids = Array(session[:announcement_dismissals]).map(&:to_i)
+    ids << announcement.id unless ids.include?(announcement.id)
+    session[:announcement_dismissals] = ids.last(MAX_SESSION_DISMISSALS)
   end
 end

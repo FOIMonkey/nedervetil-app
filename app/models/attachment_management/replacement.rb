@@ -26,6 +26,7 @@ module AttachmentManagement
 
     # Pre-lock masked draft; raw_sha256 verifies stored bytes didn't change.
     Prepared = Data.define(:raw_sha256, :was_public, :black, :premask)
+    Applied = Data.define(:document, :was_public, :file_revision, :event)
 
     attr_reader :editor, :reason, :confirmed_sha256, :black_mask_status
     attr_accessor :revision
@@ -44,32 +45,48 @@ module AttachmentManagement
     end
 
     def apply!(publish: false)
-      attachment = event = nil
-      was_public = false
       prepared = prepare_outside_lock
 
-      FoiAttachment.transaction do
-        attachment = lock_and_check!(prepared)
+      attachment = FoiAttachment.find(revision.foi_attachment_id)
+      applied = with_apply_locks(attachment) do |document|
+        @revision = Revision.lock.find(revision.id)
+        check!(attachment)
+        check_draft_unchanged!(prepared)
         was_public = attachment.is_public?
         demote = publication_state(attachment).
           demote_on_apply?(was_public: was_public, publish: publish)
         apply_bytes!(attachment, prepared, demote_to_requester_only: demote)
         event = record_applied!(attachment)
+        Applied.new(document, was_public, attachment.file_revision, event)
       end
+      raise Refused, _('The attachment changed. Try again.') unless applied
 
       @black_mask_status = prepared.black.status
       cleanup_working_copies!(attachment)
-      handle_publication_state!(attachment,
-                                publish: publish,
-                                was_public: was_public,
-                                premask: premask_to_trust(prepared, was_public))
-      event
+      handle_publication_state!(
+        attachment,
+        document: applied.document, publish: publish,
+        was_public: applied.was_public, applied_revision: applied.file_revision,
+        premask: premask_to_trust(prepared, applied.was_public)
+      )
+      applied.event
     rescue Stale
       revision.leave!('superseded')
       raise
     end
 
     private
+
+    def with_apply_locks(attachment)
+      attachment.transaction do
+        # log_edit_event advances the request's last_event_time.
+        if (request_id = attachment.incoming_message&.info_request_id)
+          InfoRequest.where(id: request_id).lock('FOR NO KEY UPDATE').pick(:id)
+        end
+        document = attachment.reload_disclosure_document
+        attachment.with_publication_lock(document) { yield document }
+      end
+    end
 
     def prepare_outside_lock
       initial_attachment = FoiAttachment.find(revision.foi_attachment_id)
@@ -119,14 +136,6 @@ module AttachmentManagement
                       attachment.content_type,
         filename: rev.output_filename.presence || attachment.filename
       )
-    end
-
-    def lock_and_check!(prepared)
-      attachment = FoiAttachment.lock.find(revision.foi_attachment_id)
-      @revision = Revision.lock.find(revision.id)
-      check!(attachment)
-      check_draft_unchanged!(prepared)
-      attachment
     end
 
     def check!(attachment)
@@ -355,9 +364,9 @@ module AttachmentManagement
       RegulatorPack.purge_for_request!(attachment.info_request.id)
     end
 
-    def handle_publication_state!(attachment, publish:, was_public:, premask:)
+    def handle_publication_state!(attachment, **options)
       state = publication_state(attachment)
-      state.settle!(publish: publish, was_public: was_public, premask: premask)
+      state.settle!(**options)
       @demoted_from_public = state.demoted_from_public?
     end
   end

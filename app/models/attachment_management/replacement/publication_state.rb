@@ -26,22 +26,34 @@ module AttachmentManagement
         publish || requester_review_required?(attachment.disclosure_document)
       end
 
-      def settle!(publish:, was_public:, premask:)
-        document = attachment.disclosure_document
-        record_new_format!(document) if document
-        if requester_edit?
+      def settle!(document:, applied_revision:, publish:, was_public:, premask:)
+        if was_public && !requester_edit?
+          return recheck_public_replacement!(document, premask,
+                                             applied_revision)
+        end
+
+        with_applied_revision(document, applied_revision) do
+          record_new_format!(document) if document
+          next unless requester_edit?
+
           if requester_review_required?(document)
             demote_to_private!(document)
             document&.log!('review_requested', user: editor)
           elsif publish
             publish_straight_away!(document)
           end
-        elsif was_public
-          recheck_public_replacement!(document, premask)
         end
       end
 
       private
+
+      def with_applied_revision(document, applied_revision)
+        attachment.with_publication_lock(document) do
+          next if attachment.erased? || document&.erased?
+
+          yield if attachment.file_revision == applied_revision
+        end
+      end
 
       def requester_edit?
         revision.instructions['by_requester'] == true
@@ -62,7 +74,24 @@ module AttachmentManagement
         document.update_columns(format: new_format, updated_at: Time.current)
       end
 
-      def recheck_public_replacement!(document, premask)
+      def recheck_public_replacement!(document, premask, applied_revision)
+        with_applied_revision(document, applied_revision) do
+          # A later publish has already checked and rebuilt its own pages.
+          target = !document || document.published?
+          next if attachment.is_public? && target
+
+          record_new_format!(document) if document
+          if target && attachment.prominence == 'requester_only'
+            restore_clean_replacement!(document, premask)
+          else
+            @demoted_from_public = true
+            attachment.make_requester_only! if attachment.is_public?
+            document&.purge_public_pages!
+          end
+        end
+      end
+
+      def restore_clean_replacement!(document, premask)
         if mask_and_check_for_public!(document, premask)
           attachment.make_public!
         else

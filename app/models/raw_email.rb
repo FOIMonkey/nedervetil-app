@@ -55,7 +55,7 @@ class RawEmail < ApplicationRecord
   def self.purge_expired!(at = Time.current)
     expired(at).find_each do |raw_email|
       raw_email.file.purge_later
-      raw_email.inbound_email&.destroy
+      raw_email.forget_finished_inbound!(include_failed: false)
     end
   end
 
@@ -80,11 +80,24 @@ class RawEmail < ApplicationRecord
     end
   end
 
-  def inbound_email
-    ActionMailbox::InboundEmail.find_by(
+  def inbound_email(lock: false)
+    ActionMailbox::InboundEmail.lock(lock).find_by(
       message_id: message_id,
       message_checksum: message_checksum
     ) if self[:message_id] && self[:message_checksum]
+  end
+
+  def forget_finished_inbound!(include_failed: false)
+    transaction do
+      inbound = inbound_email(lock: true)
+      next unless inbound
+      next :routing if inbound.pending? || inbound.processing?
+
+      if inbound.delivered? || inbound.bounced? ||
+         (include_failed && inbound.failed?)
+        inbound.destroy!
+      end
+    end
   end
 
   def addresses(include_invalid: false)

@@ -47,12 +47,15 @@ module Disclosures
     def delete!
       ActiveRecord::Base.transaction do
         info_request.lock!
+        locked = documents.lock.to_a
         IncomingMessage.where(info_request_id: info_request.id).
           order(:id).lock.pluck(:id)
         OutgoingMessage.where(info_request_id: info_request.id).
           order(:id).lock.pluck(:id)
         request_attachments.order(:id).lock.pluck(:id)
-        locked = documents.includes(:foi_attachment).lock.to_a
+        ActiveRecord::Associations::Preloader.new(
+          records: locked, associations: :foi_attachment
+        ).call
         unless offered?
           raise Error::Refused, _('You can’t delete this request.')
         end

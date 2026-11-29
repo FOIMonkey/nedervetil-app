@@ -83,8 +83,9 @@ class Admin::UsersController < AdminController
     # Assigning roles, tags or features writes them straight away, so a
     # failed save rolls them back here: update's own rollback is nested in
     # this transaction and undoes nothing.
-    before = User::PermissionChange.current(@admin_user)
     updated = User.transaction do
+      @admin_user.lock!
+      before = User::PermissionChange.current(@admin_user)
       raise ActiveRecord::Rollback unless @admin_user.update(user_params)
 
       User::PermissionChange.record(@admin_user.reload, before, by: @user)

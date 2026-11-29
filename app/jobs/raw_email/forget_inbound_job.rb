@@ -14,11 +14,10 @@ class RawEmail::ForgetInboundJob < ApplicationJob
   end
 
   def perform(raw_email)
-    return unless raw_email.read?
+    return unless raw_email.read? || raw_email.erased?
 
-    inbound = raw_email.inbound_email or return
-    raise StillRouting if inbound.pending? || inbound.processing?
-
-    inbound.destroy! if inbound.delivered? || inbound.bounced?
+    include_failed = raw_email.erased?
+    outcome = raw_email.forget_finished_inbound!(include_failed: include_failed)
+    raise StillRouting if outcome == :routing
   end
 end

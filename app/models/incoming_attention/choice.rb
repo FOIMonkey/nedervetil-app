@@ -17,21 +17,31 @@ module IncomingAttention
         message = request.incoming_messages.lock.find(message_id)
         message.info_request = request
         ability.authorize!(:read, message)
-        row = Prediction.ensure_for(message)
-        unless row && row.info_request_id == request.id
-          raise CanCan::AccessDenied
-        end
+        row = Prediction.ensure_for(message) or raise CanCan::AccessDenied
 
-        row.update_columns(attention_override: value)
-        if value == 'attention' && !Effective.reviewed?(message)
+        row.with_lock do
+          raise CanCan::AccessDenied unless row.info_request_id == request.id
+          return message if row.status == 'stale'
+
+          row.update_columns(attention_override: value)
+        end
+        if value == 'attention' &&
+           !Effective.reviewed?(message, prediction: row)
           request.update!(awaiting_description: true)
         end
       end
       Classification.apply(request) if value == 'routine'
-      if value == 'attention'
-        Outcome.queue(Prediction.for_message(message), message)
-      end
+      queue_outcome_after_commit(message) if value == 'attention'
       message
     end
+
+    def self.queue_outcome_after_commit(message)
+      ActiveRecord.after_all_transactions_commit do
+        Current.without_memo do
+          Outcome.queue(Prediction.for_message(message), message)
+        end
+      end
+    end
+    private_class_method :queue_outcome_after_commit
   end
 end

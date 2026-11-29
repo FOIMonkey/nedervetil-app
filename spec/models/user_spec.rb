@@ -90,6 +90,32 @@ RSpec.describe User do
   describe '#add_role' do
     let(:user) { FactoryBot.create(:user) }
 
+    context 'while the account is locked for a two-factor change' do
+      self.use_transactional_tests = false
+
+      after { user.destroy! }
+
+      it 'blocks promotion on another connection until the account is unlocked' do
+        user.with_lock do
+          blocked = Thread.new do
+            User.connection_pool.with_connection do |connection|
+              User.transaction do
+                connection.execute("SET LOCAL lock_timeout = '300ms'")
+                User.find(user.id).add_role(:admin)
+              end
+            end
+          rescue ActiveRecord::LockWaitTimeout => e
+            e
+          end.value
+          expect(blocked).to be_a(ActiveRecord::LockWaitTimeout)
+          expect(blocked.sql).to include('FROM "users"', 'FOR UPDATE')
+          expect(user.is_admin?).to be(false)
+        end
+        user.add_role(:admin)
+        expect(user.is_admin?).to be(true)
+      end
+    end
+
     it 'adds the role once' do
       2.times { user.add_role(:admin) }
       expect(user.reload.roles.map(&:name)).to eq(%w[admin])

@@ -43,8 +43,11 @@ RSpec.describe FoiAttachment::StoredFile do
         attachment = in_state(from)
         blob_id = attachment.file_blob.id
         recorded = false
-        expect(attachment.send(:store_masked!, 'Masked') { recorded = true }).
-          to be(true)
+        stored = attachment.send(:store_masked!, 'Masked',
+                                 expected: attachment.file_revision) do
+          recorded = true
+        end
+        expect(stored).to be(true)
         expect(recorded).to be(true)
         expect(stored(attachment)).to eq('Masked')
         expect(FoiAttachment.find(attachment.id).file_blob.id).to eq(blob_id)

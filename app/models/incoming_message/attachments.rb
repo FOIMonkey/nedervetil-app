@@ -93,7 +93,8 @@ module IncomingMessage::Attachments
   end
 
   def all_attachments_masked_or_erased?
-    foi_attachments.not_erased.where(masked_at: nil).none?
+    foi_attachments.not_erased.where.not(prominence: 'public').
+      where(masked_at: nil).none?
   end
 
   private

@@ -89,25 +89,15 @@ class FoiAttachment::SpreadsheetHold
   end
 
   def run
-    # Already analyzed: don't re-hold or undo an admin release.
     return if blob.analyzed?
 
-    attachment = FoiAttachment.joins(:file_blob).
-      find_by(active_storage_blobs: { id: blob.id }) or return
-    return unless attachment.incoming_message
+    candidate = FoiAttachment.joins(:incoming_message, :file_attachment).
+      find_by(active_storage_attachments: { blob_id: blob.id })
+    return if !candidate || candidate.erased?
 
-    if attachment.prominence == 'hidden'
-      return unless self.class.held?(attachment)
-    else
-      return if names_and_links_only? && !looks_personal?(attachment)
+    attachment = record_decision(candidate, needs_hold?(candidate))
+    return unless attachment
 
-      attachment.update_and_log_event!(
-        prominence: 'hidden',
-        prominence_reason: _(REASON),
-        event: { editor: User.internal_admin_user,
-                 reason: 'Spreadsheet analyzer: possible hidden data' }
-      )
-    end
     SpreadsheetHoldMailer.report(attachment, metadata).
       deliver_later(queue: :default)
   rescue AlaveteliSandbox::Refused
@@ -119,6 +109,50 @@ class FoiAttachment::SpreadsheetHold
   end
 
   private
+
+  def needs_hold?(attachment)
+    return false if attachment.prominence == 'hidden'
+    return false if attachment.spreadsheet_hold_blob_id == blob.id
+
+    !names_and_links_only? || looks_personal?(attachment)
+  end
+
+  def record_decision(candidate, hold)
+    FoiAttachment.transaction do
+      part = lock_current_attachment(candidate)
+      next unless part
+      next if blob.reload.analyzed? || part.erased?
+
+      unless part.spreadsheet_hold_blob_id == blob.id
+        hold!(part) if hold && part.prominence != 'hidden'
+        part.update_column(:spreadsheet_hold_blob_id, blob.id)
+      end
+      part if self.class.held?(part)
+    end
+  end
+
+  def lock_current_attachment(candidate)
+    # The audit event updates the request. Request deletion and erasure
+    # also take that row before locking their attachments.
+    request = InfoRequest.where(id: candidate.incoming_message&.info_request_id)
+    request_id = request.lock('FOR NO KEY UPDATE OF info_requests').pick(:id)
+    return unless request_id
+
+    part = FoiAttachment.lock('FOR UPDATE OF foi_attachments').
+      find_by(id: candidate.id)
+    return unless part&.incoming_message&.info_request_id == request_id
+
+    part if part.file_attachment&.blob_id == blob.id
+  end
+
+  def hold!(attachment)
+    attachment.update_and_log_event!(
+      prominence: 'hidden',
+      prominence_reason: _(REASON),
+      event: { editor: User.internal_admin_user,
+               reason: 'Spreadsheet analyzer: possible hidden data' }
+    )
+  end
 
   # Named ranges + external links only: held only if file looks personal.
   def names_and_links_only?
@@ -138,7 +172,7 @@ class FoiAttachment::SpreadsheetHold
       return true
     end
 
-    bytes = attachment.file.download
+    bytes = blob.download
     return true unless OfficePackage.package?(bytes)
 
     has_embedded = false

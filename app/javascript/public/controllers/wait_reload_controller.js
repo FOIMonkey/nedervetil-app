@@ -2,11 +2,13 @@ import { Controller } from "@hotwired/stimulus"
 
 // Polls an attachment wait page and reloads once the server returns a non-200 (e.g. redirect); <noscript> fallback.
 const EVERY = 2000
+const LIMIT = 300000
 
 export default class extends Controller {
   connect() {
     // Remember the wait URL so late replies don't reload after navigation.
     this.url = window.location.href
+    this.started = Date.now()
     this.schedule()
   }
 
@@ -17,10 +19,12 @@ export default class extends Controller {
   }
 
   schedule() {
+    if (Date.now() - this.started > LIMIT) { return }
     this.timer = window.setTimeout(() => this.ask(), EVERY)
   }
 
   ask() {
+    if (Date.now() - this.started > LIMIT) { return }
     const asking = this.asking = new AbortController()
     fetch(this.url, {
       credentials: "same-origin",

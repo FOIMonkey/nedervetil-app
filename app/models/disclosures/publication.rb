@@ -26,7 +26,10 @@ module Disclosures
           tx.after_commit { purge_regulator_packs(converted_request_id) }
 
           refuse_if_deleted_before_published!
+          raise Error::Refused, _('It has been erased.') if document.erased?
+
           attachment = document.foi_attachment
+          attachment&.lock!
           refuse_unless_file_ready!(attachment)
           ensure_source_visible!(attachment) unless document.request_deleted?
           if convert_legacy_doc!(attachment, created_blobs)

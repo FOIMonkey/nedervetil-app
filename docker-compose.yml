@@ -109,7 +109,7 @@ services:
 
   specs-redis:
     profiles: [specs]
-    image: library/redis:7.4-alpine
+    image: library/redis
     command: redis-server
 
   db:
@@ -124,7 +124,7 @@ services:
       - postgres:/var/lib/postgresql
 
   redis:
-    image: library/redis:7.4-alpine
+    image: library/redis
     command: redis-server
     volumes:
       - redis:/data

@@ -15,6 +15,18 @@ RSpec.describe 'One-file public catalogue and request deletion',
     AttachmentFixtures.deliver(info_request, files, text: body_text)
   end
 
+  def recording_row_locks(&block)
+    queries = []
+    capture = ->(event) do
+      sql = event.payload[:sql]
+      queries << sql if sql.include?('FOR UPDATE')
+    end
+    result = ActiveSupport::Notifications.subscribed(
+      capture, 'sql.active_record', &block
+    )
+    [result, queries]
+  end
+
   it 'serves thread and public download from one blob, applies public masks ' \
      'in place, renders pages on publish, and purges them on unpublish' do
     blue_rule = CensorRule.create!(text: 'BlueOnlySecret',
@@ -156,7 +168,14 @@ RSpec.describe 'One-file public catalogue and request deletion',
       user: requester, attachment: private_part, kind: 'released_records'
     ).create!
 
-    kept = Disclosures::RequestDeletion.new(info_request, requester).delete!
+    kept, row_locks = recording_row_locks do
+      Disclosures::RequestDeletion.new(info_request, requester).delete!
+    end
+    locks = row_locks.grep(/FROM "(disclosure_documents|foi_attachments)"/)
+    expect(locks.first).to include('FROM "disclosure_documents"',
+                                   'ORDER BY "disclosure_documents"."id"')
+    expect(locks.second).to include('FROM "foi_attachments"',
+                                    'ORDER BY "foi_attachments"."id"')
 
     expect(kept.map(&:id)).to eq([public_doc.id])
     expect(InfoRequest.exists?(info_request.id)).to be(false)
@@ -188,6 +207,27 @@ RSpec.describe 'One-file public catalogue and request deletion',
     get disclosure_document_download_path(public_doc)
     expect(response).to have_http_status(:ok)
     expect(response.body).to eq('Public spending report 2026')
+  end
+
+  it 'locks every document in ID order before publishing a batch' do
+    files = [
+      ['first.txt', 'text/plain', 'First report'],
+      ['second.txt', 'text/plain', 'Second report']
+    ]
+    reply = deliver_reply(files: files)
+    documents = reply.get_attachments_for_display.map do |attachment|
+      Disclosures::Creation.new(user: requester, attachment: attachment,
+                                kind: 'released_records').create!
+    end
+    expect(documents.size).to eq(2)
+
+    result, locks = recording_row_locks do
+      Disclosures::RequesterPublication.publish_all!(documents.reverse,
+                                                    user: requester)
+    end
+    expect(locks.first).to include('FROM "disclosure_documents"', ' IN ',
+                                   'ORDER BY "disclosure_documents"."id"')
+    expect(result).to eq(%i[published published])
   end
 
   it 'renders an image attachment through Disclosures::Renderer::Image' do

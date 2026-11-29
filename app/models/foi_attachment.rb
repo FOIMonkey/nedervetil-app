@@ -101,7 +101,7 @@ class FoiAttachment < ApplicationRecord
 
     ensure_not_erased!
 
-    return file.download if masked?
+    return file.download if masked? || is_public?
 
     if persisted?
       FoiAttachment::MaskJob.unlock!(self)
@@ -278,7 +278,9 @@ class FoiAttachment < ApplicationRecord
 
   def body_after_masking
     return @cached_body if @cached_body
-    return file.download if masked? && file_blob.service.exist?(file_blob.key)
+    if (masked? || is_public?) && file_blob.service.exist?(file_blob.key)
+      return file.download
+    end
 
     raise MissingError, "attachment still missing after masking (ID=#{id})"
   end

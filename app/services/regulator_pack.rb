@@ -6,6 +6,7 @@ require 'zip'
 # manually black-redacted, or black masking cannot be verified on the original.
 class RegulatorPack
   MaskingError = Class.new(StandardError)
+  StaleBuildError = Class.new(StandardError)
 
   EXPIRES_IN = 48.hours
   VERIFIER_PURPOSE = 'regulator_pack_download'.freeze
@@ -14,7 +15,10 @@ class RegulatorPack
   attr_reader :info_request, :user
 
   def self.storage_dir
-    Rails.root.join('tmp', 'regulator_packs', Rails.env)
+    # Each parallel test database has its own request IDs and pack purges.
+    directory = Rails.env
+    directory = "test#{ENV.fetch('TEST_ENV_NUMBER', '')}" if Rails.env.test?
+    Rails.root.join('tmp', 'regulator_packs', directory)
   end
 
   def self.verifier
@@ -70,7 +74,25 @@ class RegulatorPack
   end
 
   def self.purge_for_request!(info_request_id)
-    FileUtils.rm_rf(request_dir(info_request_id))
+    remove = -> do
+      if storage_dir.directory?
+        with_storage_lock { FileUtils.rm_rf(request_dir(info_request_id)) }
+      end
+    end
+    remove.call
+    # A builder starting after this purge can still see pre-commit rows.
+    return unless ActiveRecord::Base.current_transaction.open?
+
+    ActiveRecord.after_all_transactions_commit(&remove)
+  end
+
+  # rm_rf enumerates before unlinking. Serialize its directory walk with
+  # the final rename so a partial cannot change names during that walk.
+  def self.with_storage_lock
+    File.open(storage_dir) do |root|
+      root.flock(File::LOCK_EX)
+      yield
+    end
   end
 
   def self.purge_expired!(older_than: EXPIRES_IN.ago)
@@ -97,37 +119,19 @@ class RegulatorPack
   def initialize(info_request, user:, retry_on_masking_error: false)
     @info_request = info_request
     @user = user
-    @ability = Ability.new(user)
+    @build = Build.new(info_request, user)
     @retry_on_masking_error = retry_on_masking_error
   end
 
   def build!
-    return nil unless ability.can?(:read, info_request)
-
-    pack_id = SecureRandom.hex(16)
-    target = self.class.path_for(pack_id, info_request_id: info_request.id)
-    FileUtils.mkdir_p(target.dirname, mode: 0o700)
-    File.chmod(0o700, target.dirname)
-
-    partial = "#{target}.#{SecureRandom.hex(6)}.partial"
-    begin
-      write_zip(partial)
-      File.chmod(0o600, partial)
-      File.rename(partial, target)
-    ensure
-      FileUtils.rm_f(partial)
-    end
-
-    self.class.generate_token(pack_id: pack_id,
-                              user_id: user.id,
-                              info_request_id: info_request.id)
+    @build.publish { |file, check| write_zip(file, &check) }
   end
 
   private
 
-  attr_reader :ability
+  delegate :ability, to: :@build
 
-  def write_zip(file_path)
+  def write_zip(file)
     messages = info_request.incoming_messages.order(:id).select do |message|
       ability.can?(:read, message)
     end
@@ -135,20 +139,31 @@ class RegulatorPack
     pack_bodies = build_pack_bodies(messages)
     summary = render_correspondence(pack_bodies)
 
-    Zip::File.open(file_path, create: true) do |zipfile|
-      used_names = Set.new(['correspondence.txt'])
-      zipfile.get_output_stream('correspondence.txt') { |f| f.write(summary) }
-      messages.each_with_index do |message, index|
-        message.get_attachments_for_display.each do |attachment|
-          next if attachment.erased? || !ability.can?(:read, attachment)
+    yield
+    # Stream to the open inode. Opening a ZIP by pathname can recreate a
+    # purged partial when a second builder has recreated the directory.
+    zip = Zip::OutputStream.new(file, stream: true)
+    begin
+      zip.put_next_entry('correspondence.txt')
+      zip << summary
+      write_attachments(zip, messages)
+    ensure
+      zip.close
+    end
+  end
 
-          bytes, display_name = pack_entry_for(attachment)
-          next if bytes.nil?
+  def write_attachments(zip, messages)
+    used_names = Set.new(['correspondence.txt'])
+    messages.each_with_index do |message, index|
+      message.get_attachments_for_display.each do |attachment|
+        next if attachment.erased? || !ability.can?(:read, attachment)
 
-          base = "#{index + 1}_#{attachment.url_part_number}_#{display_name}"
-          filename = unique_zip_name(base, used_names)
-          zipfile.get_output_stream(filename) { |f| f.write(bytes) }
-        end
+        bytes, display_name = pack_entry_for(attachment)
+        next if bytes.nil?
+
+        base = "#{index + 1}_#{attachment.url_part_number}_#{display_name}"
+        zip.put_next_entry(unique_zip_name(base, used_names))
+        zip << bytes
       end
     end
   end

@@ -455,15 +455,51 @@ RSpec.describe RawEmail do
       subject
     end
 
-    it 'destroys the associated inbound_email' do
-      inbound_email = ActionMailbox::InboundEmail.create!(
-        message_id: raw_email.message_id,
-        message_checksum: raw_email.message_checksum,
-        status: :delivered
-      )
-      expect { subject }.to change {
-        ActionMailbox::InboundEmail.exists?(inbound_email.id)
-      }.from(true).to(false)
+    %i[delivered bounced failed].each do |status|
+      it "immediately erases the #{status} inbound copy" do
+        inbound = ActionMailbox::InboundEmail.create!(
+          message_id: raw_email.message_id,
+          message_checksum: raw_email.message_checksum,
+          status: status
+        )
+        expect { subject }.to change {
+          ActionMailbox::InboundEmail.exists?(inbound.id)
+        }.from(true).to(false)
+      end
+    end
+
+    %i[pending processing].each do |status|
+      it "defers deletion of #{status} inbound mail until routing finishes" do
+        inbound = ActionMailbox::InboundEmail.create!(
+          message_id: raw_email.message_id,
+          message_checksum: raw_email.message_checksum,
+          status: status
+        )
+        expect { subject }.to have_enqueued_job(RawEmail::ForgetInboundJob).with(raw_email)
+        expect(inbound.reload.status).to eq(status.to_s)
+        inbound.failed!
+        RawEmail::ForgetInboundJob.new.perform(raw_email.reload)
+        expect(ActionMailbox::InboundEmail.exists?(inbound.id)).to be(false)
+      end
+    end
+
+    it 'holds the parser’s advisory lock through the erasure transaction' do
+      message_id = raw_email.incoming_message.id
+      allow(raw_email).to receive(:touch).and_call_original
+      allow(raw_email).to receive(:touch).with(:erased_at).
+        and_wrap_original do |touch, *args|
+        held = RawEmail.connection_pool.with_connection do |conn|
+          conn.select_value(<<~SQL.squish)
+            SELECT EXISTS (SELECT 1 FROM pg_locks
+              WHERE pid = pg_backend_pid() AND locktype = 'advisory' AND granted
+              AND classid = #{IncomingMessage::ParsingLock::NAMESPACE}
+              AND objid = #{Integer(message_id)} AND objsubid = 2)
+          SQL
+        end
+        expect(held).to be(true)
+        touch.call(*args)
+      end
+      expect(subject).to be(true)
     end
 
     it { is_expected.to eq(true) }

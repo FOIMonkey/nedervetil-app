@@ -27,34 +27,43 @@ module Disclosures
       attachment.remask_from_email!
     end
 
+    Match = Data.define(:file_hit, :details_hit, :format, :raster) do
+      def any? = file_hit || details_hit
+      def maskable? = file_hit && MASKABLE.include?(format) && !raster
+    end
+    Takedown = Data.define(:match, :source, :withdrawn_at)
+
+    # Active Storage touches the document after a PDF thumbnail commits.
+    # Compare persisted content independently of that timestamp-only touch.
+    def source_revision(attachment, document)
+      [attachment.file_revision, document&.attributes&.except('updated_at')]
+    end
+
     def apply_to_public!(attachment, rule)
-      document = attachment.disclosure_document
+      document = attachment.disclosure_document ||
+                 attachment.reload_disclosure_document
+      down = hide_for_remask!(attachment, document, rule)
+      return down unless down.is_a?(Takedown)
+
+      remask_public_file!(attachment, document, down, rule)
+    end
+
+    def match_for(attachment, document, rules)
       bytes = attachment.file.download
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
       raster = raster_pdf?(attachment, document)
-
-      details_hit = document && details_match?(document, [rule])
       file_hit = if raster
-                   raster_match?(attachment, document, [rule])
+                   raster_match?(attachment, document, rules)
                  else
-                   file_match?(attachment, document, bytes, format, [rule])
+                   file_match?(attachment, document, bytes, format, rules)
                  end
-      return :unchanged unless details_hit || file_hit
-
-      hide_for_remask!(attachment, document)
-
-      if file_hit && MASKABLE.include?(format) && !raster
-        remask_public_file!(attachment, document, bytes, rule,
-                            details_hit: details_hit)
-      else
-        leave_private_without_masking!(attachment, rule,
-                                       file_hit: file_hit, raster: raster)
-      end
+      details_hit = document && details_match?(document, rules)
+      Match.new(file_hit, details_hit, format, raster)
     end
 
-    def leave_private_without_masking!(attachment, rule, file_hit:, raster:)
-      if rule.black? && file_hit
-        if raster
+    def leave_private_without_masking!(attachment, rule, match)
+      if rule.black? && match.file_hit
+        if match.raster
           hide_unmaskable_black_match!(attachment)
         else
           FoiAttachment::MaskJob.unlock!(attachment)
@@ -64,18 +73,32 @@ module Disclosures
       :left_private
     end
 
-    def remask_public_file!(attachment, document, bytes, rule, details_hit:)
-      problem = remask_problem!(attachment, document, bytes, rule,
-                                details_hit: details_hit)
-      return leave_private!(attachment, document, rule, problem) if problem
+    def remask_public_file!(attachment, document, down, rule)
+      checked = attachment.with_publication_lock(document) do
+        source = source_revision(attachment, document)
+        next :left_private unless down.source == source
+        next :left_private unless still_down?(attachment, document, down)
 
-      restore_public!(attachment, document)
-      :republished
-    rescue AlaveteliTextMasker::PDFMaskingError, Regexp::TimeoutError
-      leave_private!(attachment, document, rule, :masking_failed)
+        match = down.match
+        unless match.maskable?
+          next leave_private_without_masking!(attachment, rule, match)
+        end
+
+        problem = remask_problem!(attachment, document, rule,
+                                  details_hit: match.details_hit)
+        next leave_private!(attachment, document, rule, problem) if problem
+
+        source_revision(attachment, document)
+      rescue AlaveteliTextMasker::PDFMaskingError, Regexp::TimeoutError
+        leave_private!(attachment, document, rule, :masking_failed)
+      end
+      return :left_private if !checked || checked == :left_private
+
+      restore_public!(attachment, document, down, checked)
     end
 
-    def remask_problem!(attachment, document, bytes, rule, details_hit:)
+    def remask_problem!(attachment, document, rule, details_hit:)
+      bytes = attachment.file.download
       masked_bytes = mask_with_rule(attachment, bytes, rule)
       return :masking_failed unless masked_bytes
 
@@ -171,31 +194,63 @@ module Disclosures
         document.pages.any? { |page| page.text_source == 'none' }
     end
 
-    def hide_for_remask!(attachment, document)
-      attachment.make_requester_only!
-      return unless document&.published?
+    def hide_for_remask!(attachment, document, rule)
+      attachment.with_publication_lock(document) do
+        next :skipped if document&.erased? || attachment.erased?
+        next :skipped unless attachment.is_public? && attachment.file.attached?
 
-      document.withdraw!(
-        kind: 'source_changed',
-        reason: 'Taken down for a site privacy check. An admin will review ' \
-                'it before it can be shared again.'
-      )
-      document.purge_public_pages!
+        match = match_for(attachment, document, [rule])
+        next :unchanged unless match.any?
+
+        attachment.make_requester_only!
+        withdrawn_at = nil
+        if document&.published?
+          document.withdraw!(
+            kind: 'source_changed',
+            reason: 'Taken down for a site privacy check. An admin will ' \
+                    'review it before it can be shared again.'
+          )
+          document.purge_public_pages!
+          withdrawn_at = document.withdrawn_at
+        end
+        Takedown.new(match, source_revision(attachment, document), withdrawn_at)
+      end || :skipped
     end
 
-    def restore_public!(attachment, document)
-      now = Time.current
-      attachment.make_public!(at: now)
-      return unless document
+    def still_down?(attachment, document, down)
+      return false if attachment.erased?
+      return false unless attachment.prominence == 'requester_only'
+      return true unless document
 
-      document.update_columns(
-        state: 'published',
-        withdrawn_at: nil,
-        withdrawn_by_id: nil,
-        withdrawal_kind: nil,
-        withdrawal_reason: nil,
-        updated_at: now
-      )
+      !document.erased? && document.withdrawn? &&
+        document.withdrawal_kind == 'source_changed' &&
+        down.withdrawn_at && document.withdrawn_at == down.withdrawn_at
+    end
+
+    def rebuild_current?(attachment, document, checked)
+      return false if attachment.masking_failed?
+      return false if checked != source_revision(attachment, document)
+
+      !document || document.pages.exists?
+    end
+
+    def restore_public!(attachment, document, down, checked)
+      attachment.with_publication_lock(document) do
+        unless still_down?(attachment, document, down) &&
+               rebuild_current?(attachment, document, checked)
+          if document && !(document.published? && attachment.is_public?)
+            document.purge_public_pages!
+          end
+          next :left_private
+        end
+
+        now = Time.current
+        attachment.make_public!(at: now)
+        document&.update_columns(state: 'published', withdrawn_at: nil,
+                                 withdrawn_by_id: nil, withdrawal_kind: nil,
+                                 withdrawal_reason: nil, updated_at: now)
+        :republished
+      end || :left_private
     end
 
     def details_match?(document, rules)

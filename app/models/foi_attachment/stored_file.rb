@@ -9,6 +9,12 @@ module FoiAttachment::StoredFile
     masked_at ? :masked : :unmasked
   end
 
+  # store_file! can change bytes without changing blob id.
+  def file_revision
+    blob = reload_file_blob
+    [blob.id, blob.checksum] if blob
+  end
+
   def store_file!(data, content_type: nil)
     bytes = data.to_s
     self.hexdigest ||= Digest::MD5.hexdigest(bytes)
@@ -58,9 +64,10 @@ module FoiAttachment::StoredFile
 
   private
 
-  def store_masked!(data, changed: true)
-    with_masking_lock do
-      if changed || !file.attached?
+  def store_masked!(data, expected:, changed: true)
+    with_masking_lock(expected) do
+      checksum = ActiveStorage.checksum_implementation
+      if changed || file_blob.checksum != checksum.base64digest(data)
         store_file!(data)
       else
         @cached_body = data.to_s.dup.force_encoding('ASCII-8BIT')
@@ -69,10 +76,9 @@ module FoiAttachment::StoredFile
     end
   end
 
-  def with_masking_lock
-    self.class.transaction do
-      row = self.class.lock.where(id: id).pick(:erased_at)
-      next false if row.present? || !self.class.exists?(id: id)
+  def with_masking_lock(expected)
+    with_publication_lock(reload_disclosure_document) do
+      next false if erased? || is_public? || file_revision != expected
 
       yield
       true

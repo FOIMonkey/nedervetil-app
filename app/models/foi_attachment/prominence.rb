@@ -2,6 +2,20 @@
 # so publication/masking/erasure skip callbacks, attention invalidation and
 # event logging. Also namespaces FoiAttachment::Prominence::Helper.
 module FoiAttachment::Prominence
+  # Reload and lock the document before the file. A deleted target or a
+  # change of ownership leaves the newer state in charge of visibility.
+  def with_publication_lock(document)
+    transaction do
+      begin
+        document&.reload(lock: true)
+        reload(lock: true)
+      rescue ActiveRecord::RecordNotFound
+        next
+      end
+      yield if reload_disclosure_document == document
+    end
+  end
+
   def make_public!(at: Time.current)
     update_columns(prominence: 'public', updated_at: at)
   end

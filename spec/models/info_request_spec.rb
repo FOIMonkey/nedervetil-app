@@ -1228,8 +1228,8 @@ RSpec.describe InfoRequest do
       dirs = info_request.foi_fragment_cache_directories
       expect(dirs.count).to be > 0
       dirs.each { |dir| expect(FileUtils).to receive(:rm_rf).with(dir) }
-      expect(FileUtils).to receive(:rm_rf).
-        with(RegulatorPack.request_dir(info_request.id))
+      expect(RegulatorPack).to receive(:purge_for_request!).
+        with(info_request.id)
       info_request.expire
     end
   end
@@ -1245,6 +1245,13 @@ RSpec.describe InfoRequest do
         attachment.reload
         attachment.masked_at
       }.from(Time).to(nil)
+    end
+
+    it 'preserves masked_at on public attachments' do
+      attachment.update!(prominence: 'public')
+
+      expect { info_request.clear_attachment_masks! }.
+        not_to(change { attachment.reload.masked_at })
     end
   end
 

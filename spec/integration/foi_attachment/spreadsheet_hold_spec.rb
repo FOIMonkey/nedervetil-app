@@ -73,6 +73,26 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
     expect(Ability.new(owner).can?(:read, attachment.reload)).to be(false)
   end
 
+  it 'preserves an admin release between the hold and the analyzer metadata write' do
+    attachment = deliver(hidden_data)
+    stale_blob = ActiveStorage::Blob.find(attachment.file_blob.id)
+    FoiAttachment::SpreadsheetHold.new(attachment.file_blob, hidden_rows: 1).run
+    expect(attachment.reload.prominence).to eq('hidden')
+    expect(stale_blob).not_to be_analyzed
+    attachment.update!(prominence: 'requester_only', prominence_reason: nil)
+
+    expect { ActiveStorage::AnalyzeJob.perform_now(stale_blob) }.
+      not_to have_enqueued_job(ActionMailer::MailDeliveryJob)
+    expect(attachment.reload.prominence).to eq('requester_only')
+    expect(attachment.file_blob).to be_analyzed
+    expect(Ability.new(owner).can?(:read, attachment)).to be(true)
+
+    attachment.replace_file!(hidden_data)
+    expect(attachment.file_blob.id).not_to eq(stale_blob.id)
+    analyse(attachment)
+    expect(attachment.prominence).to eq('hidden')
+  end
+
   it 'queues the admin report on the worker default queue' do
     attachment = deliver(hidden_data)
     clear_enqueued_jobs
@@ -200,6 +220,20 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
 
     it 'holds them as before without the PII check' do
       expect(hold([%w[Depot Vans]])).to eq('hidden')
+    end
+
+    it 'reads the original blob before locking and skips a changed file' do
+      attachment = deliver(hidden_data)
+      original = attachment.file_blob
+      depth = FoiAttachment.connection.open_transactions
+      allow(original).to receive(:download).and_wrap_original do |read|
+        expect(FoiAttachment.connection.open_transactions).to eq(depth)
+        read.call.tap { attachment.replace_file!('New private file') }
+      end
+      expect { FoiAttachment::SpreadsheetHold.new(original, metadata).run }.
+        not_to have_enqueued_job(ActionMailer::MailDeliveryJob)
+      expect(attachment.reload.prominence).to eq('requester_only')
+      expect(attachment.spreadsheet_hold_blob_id).to be_nil
     end
 
     context 'with the PII check switched on' do

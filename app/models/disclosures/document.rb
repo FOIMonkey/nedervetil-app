@@ -297,40 +297,59 @@ module Disclosures
     end
 
     def take_down_and_start_again!(by:, reason: 'Withdrawn by requester')
-      if foi_attachment&.manual_black_mask?
-        raise Error::Refused,
-              _('An admin has redacted this file, so it can’t be restored ' \
-                'from the email.')
-      end
-      now = Time.current
-      foi_attachment.make_requester_only!(at: now) if foi_attachment&.is_public?
-      columns = { state: 'draft',
-                  withdrawn_at: nil,
-                  withdrawn_by_id: nil,
-                  withdrawal_kind: nil,
-                  withdrawal_reason: nil,
-                  updated_at: now }
-      columns[:updated_by_id] = by.id if by
-      update_columns(columns)
-      purge_public_pages!
+      take_down_for_restart!(by)
       outcome = foi_attachment ? foi_attachment.start_again! : :email_gone
-      if outcome == :restored && foi_attachment
-        restored_format = Formats.declared(foi_attachment.content_type,
-                                           foi_attachment.filename)
-        update_columns(format: restored_format, updated_at: Time.current)
+      with_lock do
+        if outcome == :restored && !erased? && foi_attachment
+          restored_format = Formats.declared(foi_attachment.content_type,
+                                             foi_attachment.filename)
+          update_columns(format: restored_format, updated_at: Time.current)
+        end
+        log!('withdrawn', user: by, start_again: true,
+                          restored: outcome == :restored, reason: reason)
       end
-      log!('withdrawn', user: by, start_again: true,
-                        restored: outcome == :restored, reason: reason)
       outcome
     end
 
-    def purge_public_pages!
+    # Commit the take-down before opening the original email.
+    private def take_down_for_restart!(by)
+      with_lock do
+        foi_attachment&.lock!
+        if erased? || foi_attachment&.erased?
+          raise Error::Refused, _('It has been erased.')
+        end
+        if foi_attachment&.manual_black_mask?
+          raise Error::Refused,
+                _('An admin has redacted this file, so it can’t be restored ' \
+                  'from the email.')
+        end
+        now = Time.current
+        if foi_attachment&.is_public?
+          foi_attachment.make_requester_only!(at: now)
+        end
+        columns = { state: 'draft',
+                    withdrawn_at: nil,
+                    withdrawn_by_id: nil,
+                    withdrawal_kind: nil,
+                    withdrawal_reason: nil,
+                    updated_at: now }
+        columns[:updated_by_id] = by.id if by
+        update_columns(columns)
+        purge_public_pages!
+      end
+    end
+
+    def purge_public_pages!(later: false)
       pages.find_each do |page|
-        page.image.purge if page.image.attached?
+        if page.image.attached?
+          later ? page.image.purge_later : page.image.purge
+        end
         page.destroy!
       end
       pages.reset
-      thumbnail.purge if thumbnail.attached?
+      if thumbnail.attached?
+        later ? thumbnail.purge_later : thumbnail.purge
+      end
       TopicMatch.where(document_id: id).delete_all
       update_columns(page_count: nil,
                      render_notes: {},
