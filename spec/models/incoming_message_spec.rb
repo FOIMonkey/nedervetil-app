@@ -384,6 +384,16 @@ RSpec.describe IncomingMessage do
 
       it { is_expected.to eq(false) }
     end
+
+    context 'when a public attachment has no masked_at timestamp' do
+      before do
+        foi_attachments[0].update!(prominence: 'public', masked_at: nil,
+                                   erased_at: nil)
+        foi_attachments[1].update!(masked_at: Time.zone.now, erased_at: nil)
+      end
+
+      it { is_expected.to eq(true) }
+    end
   end
 
   describe '#raw_email_erased?' do

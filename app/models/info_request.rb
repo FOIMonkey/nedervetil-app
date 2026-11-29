@@ -496,7 +496,7 @@ class InfoRequest < ApplicationRecord
   end
 
   def clear_attachment_masks!
-    foi_attachments.update_all(masked_at: nil)
+    foi_attachments.where.not(prominence: 'public').update_all(masked_at: nil)
   end
 
   def record_activity!(at = Time.current)

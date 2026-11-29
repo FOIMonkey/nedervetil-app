@@ -1246,6 +1246,13 @@ RSpec.describe InfoRequest do
         attachment.masked_at
       }.from(Time).to(nil)
     end
+
+    it 'preserves masked_at on public attachments' do
+      attachment.update!(prominence: 'public')
+
+      expect { info_request.clear_attachment_masks! }.
+        not_to(change { attachment.reload.masked_at })
+    end
   end
 
   describe '.find_existing' do

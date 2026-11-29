@@ -339,13 +339,17 @@ module Disclosures
       end
     end
 
-    def purge_public_pages!
+    def purge_public_pages!(later: false)
       pages.find_each do |page|
-        page.image.purge if page.image.attached?
+        if page.image.attached?
+          later ? page.image.purge_later : page.image.purge
+        end
         page.destroy!
       end
       pages.reset
-      thumbnail.purge if thumbnail.attached?
+      if thumbnail.attached?
+        later ? thumbnail.purge_later : thumbnail.purge
+      end
       TopicMatch.where(document_id: id).delete_all
       update_columns(page_count: nil,
                      render_notes: {},
