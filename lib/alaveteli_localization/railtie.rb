@@ -9,7 +9,6 @@ class AlaveteliLocalization
       require 'alaveteli_localization/hyphenated_locale'
       require 'alaveteli_localization/underscorred_locale'
 
-      require 'routing_filters'
       require 'i18n_fixes'
 
       # The inbox's wording is in locale_alaveteli_pro, for every account.

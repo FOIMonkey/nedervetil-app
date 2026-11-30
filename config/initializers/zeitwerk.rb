@@ -12,7 +12,6 @@ Rails.autoloaders.main.ignore(
   "lib/no_constraint_disabling.rb",
   "lib/normalize_string.rb",
   "lib/fetch_url.rb",
-  "lib/routing_filters.rb",
   "lib/theme.rb",
   "lib/use_spans_for_errors.rb"
 )
