@@ -452,6 +452,8 @@ class PublicBody < ApplicationRecord
   def self.with_query(query, tag)
     like_query = "%#{query}%"
     has_first_letter = tag.size == 1
+    # A blank query matches every name, so it adds no condition.
+    has_query = query.present?
 
     underscore_locale = AlaveteliLocalization.locale
     underscore_default_locale = AlaveteliLocalization.default_locale
@@ -487,15 +489,15 @@ class PublicBody < ApplicationRecord
           "'#{sanitize_sql(underscore_default_locale)}')"
         ).
         # rubocop:disable Layout/LineLength -- interpolated SQL
-        where("(#{get_public_body_list_translated_condition('current_locale', has_first_letter)}) OR " \
-              "(#{get_public_body_list_translated_condition('default_locale', has_first_letter)}) ", where_parameters).
+        where("(#{get_public_body_list_translated_condition('current_locale', has_first_letter, false, has_query)}) OR " \
+              "(#{get_public_body_list_translated_condition('default_locale', has_first_letter, false, has_query)}) ", where_parameters).
         # rubocop:enable Layout/LineLength
         where('COALESCE(current_locale.name, default_locale.name) IS NOT NULL').
         order(:display_name)
     else
       # The simpler case where we're just searching in the current locale:
       where_condition = get_public_body_list_translated_condition(
-        'public_body_translations', has_first_letter, true
+        'public_body_translations', has_first_letter, true, has_query
       )
 
       if DatabaseCollation.supports?(underscore_locale)
@@ -556,12 +558,15 @@ class PublicBody < ApplicationRecord
                "Request email doesn't look like a valid email address")
   end
 
-  def self.get_public_body_list_translated_condition(table, has_first_letter = false, locale = nil)
-    result = "(upper(#{table}.name) LIKE upper(:query)" \
-      " OR upper(#{table}.short_name) LIKE upper(:query))"
-    result += " AND #{table}.first_letter = :first_letter" if has_first_letter
-    result += " AND #{table}.locale = :locale" if locale
-    result
+  def self.get_public_body_list_translated_condition(table, has_first_letter = false, locale = nil, query = true)
+    conditions = []
+    if query
+      conditions << "(upper(#{table}.name) LIKE upper(:query)" \
+                    " OR upper(#{table}.short_name) LIKE upper(:query))"
+    end
+    conditions << "#{table}.first_letter = :first_letter" if has_first_letter
+    conditions << "#{table}.locale = :locale" if locale
+    conditions.empty? ? 'TRUE' : conditions.join(' AND ')
   end
   private_class_method :get_public_body_list_translated_condition
 

@@ -14,7 +14,7 @@ module HelpSiteHelper
   # An answer's text. The pack is the theme's own files, so its Markdown may
   # hold HTML.
   def help_markdown(source)
-    HelpSite::Markdown.render(source, help_content).html_safe # rubocop:disable Rails/OutputSafety
+    help_content.html(source).html_safe # rubocop:disable Rails/OutputSafety
   end
 
   def help_word_id(word) = HelpSite::Markdown.word_id(word)

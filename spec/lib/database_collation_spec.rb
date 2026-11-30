@@ -2,6 +2,9 @@ require 'spec_helper'
 
 RSpec.describe DatabaseCollation do
   describe '.supports?' do
+    before { DatabaseCollation.reset! }
+    after { DatabaseCollation.reset! }
+
     it 'delegates to an instance of the class' do
       collation = double
       connection = mock_connection
@@ -11,6 +14,20 @@ RSpec.describe DatabaseCollation do
         to receive(:new).with(connection).and_return(collation)
       expect(collation).to receive(:supports?).with('en_GB')
       DatabaseCollation.supports?('en_GB')
+    end
+
+    it 'asks the database once for each locale' do
+      collation = double
+      allow(DatabaseCollation).to receive(:new).and_return(collation)
+      allow(collation).to receive(:supports?).with('en_GB').and_return(true)
+      allow(collation).to receive(:supports?).with('cy').and_return(false)
+
+      2.times do
+        expect(DatabaseCollation.supports?('en_GB')).to be(true)
+        expect(DatabaseCollation.supports?('cy')).to be(false)
+      end
+      expect(collation).to have_received(:supports?).with('en_GB').once
+      expect(collation).to have_received(:supports?).with('cy').once
     end
   end
 

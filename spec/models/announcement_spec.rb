@@ -90,6 +90,34 @@ RSpec.describe Announcement do
     end
   end
 
+  describe '.site_wide?' do
+    let(:cache) { ActiveSupport::Cache::MemoryStore.new }
+
+    before { allow(Rails).to receive(:cache).and_return(cache) }
+
+    it 'answers from the cache until an announcement changes' do
+      expect(Announcement.site_wide?).to be(false)
+
+      announcement = FactoryBot.create(:announcement)
+      expect(Announcement.site_wide?).to be(true)
+      queries = 0
+      counter = ->(*) { queries += 1 }
+      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+        Announcement.site_wide?
+      end
+      expect(queries).to eq(0)
+
+      announcement.update!(visibility: Announcement::INBOX)
+      expect(Announcement.site_wide?).to be(false)
+
+      announcement.update!(visibility: Announcement::SITE_WIDE)
+      expect(Announcement.site_wide?).to be(true)
+
+      announcement.destroy!
+      expect(Announcement.site_wide?).to be(false)
+    end
+  end
+
   describe 'vaidations' do
     it 'has valid factory' do
       announcement = FactoryBot.build(:announcement)

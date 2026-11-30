@@ -2,12 +2,19 @@
 class DatabaseCollation
   attr_reader :connection
 
+  # The database's collations don't change while the app runs, so each
+  # locale's answer is kept for the life of the process.
   def self.supports?(locale)
-    ActiveRecord::Base.connection_pool.with_connection do |connection|
-      i = new(connection)
-      i.supports?(locale)
+    cache.compute_if_absent(locale.to_s) do
+      ActiveRecord::Base.connection_pool.with_connection do |connection|
+        new(connection).supports?(locale)
+      end
     end
   end
+
+  def self.cache = (@cache ||= Concurrent::Map.new)
+
+  def self.reset! = cache.clear
 
   def initialize(connection)
     @connection = connection
