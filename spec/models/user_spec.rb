@@ -1362,4 +1362,15 @@ RSpec.describe User do
       end
     end
   end
+
+  describe '#to_param' do
+    it 'returns the id as a string for a persisted user' do
+      user = FactoryBot.create(:user)
+      expect(user.to_param).to eq(user.id.to_s)
+    end
+
+    it 'returns nil for an unsaved user' do
+      expect(User.new.to_param).to be_nil
+    end
+  end
 end

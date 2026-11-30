@@ -44,7 +44,6 @@ methods:
   "lib/core_ext/.+": overrides of Rails internals
   "lib/custom_cops/.+": RuboCop callbacks
   "lib/help_site.rb#(answer_at|matches\\?|block_quote)": HelpSite route constraint, Redcarpet renderer callback, and pack helper
-  "lib/routing_filters.rb#optimize_helper\\?": Rails routing override
 
 routes:
   "help#action": /help/:template exists to build help_general_url; specific help routes and the theme's help_site serve the pages

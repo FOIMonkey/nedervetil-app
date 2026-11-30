@@ -32,7 +32,7 @@ module User::Slug
     end
 
     def to_param
-      id
+      id&.to_s
     end
 
     # These private methods reverts from the `history` modules implementation
