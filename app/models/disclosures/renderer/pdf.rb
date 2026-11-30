@@ -2,7 +2,7 @@ module Disclosures
   class Renderer
     # Renders each PDF page as a PNG and extracts searchable text.
     class PDF < Kind
-      def initialize(document, format, outcome)
+      def initialize(document, attachment, format, outcome)
         super
         @flags = {}
       end

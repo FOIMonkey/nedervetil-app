@@ -4,11 +4,13 @@ module Disclosures
     class Outcome
       attr_reader :notes, :findings, :risky, :hidden_text, :masked,
                   :always_removed, :ocr_skipped, :unread, :flagged_text,
-                  :flagged_read, :flagged_unread
+                  :flagged_read, :flagged_unread, :pages, :staging
       attr_accessor :page_count, :ocr_used, :hidden_in_file,
-                    :always_removed_unknown
+                    :always_removed_unknown, :thumbnail
 
-      def initialize
+      def initialize(staging)
+        @staging = staging
+        @pages = []
         @notes = {}
         @findings = []
         @risky = []

@@ -39,7 +39,7 @@ RSpec.describe FoiAttachment::StoredFile do
 
   describe 'masking writing the file' do
     %i[unmasked masked].each do |from|
-      it "writes over #{from} in place" do
+      it "swaps the file for a prepared blob from #{from}" do
         attachment = in_state(from)
         blob_id = attachment.file_blob.id
         recorded = false
@@ -50,7 +50,7 @@ RSpec.describe FoiAttachment::StoredFile do
         expect(stored).to be(true)
         expect(recorded).to be(true)
         expect(stored(attachment)).to eq('Masked')
-        expect(FoiAttachment.find(attachment.id).file_blob.id).to eq(blob_id)
+        expect(attachment.reload.file_blob.id).not_to eq(blob_id)
       end
     end
   end

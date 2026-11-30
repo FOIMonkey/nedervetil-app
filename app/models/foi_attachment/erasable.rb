@@ -42,6 +42,7 @@ module FoiAttachment::Erasable
         erase_file!(editor: editor, reason: reason)
         unless document.erased?
           document.purge_public_pages!(later: true)
+          document.purge_document_work!
           document.update_columns(state: 'withdrawn',
                                   withdrawal_kind: 'erased',
                                   erased_at: Time.current,

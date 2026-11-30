@@ -24,8 +24,8 @@ module AttachmentManagement
       end
     end
 
-    # Pre-lock masked draft; raw_sha256 verifies stored bytes didn't change.
-    Prepared = Data.define(:raw_sha256, :was_public, :black, :premask)
+    Prepared = Data.define(:source, :source_sha256, :output, :raw_sha256,
+                           :was_public, :black, :premask, :file)
     Applied = Data.define(:document, :was_public, :file_revision, :event)
 
     attr_reader :editor, :reason, :confirmed_sha256, :black_mask_status
@@ -45,19 +45,23 @@ module AttachmentManagement
     end
 
     def apply!(publish: false)
-      prepared = prepare_outside_lock
-
+      prepared = nil
       attachment = FoiAttachment.find(revision.foi_attachment_id)
-      applied = with_apply_locks(attachment) do |document|
-        @revision = Revision.lock.find(revision.id)
-        check!(attachment)
-        check_draft_unchanged!(prepared)
-        was_public = attachment.is_public?
-        demote = publication_state(attachment).
-          demote_on_apply?(was_public: was_public, publish: publish)
-        apply_bytes!(attachment, prepared, demote_to_requester_only: demote)
-        event = record_applied!(attachment)
-        Applied.new(document, was_public, attachment.file_revision, event)
+      applied = Disclosures::Blobs::Staging.open(nil) do |staging|
+        prepared = prepare_outside_lock(attachment, staging)
+
+        with_apply_locks(attachment) do |document|
+          @revision = Revision.lock.find(revision.id)
+          yield document if block_given?
+          check!(attachment, prepared)
+          check_draft_unchanged!(prepared)
+          was_public = attachment.is_public?
+          demote = publication_state(attachment).
+            demote_on_apply?(was_public: was_public, publish: publish)
+          apply_bytes!(attachment, prepared, demote_to_requester_only: demote)
+          event = record_applied!(attachment)
+          Applied.new(document, was_public, attachment.file_revision, event)
+        end
       end
       raise Refused, _('The attachment changed. Try again.') unless applied
 
@@ -78,7 +82,7 @@ module AttachmentManagement
     private
 
     def with_apply_locks(attachment)
-      attachment.transaction do
+      attachment.transaction(requires_new: true) do
         # log_edit_event advances the request's last_event_time.
         if (request_id = attachment.incoming_message&.info_request_id)
           InfoRequest.where(id: request_id).lock('FOR NO KEY UPDATE').pick(:id)
@@ -88,29 +92,40 @@ module AttachmentManagement
       end
     end
 
-    def prepare_outside_lock
-      initial_attachment = FoiAttachment.find(revision.foi_attachment_id)
-      initial_revision = Revision.find(revision.id)
-      unless precheck_ready?(initial_attachment, initial_revision)
-        return empty_preparation
-      end
+    def prepare_outside_lock(initial_attachment, staging)
+      @revision = Revision.find(revision.id)
+      return unless precheck_ready?(initial_attachment, revision)
 
-      raw_bytes = initial_revision.output_bytes
+      source = initial_attachment.file_revision
+      source_bytes = source ? initial_attachment.file.download : ''
+      source_sha256 = Digest::SHA256.hexdigest(source_bytes)
+      output = output_revision(revision)
+
+      raw_bytes = revision.output_bytes
       raw_sha256 = Digest::SHA256.hexdigest(raw_bytes)
-      if initial_revision.output_sha256.present? &&
-         raw_sha256 != initial_revision.output_sha256
-        return empty_preparation
-      end
+      recorded = revision.output_sha256
+      return if recorded.present? && raw_sha256 != recorded
 
-      target = target_identity(initial_attachment, initial_revision)
-      raster = initial_revision.kind == 'pdf_redaction'
+      target = target_identity(initial_attachment, revision)
+      raster = revision.kind == 'pdf_redaction'
       was_public = initial_attachment.is_public?
       black = best_effort_black_mask(initial_attachment, raw_bytes, target,
                                      raster: raster)
       premask = prepare_public_bytes(initial_attachment, black, target,
                                      was_public: was_public, raster: raster)
-      Prepared.new(raw_sha256: raw_sha256, was_public: was_public,
-                   black: black, premask: premask)
+      previous = Identity.new(content_type: initial_attachment.content_type,
+                              filename: initial_attachment.filename)
+      initial_attachment.content_type = target.content_type
+      if revision.output_filename.present?
+        initial_attachment.filename = target.filename
+      end
+      initial_attachment.ensure_filename!
+      notes = replacement_metadata(initial_attachment, black,
+                                   previous: previous)
+      file = staging.copy_file(initial_attachment, premask.bytes,
+                               metadata: notes)
+      Prepared.new(source, source_sha256, output, raw_sha256, was_public,
+                   black, premask, file)
     end
 
     def precheck_ready?(attachment, rev)
@@ -123,13 +138,6 @@ module AttachmentManagement
         )
     end
 
-    # Defer refusal reasons to locked checks without masking unready drafts.
-    def empty_preparation
-      Prepared.new(raw_sha256: nil, was_public: false,
-                   black: BlackMask.new(status: :none, bytes: ''),
-                   premask: PublicMask.new(bytes: ''))
-    end
-
     def target_identity(attachment, rev)
       Identity.new(
         content_type: rev.output_content_type.presence ||
@@ -138,7 +146,7 @@ module AttachmentManagement
       )
     end
 
-    def check!(attachment)
+    def check!(attachment, prepared)
       unless revision.ready?
         raise Refused, _('This draft is not ready to apply.')
       end
@@ -151,20 +159,26 @@ module AttachmentManagement
                          'this draft. Review it again.')
       end
 
-      current = attachment.file.attached? ? attachment.file.download : ''
-      return if Digest::SHA256.hexdigest(current) == revision.source_sha256
+      return unless prepared
+      return if attachment.file_revision == prepared.source &&
+                revision.source_sha256 == prepared.source_sha256
 
       raise Stale, _('The attachment has changed since this draft was made. ' \
                      'Make a new draft.')
     end
 
     def check_draft_unchanged!(prepared)
-      sha256 = Digest::SHA256.hexdigest(revision.output_bytes)
       recorded = revision.output_sha256
-      return if (recorded.blank? || recorded == sha256) &&
-                prepared.raw_sha256 == sha256
+      return if prepared && prepared.output == output_revision(revision) &&
+                (recorded.blank? || recorded == prepared.raw_sha256)
 
       raise Refused, _('The stored draft no longer matches what was reviewed.')
+    end
+
+    def output_revision(draft)
+      blob = draft.reload_output_blob
+      [blob&.id, blob&.checksum, draft.output_content_type,
+       draft.output_filename, draft.instructions]
     end
 
     def publication_state(attachment)
@@ -178,16 +192,6 @@ module AttachmentManagement
                             !requester_edit?
 
       premask.with(masked: false)
-    end
-
-    def apply_output_identity!(attachment)
-      if revision.output_content_type.present?
-        attachment.content_type = revision.output_content_type
-      end
-      if revision.output_filename.present?
-        attachment.filename = revision.output_filename
-      end
-      attachment.ensure_filename!
     end
 
     def best_effort_black_mask(attachment, bytes, target, raster:)
@@ -264,11 +268,7 @@ module AttachmentManagement
     end
 
     def apply_bytes!(attachment, prepared, demote_to_requester_only:)
-      previous = Identity.new(content_type: attachment.content_type,
-                              filename: attachment.filename)
-      apply_output_identity!(attachment)
       black = prepared.black
-      notes = replacement_metadata(attachment, black, previous: previous)
       now = Time.zone.now
       attachment.masked_at = now
       attachment.masking_failed_at = black.status == :failed ? now : nil
@@ -277,9 +277,7 @@ module AttachmentManagement
         attachment.black_masked = true
       end
       attachment.prominence = 'requester_only' if demote_to_requester_only
-      attachment.replace_file!(prepared.premask.bytes,
-                               content_type: attachment.content_type,
-                               metadata: notes)
+      attachment.attach_prepared_file!(prepared.file)
     end
 
     def replacement_metadata(attachment, black, previous:)

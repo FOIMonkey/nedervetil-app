@@ -2,19 +2,19 @@ module Disclosures
   # Requester-facing flow to choose, redact, check and publish documents from
   # a single reply; only chosen files and approved details go public.
   class PublishingController < BaseController
+    include ReplyWork
+
     # Box editor holds unsaved state on the page and relies on full-load
     # beforeunload prompts (doc/FORK.md).
     turbo_drive false, only: :redact
 
-    skip_before_action :html_response, only: :status
+    skip_before_action :html_response, only: %i[status work]
     before_action :require_sign_in
     before_action :find_reply
     read_only only: %i[save_choice publish ask_admin try_again hide_name
                        apply_redaction start_again]
     helper_method :publish_file_name, :publish_file_ready?, :publish_sheet?,
                   :can_hide?, :done?, :stuck?, :own_title?
-
-    NOTE_LIMIT = 500
 
     def choose
       @reply = choices.reply
@@ -48,22 +48,8 @@ module Disclosures
     def apply_redaction
       document = chosen_document
       require_ability(:redact_document, document)
-      result = RequesterRedaction.new(
-        document, user: current_user, ability: current_ability
-      ).apply!(**redaction_params)
-      if result.continue_from
-        return redirect_to publish_reply_redact_path(
-          **reply_args, id: document, from: result.continue_from.id
-        )
-      end
-
-      redirect_with(publish_reply_check_path(**reply_args),
-                    notice: result.notice)
-    rescue AttachmentManagement::NewRevision::Invalid,
-           AttachmentManagement::Boxes::Invalid,
-           AttachmentManagement::TextRedaction::Rejected,
-           AttachmentManagement::Replacement::Refused,
-           Error => e
+      queue_document_work('redact', [document], input: redaction_params)
+    rescue Error => e
       refused(publish_reply_redact_path(**reply_args, id: document), e)
     end
 
@@ -92,9 +78,7 @@ module Disclosures
       attachment = document.foi_attachment
       raise Error::Refused, _('This file is no longer there.') unless attachment
 
-      notice = NameMask.hide_for_requester!(attachment, user: current_user,
-                                                        document: document)
-      redirect_to publish_reply_published_path(**reply_args), notice: notice
+      queue_document_work('hide_name', [document])
     rescue Error => e
       refused(publish_reply_check_path(**reply_args), e)
     end
@@ -138,6 +122,14 @@ module Disclosures
       @to_publish = step.to_publish
       return render_waiting(step) if step.preparing.any?
 
+      name_check = step.name_check
+      if name_check&.active?
+        return show_document_work(name_check, work_path(name_check)) do
+          redirect_to publish_reply_check_path(**reply_args)
+        end
+      end
+
+      @name_check_failed = name_check && !name_check.succeeded?
       @problems = step.problems
       @pending = step.pending
       @review = step.review
@@ -157,8 +149,10 @@ module Disclosures
         raise ActiveRecord::RecordNotFound
       end
 
-      RequesterPublication.publish_all!(documents, user: current_user)
-      redirect_to publish_reply_published_path(**reply_args)
+      documents.each do |document|
+        RequesterPublication.check_permission!(document, current_user)
+      end
+      queue_document_work('publish', documents)
     rescue Error => e
       refused(publish_reply_check_path(**reply_args), e)
     end
@@ -262,14 +256,6 @@ module Disclosures
 
     def request_page
       show_request_path(url_title: @info_request.url_title)
-    end
-
-    def redaction_params
-      { kind: params[:kind].to_s,
-        boxes: params[:boxes],
-        text: params[:text],
-        parent_id: params[:parent_id],
-        reason: params[:reason] }
     end
 
     def prepare_redact_editor

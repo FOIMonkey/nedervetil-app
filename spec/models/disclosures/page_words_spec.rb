@@ -15,7 +15,7 @@ RSpec.describe Disclosures::PageWords do
   def document_of(*pages, **options)
     doc = delivered_document(info_request, 'records.pdf', 'application/pdf',
                              AttachmentFixtures.pdf(pages: pages), **options)
-    Disclosures::Renderer.new(doc).run
+    render_document(doc)
     doc.reload
   end
 
@@ -71,7 +71,7 @@ RSpec.describe Disclosures::PageWords do
               pages: [letter.merge(crop_box: [0, 421, 595, 842])]
             )
           )
-          Disclosures::Renderer.new(doc).run
+          render_document(doc)
           doc.reload
         end
       ).select { |word| secret_line.include?(word[:text]) }
@@ -154,7 +154,7 @@ RSpec.describe Disclosures::PageWords do
       document = delivered_document(info_request, 'scan.pdf',
                                     'application/pdf',
                                     DocumentFixtures.searchable_scan_pdf)
-      Disclosures::Renderer.new(document).run
+      render_document(document)
       page = document.reload.pages.first
       expect(page.text_source).to eq('pdftotext')
       expect(texts(page.words.map[:words])).
@@ -220,7 +220,7 @@ RSpec.describe Disclosures::PageWords do
                        'as a page of text for the checks.']
         )
       )
-      Disclosures::Renderer.new(document).run
+      render_document(document)
       expect(document.reload.format).to eq('document')
       expect(document.pages.first.text).to include('letter')
       expect(described_class.count).to eq(0)
@@ -234,7 +234,7 @@ RSpec.describe Disclosures::PageWords do
     it 'a file that is not a PDF' do
       document = delivered_document(info_request, 'notes.txt', 'text/plain',
                                     "Plain notes about parking permits.\n")
-      Disclosures::Renderer.new(document).run
+      render_document(document)
       expect(described_class.count).to eq(0)
     end
   end

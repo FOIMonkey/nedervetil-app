@@ -19,6 +19,7 @@ module AttachmentManagement
 
     def perform
       result = Retention.new.run
+      Disclosures::DocumentWork.prune
       FileUtils.mkdir_p(AttachmentManagement.workspace)
       FileUtils.touch(self.class.stamp)
       Rails.logger.info("AttachmentManagement::Retention #{result.to_h}")

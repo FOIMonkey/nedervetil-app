@@ -89,11 +89,48 @@ module Disclosures
       end
 
       scopes = [CensorRule.where(censorable_type: nil, censorable_id: nil)]
-      scopes << CensorRule.where(censorable: document.owner) if document.owner
-      if document.public_body
+      owner = document.try(:owner)
+      scopes << CensorRule.where(censorable: owner) if owner
+      if document.try(:public_body)
         scopes << CensorRule.where(censorable: document.public_body)
       end
       scopes.flat_map(&:to_a)
+    end
+
+    def revisions_for(record)
+      Current.without_memo do
+        CensorRule.uncached do
+          rules_for(record).map { |rule| [rule.id, rule.updated_at] }
+        end
+      end
+    end
+
+    # Protects the revision check through commit, including inserts. If a
+    # writer has the table, retry the job without waiting on the source locks.
+    def lock_for_publication!
+      CensorRule.connection.execute(
+        'LOCK TABLE censor_rules IN SHARE MODE NOWAIT'
+      )
+    end
+
+    def clean_remask?(render, rule, unchanged_pdf:)
+      notes = render.attributes.fetch(:render_notes)
+      return false if notes['rule_matches']
+      return false if Array(notes['always_removed_pages']).any?
+      return false if unchanged_pdf && unchecked_pdf?(render.pages, notes)
+
+      render.pages.none? do |page|
+        matched?([rule], page.attributes[:text].to_s)
+      end
+    rescue Unreadable
+      false
+    end
+
+    def unchecked_pdf?(pages, notes)
+      Array(notes['ocr_skipped']).any? ||
+        Array(notes['unread_pages']).any? ||
+        Array(notes['unread_flagged']).any? ||
+        pages.any? { |page| page.attributes[:text_source] == 'none' }
     end
   end
 end

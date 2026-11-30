@@ -169,7 +169,7 @@ RSpec.describe 'Disclosures formats' do
       attachment: part(message, 'minutes.docx'),
       kind: 'released_records'
     ).create!
-    Disclosures::Renderer.new(document).run
+    render_document(document)
     expect(document.reload).to have_attributes(
       format: 'other',
       render_notes: hash_including('no_preview' => 'unknown')

@@ -17,6 +17,21 @@ module DisclosuresHelpers
     public_send(method, response.location, **options)
   end
 
+  def submit_work(path, **options)
+    document_request(:post, path, **options)
+    return unless response.status == 303
+
+    receipt = response.location
+    perform_enqueued_jobs(only: Disclosures::PublishJob)
+    get receipt
+  end
+
+  def get_check(path)
+    get path
+    perform_enqueued_jobs(only: Disclosures::RenderJob)
+    get path
+  end
+
   def document_from_attachment(attachment, by:, kind: 'released_records', ready: true)
     document = Disclosures::Creation.new(user: by,
                                          attachment: attachment,
@@ -41,6 +56,15 @@ module DisclosuresHelpers
     document.reload
     Disclosures::Publication.new(document, user: by).publish!
     document.reload.tap { |published| expect(published).to be_listed }
+  end
+
+  def render_document(document)
+    attachment = document.foi_attachment
+    Disclosures::Blobs::Staging.open(document) do |staging|
+      prepared = Disclosures::Renderer.new(document, attachment: attachment).
+        prepare(attachment.file.download, staging)
+      document.transaction { prepared.apply!(document) }
+    end
   end
 
   # Runs StoreTextJob then SuggestJob (StoreTextJob enqueues SuggestJob on

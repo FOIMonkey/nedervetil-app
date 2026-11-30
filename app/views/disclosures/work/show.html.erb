@@ -1,0 +1,10 @@
+<% if @message %>
+  <%= render 'disclosures/publishing/band' %>
+<% else %>
+  <h1><%= @title %></h1>
+<% end %>
+<section data-controller="disclosure-progress" data-disclosure-progress-url-value="<%= @work_path %>">
+  <div id="disclosure-work-<%= @work.id %>" role="status">
+    <%= render 'disclosures/work/status', work: @work, path: @work_path %>
+  </div>
+</section>

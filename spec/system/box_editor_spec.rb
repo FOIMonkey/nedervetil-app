@@ -250,6 +250,8 @@ RSpec.describe 'The box and text editors', js: true do
         expect(page).to have_css('#publish-new-boxes li', count: 1)
 
         click_button 'Save redactions'
+        expect(page).to have_text('Waiting to start')
+        perform_enqueued_jobs(only: Disclosures::PublishJob)
         expect(page).to have_current_path(
           publish_reply_check_path(url_title: info_request.url_title,
                                    message_id: message.id)

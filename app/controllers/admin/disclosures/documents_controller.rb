@@ -1,11 +1,12 @@
 # Administrative management of Disclosures::Document records.
 class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseController
   include ::Disclosures::DocumentManagement
+  include ::Disclosures::DocumentProgress
 
-  skip_before_action :html_response, only: %i[download page_image]
+  skip_before_action :html_response, only: %i[download page_image work]
   before_action :find_document
   before_action { require_ability(:admin) }
-  read_only except: %i[manage edit download page_image]
+  read_only except: %i[manage edit download page_image work]
 
   def manage
     super
@@ -32,11 +33,27 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
 
   def publish
     require_ability(:publish_document)
-    ::Disclosures::Publication.new(@document, user: current_user).publish!
-    redirect_with(disclosure_manage_document_path(@document),
-                  notice: 'Published for the requester. It is now public.')
+    work = ::Disclosures::DocumentWork.enqueue!('admin_publish', [@document],
+                                               user: current_user)
+    redirect_to work_path(work), status: :see_other
   rescue ::Disclosures::Error => e
     redirect_with(disclosure_manage_document_path(@document), error: e.message)
+  end
+
+  def work
+    require_ability(:manage_document)
+    work = ::Disclosures::DocumentWork.find_by!(
+      id: params[:work_id], document: @document, user: current_user,
+      kind: 'admin_publish'
+    )
+    show_document_work(work, work_path(work)) do
+      path = disclosure_manage_document_path(@document)
+      if work.succeeded?
+        redirect_with(path, notice: work.result['notice'])
+      else
+        redirect_with(path, error: document_work_error(work))
+      end
+    end
   end
 
   def erase
@@ -54,6 +71,10 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
   end
 
   private
+
+  def work_path(work)
+    admin_disclosure_document_work_path(@document, work_id: work.id)
+  end
 
   def prepare_draft_preview
     attachment = @document.foi_attachment

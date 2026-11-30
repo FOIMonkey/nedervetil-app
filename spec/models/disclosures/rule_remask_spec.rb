@@ -253,8 +253,7 @@ RSpec.describe Disclosures::RuleRemask do
 
     context 'when the document’s pages cannot be rebuilt' do
       before do
-        allow(document).to receive(:rebuild_pages_from_attachment!).
-          and_return(false)
+        allow(described_class).to receive(:render_after_mask).and_return(nil)
       end
 
       it 'hides the masked file from its requester under a black rule' do
@@ -278,7 +277,7 @@ RSpec.describe Disclosures::RuleRemask do
 
     context 'when the rebuilt pages are not clean' do
       before do
-        allow(described_class).to receive(:clean_rebuilt_document?).
+        allow(Disclosures::RuleCheck).to receive(:clean_remask?).
           and_return(false)
       end
 
@@ -304,17 +303,16 @@ RSpec.describe Disclosures::RuleRemask do
 
     context 'when a step after masking raises a timeout' do
       before do
-        allow(described_class).to receive(:clean_rebuilt_document?).
+        allow(Disclosures::RuleCheck).to receive(:clean_remask?).
           and_raise(Regexp::TimeoutError)
       end
 
-      it 'records a masking failure under a black rule and keeps what was ' \
-         'already written' do
+      it 'records a masking failure and keeps the file without the unverified pages' do
         expect(remask('black')).to eq(
           result: :left_private, prominence: 'hidden',
           hidden_because: 'A masking rule failed on this file.',
           black_masked: true, masking_failed: true, file_masked: true,
-          document: 'withdrawn', pages: 1
+          document: 'withdrawn', pages: 0
         )
       end
     end
@@ -404,7 +402,7 @@ RSpec.describe Disclosures::RuleRemask do
       before do
         allow(Disclosures::Masking).to receive(:apply_rules) { |bytes, **| bytes }
         allow(Disclosures::RuleCheck).to receive(:found?).and_return(false)
-        allow(described_class).to receive(:clean_rebuilt_document?).
+        allow(Disclosures::RuleCheck).to receive(:clean_remask?).
           and_return(true)
       end
 

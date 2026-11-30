@@ -111,7 +111,9 @@ RSpec.describe 'What a request page costs' do
       request = request_with(documents: documents)
       message = request.incoming_messages.first
       suggest_documents
-      statements("/request/#{request.url_title}/publish/#{message.id}/check")
+      path = "/request/#{request.url_title}/publish/#{message.id}/check"
+      get_check(path)
+      statements(path)
     end
 
     expect(response.body).to include('Anything to hide?')

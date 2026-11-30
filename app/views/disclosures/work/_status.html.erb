@@ -1,0 +1,22 @@
+<% if work.active? %>
+  <p>
+    <% if work.status == 'queued' %>
+      <%= _('Waiting to start…') %>
+    <% elsif work.kind == 'name_check' %>
+      <%= _('Checking the files for your name or email…') %>
+    <% elsif work.kind == 'redact' || work.kind == 'hide_name' %>
+      <%= _('Applying redactions and checking the file…') %>
+    <% else %>
+      <%= _('Preparing and checking the files for publication…') %>
+    <% end %>
+  </p>
+  <% if work.sources.size > 1 && (count = work.result['completed']) %>
+    <p><%= _('Prepared {{count}} of {{total}} files.', count: count, total: work.sources.size) %></p>
+  <% end %>
+  <%= link_to _('Check progress'), path %>
+<% else %>
+  <p data-disclosure-work-finished>
+    <%= work.succeeded? ? _('Finished.') : _('Processing stopped.') %>
+    <%= link_to _('Continue'), path %>
+  </p>
+<% end %>

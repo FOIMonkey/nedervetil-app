@@ -209,7 +209,7 @@ RSpec.describe 'Office files read by their callers, in the worker and here' do
                                types.fetch(File.extname(name)), bytes,
                                by: owner, ready: false)
       rendered = both do
-        Disclosures::Renderer.new(doc.reload).run
+        render_document(doc.reload)
         doc.reload
         [doc.attributes.slice('format', 'page_count', 'render_notes',
                               'hidden_content'),

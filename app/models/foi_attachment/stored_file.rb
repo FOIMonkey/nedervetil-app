@@ -62,17 +62,43 @@ module FoiAttachment::StoredFile
     incoming_message&.clear_in_database_caches! if main_body_part?
   end
 
+  # The caller has already uploaded the immutable blob and checked the
+  # source revision under the document and attachment locks.
+  def attach_prepared_file!(copy)
+    self.hexdigest ||= copy.hexdigest
+    self.content_type = copy.content_type
+    self[:filename] = copy.filename
+    @cached_body = nil
+    update_display_size!(copy.blob.byte_size)
+    file.attach(copy.blob)
+    save!
+    return unless main_body_part?
+
+    incoming_message&.update_columns(cached_main_body_text_unfolded: nil,
+                                     cached_main_body_text_folded: nil)
+  end
+
   private
 
   def store_masked!(data, expected:, changed: true)
-    with_masking_lock(expected) do
-      checksum = ActiveStorage.checksum_implementation
-      if changed || file_blob.checksum != checksum.base64digest(data)
-        store_file!(data)
-      else
-        @cached_body = data.to_s.dup.force_encoding('ASCII-8BIT')
+    Disclosures::Blobs::Staging.open(nil) do |staging|
+      if changed
+        file_copy = staging.copy_file(self, data, metadata: file_blob.metadata)
       end
-      yield if block_given?
+      checksum = ActiveStorage.checksum_implementation
+      actual = checksum.base64digest(data) unless changed
+      cached = data.b
+      with_masking_lock(expected) do
+        if file_copy
+          attach_prepared_file!(file_copy)
+        elsif file_blob.checksum != actual
+          # Repair metadata left by a legacy upload which completed before
+          # its blob row was saved. Storage already contains these bytes.
+          file_blob.update!(checksum: actual, byte_size: data.bytesize)
+        end
+        @cached_body = cached
+        yield if block_given?
+      end
     end
   end
 

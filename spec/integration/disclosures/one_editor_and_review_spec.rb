@@ -125,8 +125,9 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       pdf_doc = make_document(pdf_part)
 
       sign_in owner
-      post publish_reply_hide_name_path(url_title: info_request.url_title,
-                                        message_id: message.id, id: text_doc)
+      path = publish_reply_hide_name_path(url_title: info_request.url_title,
+                                          message_id: message.id, id: text_doc)
+      submit_work path
       expect(response).
         to redirect_to(publish_reply_published_path(
                          url_title: info_request.url_title,
@@ -138,8 +139,9 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       expect(text_doc.reload.state).to eq('published')
       expect(Disclosures::ReviewSubmission.pending?(text_doc)).to be(false)
 
-      post publish_reply_hide_name_path(url_title: info_request.url_title,
-                                        message_id: message.id, id: pdf_doc)
+      path = publish_reply_hide_name_path(url_title: info_request.url_title,
+                                          message_id: message.id, id: pdf_doc)
+      submit_work path
       expect(pdf_part.reload.prominence).to eq('public')
       expect(pdf_doc.reload.state).to eq('published')
       expect(Disclosures::ReviewSubmission.pending?(pdf_doc)).to be(false)
@@ -154,8 +156,9 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
       with_setting(Disclosures, :review_requester_redactions, true) do
         sign_in owner
-        post publish_reply_hide_name_path(url_title: info_request.url_title,
-                                          message_id: message.id, id: doc)
+        path = publish_reply_hide_name_path(url_title: info_request.url_title,
+                                            message_id: message.id, id: doc)
+        submit_work path
       end
 
       expect(response).
@@ -178,8 +181,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
       with_setting(Disclosures, :review_requester_redactions, true) do
         sign_in owner
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: { kind: 'text_edit',
                        text: 'Dear Rowan Requester, phone [redacted].' }
       end
@@ -202,8 +205,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
       with_setting(Disclosures, :review_requester_redactions, false) do
         sign_in owner
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: { kind: 'text_edit',
                        text: 'Dear Rowan Requester, phone [redacted].' }
       end
@@ -252,8 +255,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
       with_setting(Disclosures, :review_requester_redactions, false) do
         sign_in owner
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: {
                kind: 'text_edit',
                text: 'Original text with [redacted] and AnotherDetail.'
@@ -273,13 +276,13 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
         expect(doc.reload.state).to eq('draft')
         expect(part.body).to include('PersonalBit')
 
-        follow_redirect!
+        get_check(URI(response.location).path)
         expect(response).to have_http_status(:ok)
         expect(response.body).not_to include('Nothing from this reply')
         expect(response.body).to include('Yes, hide something', 'No, share it')
 
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: {
                kind: 'text_edit',
                text: 'Original text with PersonalBit and [redacted].'
@@ -303,8 +306,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
         expect(response).to have_http_status(:ok)
         expect(response.body).not_to include('Nothing from this reply')
 
-        post publish_reply_check_path(url_title: info_request.url_title,
-                                      message_id: message.id),
+        submit_work publish_reply_check_path(url_title: info_request.url_title,
+                                             message_id: message.id),
              params: { documents: [doc.public_id] }
         expect(part.reload.prominence).to eq('public')
         expect(doc.reload.state).to eq('published')
@@ -348,8 +351,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
       with_setting(Disclosures, :review_requester_redactions, true) do
         sign_in owner
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: {
                kind: 'text_edit',
                text: 'Dear Rowan Requester, detail [redacted] stays.'
@@ -379,16 +382,16 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
           )
         ).to be_empty
 
-        post publish_reply_check_path(url_title: info_request.url_title,
-                                      message_id: message.id),
+        submit_work publish_reply_check_path(url_title: info_request.url_title,
+                                             message_id: message.id),
              params: { documents: [doc.public_id] }
         expect(part.reload.prominence).to eq('public')
         expect(doc.reload.state).to eq('published')
         expect(Disclosures::ReviewSubmission.pending?(doc)).to be(false)
         expect(Disclosures::Attribution.new(doc).text).to be_nil
 
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: {
                kind: 'text_edit',
                text: 'Dear Rowan Requester, detail [redacted] stays.'
@@ -405,8 +408,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
           to eq('Redacted by the requester')
         expect(Disclosures::ReviewSubmission.required?(doc)).to be(true)
 
-        post publish_reply_check_path(url_title: info_request.url_title,
-                                      message_id: message.id),
+        submit_work publish_reply_check_path(url_title: info_request.url_title,
+                                             message_id: message.id),
              params: { documents: [doc.public_id] }
         expect(part.reload.prominence).to eq('requester_only')
         expect(doc.reload.state).to eq('draft')
@@ -477,8 +480,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       pdf_doc = make_document(pdf_part)
 
       sign_in owner
-      get publish_reply_check_path(url_title: info_request.url_title,
-                                   message_id: message.id)
+      get_check publish_reply_check_path(url_title: info_request.url_title,
+                                         message_id: message.id)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Hide my name and share')
       expect(response.body).to include(
@@ -493,8 +496,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       expect(pdf_doc.pages.count).to eq(0)
 
       pdf_part.update!(black_masked: true)
-      get publish_reply_check_path(url_title: info_request.url_title,
-                                   message_id: message.id)
+      get_check publish_reply_check_path(url_title: info_request.url_title,
+                                         message_id: message.id)
       expect(response.body).not_to include(
         publish_reply_hide_name_path(url_title: info_request.url_title,
                                      message_id: message.id, id: pdf_doc)
@@ -581,7 +584,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
           to include(publish_reply_ask_admin_path(**args, id: doc))
       end
 
-      get publish_reply_check_path(**args)
+      get_check publish_reply_check_path(**args)
       expect(response.body).not_to include(
         publish_reply_hide_name_path(**args, id: csv_doc)
       )
@@ -589,30 +592,30 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
         publish_reply_hide_name_path(**args, id: txt_doc)
       )
 
-      post publish_reply_redact_path(**args, id: csv_doc),
+      submit_work publish_reply_redact_path(**args, id: csv_doc),
            params: { kind: 'text_edit', text: "name,value\n[redacted],42\n" }
       expect(response).
         to redirect_to(publish_reply_redact_path(**args, id: csv_doc))
       expect(csv_part.reload.body).to include('Rowan Requester')
 
-      post publish_reply_redact_path(**args, id: txt_doc),
+      submit_work publish_reply_redact_path(**args, id: txt_doc),
            params: { kind: 'text_edit', text: "[redacted] secret note\n" }
       expect(response).
         to redirect_to(publish_reply_redact_path(**args, id: txt_doc))
       expect(txt_part.reload.body).to include('Rowan Requester')
 
-      post publish_reply_redact_path(**args, id: png_doc),
+      submit_work publish_reply_redact_path(**args, id: png_doc),
            params: { kind: 'image_redaction',
                      boxes: { '1' => [[0.1, 0.1, 0.5, 0.5]] }.to_json }
       expect(response).
         to redirect_to(publish_reply_redact_path(**args, id: png_doc))
 
-      post publish_reply_redact_path(**args, id: csv_doc),
+      submit_work publish_reply_redact_path(**args, id: csv_doc),
            params: { kind: 'office_pdf' }
       expect(response).
         to redirect_to(publish_reply_redact_path(**args, id: csv_doc))
 
-      post publish_reply_hide_name_path(**args, id: csv_doc)
+      submit_work publish_reply_hide_name_path(**args, id: csv_doc)
       expect(response).to redirect_to(publish_reply_check_path(**args))
       expect(csv_part.reload.body).to include('Rowan Requester')
 
@@ -652,7 +655,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
         expect(response).to have_http_status(:ok)
         expect(response.body).to include('Convert to PDF to draw boxes')
 
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: { kind: 'office_pdf' }
         conversion = AttachmentManagement::Revision.
                      where(foi_attachment_id: part.id, kind: 'office_pdf').last
@@ -678,7 +681,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
             m.call(*a, **kw)
           end
 
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: {
                kind: 'pdf_redaction',
                parent_id: conversion.id,
@@ -746,14 +749,14 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       args = { url_title: info_request.url_title, message_id: message.id }
 
       sign_in owner
-      post publish_reply_hide_name_path(**args, id: main_doc)
+      submit_work publish_reply_hide_name_path(**args, id: main_doc)
       expect(response).to redirect_to(publish_reply_published_path(**args))
       expect(main_part.reload.prominence).to eq('public')
       expect(main_part.body).to include('[blue]')
       expect(main_part.body).not_to include('Rowan Requester')
       expect(main_part.body).not_to include('12 High St')
 
-      post publish_reply_hide_name_path(**args, id: pdf_doc)
+      submit_work publish_reply_hide_name_path(**args, id: pdf_doc)
       expect(response).to redirect_to(publish_reply_published_path(**args))
       expect(pdf_part.reload.prominence).to eq('public')
       pdf_text = pdf_doc.reload.pages.pluck(:text).join("\n")
@@ -789,7 +792,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
       with_setting(Disclosures, :review_requester_redactions, false) do
         sign_in owner
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: {
                kind: 'text_edit',
                text: 'Dear [redacted], 12 High St, here is our reply.'

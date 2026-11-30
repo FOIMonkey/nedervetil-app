@@ -16,12 +16,14 @@ module Disclosures
         document&.source_kind == 'email_text'
     end
 
-    def hide_for_requester!(attachment, user:, document:)
+    def hide_for_requester!(attachment, user:, document:, &authorize)
       if ReviewSubmission.required?(document)
-        apply!(attachment, user: user, document: document, publish: false)
+        apply!(attachment, user: user, document: document, publish: false,
+               &authorize)
         ReviewSubmission.submit!(document, user: user)
       else
-        apply!(attachment, user: user, document: document, publish: true)
+        apply!(attachment, user: user, document: document, publish: true,
+               &authorize)
       end
       if ReviewSubmission.pending?(document.reload)
         _('Your name was hidden. An admin will check it before it goes public.')
@@ -32,9 +34,10 @@ module Disclosures
 
     def apply!(attachment, user:, document: nil, publish: true)
       refuse_unless_redactable!(attachment, user)
+      document ||= attachment.reload_disclosure_document
 
-      bytes = attachment.body
-      source_sha256 = Digest::SHA256.hexdigest(bytes)
+      source = SourceRevision.of(attachment, document)
+      bytes = attachment.file.download
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
       unless maskable?(attachment, format, document: document)
         raise Error::Refused,
@@ -48,11 +51,37 @@ module Disclosures
                          hide(bytes, format, user)
                        end
 
-      doc = save_masked!(attachment, masked, user, document,
-                         source_sha256: source_sha256, publish: publish)
-      RequesterPublication.publish_or_queue!(doc, user) if publish && doc
-
+      saved = save_masked!(attachment, document, user, masked, source,
+                           publish: publish) do
+        yield document if block_given?
+      end
+      if publish && document
+        RequesterPublication.publish_or_queue!(document.reload, user,
+                                               file_revision: saved)
+      end
       report
+    end
+
+    def save_masked!(attachment, document, user, masked, source, publish:)
+      Blobs::Staging.open(document) do |staging|
+        file = staging.copy_file(attachment, masked)
+        saved = attachment.with_publication_lock(document) do
+          unless editable_source?(attachment, document, source)
+            raise Error::Refused, _('The attachment changed. Try again.')
+          end
+
+          refuse_unless_redactable!(attachment, user)
+          yield
+
+          attachment.masked_at = Time.current
+          attachment.masking_failed_at = nil
+          attachment.attach_prepared_file!(file)
+          document&.log!('name_masked', user: user)
+          attachment.make_public! if publish && !document
+          attachment.file_revision
+        end
+        saved || raise(Error::Refused, _('The attachment changed. Try again.'))
+      end
     end
 
     def stored_file?(attachment)
@@ -69,30 +98,11 @@ module Disclosures
       end
     end
 
-    def save_masked!(attachment, masked, user, document, source_sha256:, publish:)
-      FoiAttachment.transaction do
-        doc = document || attachment.reload_disclosure_document
-        doc&.lock!
-        current = FoiAttachment.lock.find(attachment.id)
-        refuse_unless_redactable!(current, user)
-        unless editable_source?(current, doc, source_sha256)
-          raise Error::Refused, _('The attachment changed. Try again.')
-        end
-
-        current.replace_file!(masked)
-        current.update!(masked_at: Time.current, masking_failed_at: nil)
-        doc&.log!('name_masked', user: user)
-        current.make_public! if publish && !doc
-        doc
-      end
-    end
-
-    def editable_source?(attachment, document, expected_sha256)
+    def editable_source?(attachment, document, source)
       return false if attachment.is_public?
-      return false if document&.erased? || document&.published?
-      return false unless attachment.reload_disclosure_document == document
+      return false if document&.erasure_started? || document&.published?
 
-      Digest::SHA256.hexdigest(attachment.file.download) == expected_sha256
+      source == SourceRevision.of(attachment, document)
     end
 
     def hide(bytes, format, user)

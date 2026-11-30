@@ -4,8 +4,9 @@ module Disclosures
   class PublishCheck
     attr_reader :documents
 
-    def initialize(documents)
+    def initialize(documents, user: documents.ability.user)
       @documents = documents
+      @user = user
     end
 
     def to_publish
@@ -57,10 +58,17 @@ module Disclosures
       to_publish.index_with { |document| Attribution.new(document) }
     end
 
+    def name_check
+      return if to_publish.empty?
+
+      @name_check ||= DocumentWork.enqueue!('name_check', to_publish,
+                                            user: @user)
+    end
+
     def name_hits
       @name_hits ||= begin
         preload(:pages)
-        to_publish.to_h { |document| [document, Checks.personal(document)] }
+        name_check&.result&.fetch('pages', {}) || {}
       end
     end
 
@@ -73,7 +81,7 @@ module Disclosures
     def can_hide_name?(document)
       return false unless documents.ability.can?(:redact_document, document)
       return false if ReviewSubmission.pending?(document)
-      return false if name_hits[document].blank?
+      return false if name_hits[document.id.to_s].blank?
 
       attachment = document.foi_attachment
       return false unless maskable_file?(attachment)

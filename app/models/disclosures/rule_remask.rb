@@ -1,5 +1,5 @@
 module Disclosures
-  # Applies a saved censor rule in place on FoiAttachment#file blobs.
+  # Applies a saved censor rule to an attachment.
   module RuleRemask
     MASKABLE = %w[pdf text csv].freeze
 
@@ -32,26 +32,29 @@ module Disclosures
       def maskable? = file_hit && MASKABLE.include?(format) && !raster
     end
     Takedown = Data.define(:match, :source, :withdrawn_at)
+    Prepared = Data.define(:file, :masked, :render, :problem, :rules)
 
-    # Active Storage touches the document after a PDF thumbnail commits.
-    # Compare persisted content independently of that timestamp-only touch.
     def source_revision(attachment, document)
-      [attachment.file_revision, document&.attributes&.except('updated_at')]
+      [SourceRevision.of(attachment, document), document&.updated_at]
     end
 
     def apply_to_public!(attachment, rule)
       document = attachment.disclosure_document ||
                  attachment.reload_disclosure_document
+      attachment.reload
+      document&.reload
       down = hide_for_remask!(attachment, document, rule)
       return down unless down.is_a?(Takedown)
 
       remask_public_file!(attachment, document, down, rule)
+    rescue ActiveRecord::RecordNotFound
+      :skipped
     end
 
     def match_for(attachment, document, rules)
       bytes = attachment.file.download
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
-      raster = raster_pdf?(attachment, document)
+      raster = attachment.rasterized?
       file_hit = if raster
                    raster_match?(attachment, document, rules)
                  else
@@ -61,10 +64,16 @@ module Disclosures
       Match.new(file_hit, details_hit, format, raster)
     end
 
-    def leave_private_without_masking!(attachment, rule, match)
+    def leave_private_without_masking!(attachment, document, down, rule)
+      match = down.match
       if rule.black? && match.file_hit
         if match.raster
-          hide_unmaskable_black_match!(attachment)
+          attachment.with_publication_lock(document) do
+            if down.source == source_revision(attachment, document) &&
+               still_down?(attachment, document, down) && current_rule?(rule)
+              hide_unmaskable_black_match!(attachment)
+            end
+          end
         else
           FoiAttachment::MaskJob.unlock!(attachment)
           FoiAttachment::MaskJob.perform_now(attachment)
@@ -74,51 +83,58 @@ module Disclosures
     end
 
     def remask_public_file!(attachment, document, down, rule)
-      checked = attachment.with_publication_lock(document) do
-        source = source_revision(attachment, document)
-        next :left_private unless down.source == source
-        next :left_private unless still_down?(attachment, document, down)
-
-        match = down.match
-        unless match.maskable?
-          next leave_private_without_masking!(attachment, rule, match)
-        end
-
-        problem = remask_problem!(attachment, document, rule,
-                                  details_hit: match.details_hit)
-        next leave_private!(attachment, document, rule, problem) if problem
-
-        source_revision(attachment, document)
-      rescue AlaveteliTextMasker::PDFMaskingError, Regexp::TimeoutError
-        leave_private!(attachment, document, rule, :masking_failed)
+      attachment.reload
+      document&.reload
+      source = source_revision(attachment, document)
+      return :left_private unless down.source == source
+      return :left_private unless current_rule?(rule)
+      unless down.match.maskable?
+        return leave_private_without_masking!(attachment, document, down, rule)
       end
-      return :left_private if !checked || checked == :left_private
 
-      restore_public!(attachment, document, down, checked)
+      Blobs::Staging.open(document) do |staging|
+        match = down.match
+        prepared = prepare_remask(attachment, document, rule, match, staging)
+        restore_public!(attachment, document, down, prepared, rule)
+      end
+    rescue ActiveRecord::RecordNotFound
+      :left_private
     end
 
-    def remask_problem!(attachment, document, rule, details_hit:)
+    def prepare_remask(attachment, document, rule, match, staging)
+      prepared = Prepared.new(nil, false, nil, :masking_failed,
+                              RuleCheck.revisions_for(document || attachment))
       bytes = attachment.file.download
       masked_bytes = mask_with_rule(attachment, bytes, rule)
-      return :masking_failed unless masked_bytes
+      return prepared unless masked_bytes
 
       bytes_changed = masked_bytes != bytes.b
-      store_masking!(attachment, masked_bytes, rule,
-                     bytes_changed: bytes_changed)
+      file = staging.copy_file(attachment, masked_bytes) if bytes_changed
+      prepared = prepared.with(file: file, masked: true)
       format = Formats.for(attachment.content_type, attachment.filename,
                            masked_bytes)
       if RuleCheck.found?(document || attachment, masked_bytes,
                           format: format, rules: [rule])
-        return :words_remain
+        return prepared.with(problem: :words_remain)
       end
 
-      unchanged_pdf = !bytes_changed && format == 'pdf'
-      unless rebuild_clean_pages!(attachment, document, rule,
-                                  unchanged_pdf: unchanged_pdf)
-        return :pages_not_clean
+      return prepared.with(problem: nil) unless document
+
+      render = render_after_mask(document, attachment, masked_bytes, staging)
+      checked_render(prepared, render, rule, match, !bytes_changed)
+    rescue AlaveteliTextMasker::PDFMaskingError, Regexp::TimeoutError
+      prepared
+    end
+
+    def checked_render(prepared, render, rule, match, unchanged)
+      unchanged_pdf = unchanged && match.format == 'pdf'
+      unless render && RuleCheck.clean_remask?(render, rule,
+                                               unchanged_pdf: unchanged_pdf)
+        return prepared.with(problem: :pages_not_clean)
       end
 
-      :details_match if details_hit
+      prepared.with(render: render,
+                    problem: (:details_match if match.details_hit))
     end
 
     # Returns masked bytes, or nil if non-zip parts could not be masked.
@@ -137,84 +153,88 @@ module Disclosures
       masked.b
     end
 
-    def store_masking!(attachment, masked_bytes, rule, bytes_changed:)
-      if bytes_changed
-        attachment.replace_file!(masked_bytes)
-        attrs = { masked_at: Time.zone.now, masking_failed_at: nil }
-        attrs[:black_masked] = true if rule.black?
-        attachment.update!(attrs)
+    def store_masking!(attachment, prepared, rule)
+      return unless prepared.masked
+
+      if prepared.file
+        attachment.masked_at = Time.current
+        attachment.masking_failed_at = nil
+        attachment.black_masked = true if rule.black?
+        attachment.attach_prepared_file!(prepared.file)
       elsif rule.black? && !attachment.black_masked?
         attachment.update!(black_masked: true)
       end
     end
 
-    def rebuild_clean_pages!(attachment, document, rule, unchanged_pdf:)
-      return true unless document
-
-      document.association(:foi_attachment).target = attachment
-      document.pages.reset
-      rebuilt = document.rebuild_pages_from_attachment!
-      clean = clean_rebuilt_document?(document, [rule],
-                                      unchanged_pdf: unchanged_pdf)
-      rebuilt && clean
+    def render_after_mask(document, attachment, bytes, staging)
+      Renderer.new(document, attachment: attachment).prepare(bytes, staging)
+    rescue StandardError => e
+      Rails.logger.warn("Disclosures::Document #{document.id}: page rebuild " \
+                        "failed (#{e.class})")
+      nil
     end
 
     # Black rules hide the file from the requester too, unless only document
     # metadata (:details_match) matched.
-    def leave_private!(attachment, document, rule, problem)
+    def leave_private!(attachment, rule, problem)
       case problem
       when :masking_failed
-        record_black_fault(attachment) if rule.black?
-      when :words_remain
+        reason = 'A masking rule failed on this file.'
+        attachment.hide_for_black_rule!(reason: reason) if rule.black?
+      when :words_remain, :pages_not_clean
         hide_unmaskable_black_match!(attachment) if rule.black?
-      when :pages_not_clean
-        document&.purge_public_pages!
-        hide_unmaskable_black_match!(attachment) if rule.black?
-      when :details_match
-        document&.purge_public_pages!
       end
       :left_private
     end
 
-    def clean_rebuilt_document?(document, rules, unchanged_pdf: false)
-      notes = document.render_notes || {}
-      return false if notes['rule_matches']
-      return false if Array(notes['always_removed_pages']).any?
-
-      document.pages.reset
-      return false if unchanged_pdf && unverified_pdf_pages?(document, notes)
-
-      !page_text_match?(document, rules)
-    end
-
-    def unverified_pdf_pages?(document, notes)
-      Array(notes['ocr_skipped']).any? ||
-        Array(notes['unread_pages']).any? ||
-        Array(notes['unread_flagged']).any? ||
-        document.pages.any? { |page| page.text_source == 'none' }
-    end
-
     def hide_for_remask!(attachment, document, rule)
+      return :skipped unless public_source?(attachment, document)
+
+      source = source_revision(attachment, document)
+      match = match_for(attachment, document, [rule])
+      return unchanged_result(attachment, document, source) unless match.any?
+
       attachment.with_publication_lock(document) do
-        next :skipped if document&.erased? || attachment.erased?
-        next :skipped unless attachment.is_public? && attachment.file.attached?
+        next :skipped unless public_source?(attachment, document)
+        next :skipped unless current_rule?(rule)
 
-        match = match_for(attachment, document, [rule])
-        next :unchanged unless match.any?
-
-        attachment.make_requester_only!
-        withdrawn_at = nil
-        if document&.published?
-          document.withdraw!(
-            kind: 'source_changed',
-            reason: 'Taken down for a site privacy check. An admin will ' \
-                    'review it before it can be shared again.'
-          )
-          document.purge_public_pages!
-          withdrawn_at = document.withdrawn_at
-        end
+        check_source!(attachment, document, source)
+        withdrawn_at = take_down!(attachment, document)
         Takedown.new(match, source_revision(attachment, document), withdrawn_at)
       end || :skipped
+    end
+
+    def unchanged_result(attachment, document, source)
+      attachment.reload
+      document&.reload
+      return :skipped unless public_source?(attachment, document)
+
+      check_source!(attachment, document, source)
+      :unchanged
+    end
+
+    def check_source!(attachment, document, source)
+      return if source == source_revision(attachment, document)
+
+      raise Error::Stale, 'Public file changed while checking a censor rule'
+    end
+
+    def public_source?(attachment, document)
+      !document&.erasure_started? && !attachment.erased? &&
+        attachment.is_public? && attachment.file.attached?
+    end
+
+    def take_down!(attachment, document)
+      attachment.make_requester_only!
+      return unless document&.published?
+
+      document.withdraw!(
+        kind: 'source_changed',
+        reason: 'Taken down for a site privacy check. An admin will ' \
+                'review it before it can be shared again.'
+      )
+      document.purge_public_pages!(later: true)
+      document.withdrawn_at
     end
 
     def still_down?(attachment, document, down)
@@ -222,35 +242,45 @@ module Disclosures
       return false unless attachment.prominence == 'requester_only'
       return true unless document
 
-      !document.erased? && document.withdrawn? &&
+      !document.erasure_started? && document.withdrawn? &&
         document.withdrawal_kind == 'source_changed' &&
         down.withdrawn_at && document.withdrawn_at == down.withdrawn_at
     end
 
-    def rebuild_current?(attachment, document, checked)
-      return false if attachment.masking_failed?
-      return false if checked != source_revision(attachment, document)
-
-      !document || document.pages.exists?
+    def current_rule?(rule)
+      CensorRule.exists?(id: rule.id, updated_at: rule.updated_at)
     end
 
-    def restore_public!(attachment, document, down, checked)
+    def restore_public!(attachment, document, down, prepared, rule)
       attachment.with_publication_lock(document) do
-        unless still_down?(attachment, document, down) &&
-               rebuild_current?(attachment, document, checked)
-          if document && !(document.published? && attachment.is_public?)
-            document.purge_public_pages!
-          end
+        unless can_restore?(attachment, document, down, prepared, rule)
           next :left_private
         end
 
+        store_masking!(attachment, prepared, rule)
+        problem = prepared.problem
+        next leave_private!(attachment, rule, problem) if problem
+        next :left_private if document && prepared.render.pages.empty?
+
         now = Time.current
         attachment.make_public!(at: now)
-        document&.update_columns(state: 'published', withdrawn_at: nil,
-                                 withdrawn_by_id: nil, withdrawal_kind: nil,
-                                 withdrawal_reason: nil, updated_at: now)
+        restore_document!(document, prepared.render, now) if document
         :republished
       end || :left_private
+    end
+
+    def restore_document!(document, render, now)
+      render.apply!(document, state: 'published', withdrawn_at: nil,
+                              withdrawn_by_id: nil, withdrawal_kind: nil,
+                              withdrawal_reason: nil, updated_at: now)
+      TopicMatch.record(document)
+    end
+
+    def can_restore?(attachment, document, down, prepared, rule)
+      still_down?(attachment, document, down) &&
+        !attachment.masking_failed? && current_rule?(rule) &&
+        down.source == source_revision(attachment, document) &&
+        prepared.rules == RuleCheck.revisions_for(document || attachment)
     end
 
     def details_match?(document, rules)
@@ -297,24 +327,16 @@ module Disclosures
       true
     end
 
-    def raster_pdf?(attachment, _document)
-      attachment.rasterized?
-    end
-
     def hide_unmaskable_black_match!(attachment)
       attachment.hide_for_black_rule!(
         reason: 'A masking rule matched this file.'
       )
     end
 
-    def record_black_fault(attachment)
-      attachment.hide_for_black_rule!(
-        reason: 'A masking rule failed on this file.'
-      )
-    end
-
-    private_class_method :leave_private_without_masking!, :remask_problem!,
+    private_class_method :leave_private_without_masking!, :prepare_remask,
+                         :checked_render, :take_down!, :can_restore?,
+                         :restore_document!, :unchanged_result, :check_source!,
                          :mask_with_rule, :store_masking!,
-                         :rebuild_clean_pages!, :leave_private!
+                         :render_after_mask, :leave_private!
   end
 end
