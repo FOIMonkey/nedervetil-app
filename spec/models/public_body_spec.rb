@@ -183,6 +183,26 @@ RSpec.describe PublicBody do
                                    public_bodies(:forlorn_public_body)
                                  ])
     end
+
+    [true, false].each do |fallback|
+      context "when falling back to the default locale is #{fallback}" do
+        before do
+          allow(AlaveteliConfiguration).
+            to receive(:public_body_list_fallback_to_default_locale).
+            and_return(fallback)
+        end
+
+        it 'adds no name condition for a blank query' do
+          authority = FactoryBot.create(:public_body,
+                                        name: 'Åčçèñtéd Authority')
+
+          expect(PublicBody.with_query(nil, 'all').to_sql).
+            not_to include('LIKE')
+          expect(PublicBody.with_query('', 'all')).to include(authority)
+          expect(PublicBody.with_query('', 'Å')).to eq([authority])
+        end
+      end
+    end
   end
 
   describe '#save' do
@@ -924,6 +944,21 @@ RSpec.describe PublicBody do
         found_iab = PublicBody.internal_admin_body
         expect(found_iab).to eq(iab)
       end
+    end
+  end
+
+  describe '.visible' do
+    before do
+      InfoRequest.destroy_all
+      PublicBody.destroy_all
+    end
+
+    it 'creates the internal admin body if it is missing, and leaves it out' do
+      body = FactoryBot.create(:public_body)
+
+      expect(PublicBody.visible.to_a).to eq([body])
+      expect(PublicBody.find_by_url_name('internal_admin_authority')).
+        to be_persisted
     end
   end
 

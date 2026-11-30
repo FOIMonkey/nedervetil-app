@@ -74,6 +74,20 @@ class Announcement < ApplicationRecord
     end
   }
 
+  # Every public page asks for a site-wide announcement, and there is
+  # usually none. Whether any exists is the same for every visitor, so it is
+  # kept in the cache until an announcement changes; which one a visitor sees
+  # still depends on what they have dismissed.
+  SITE_WIDE_CACHE_KEY = 'announcements/site_wide_any'.freeze
+
+  def self.site_wide?
+    Rails.cache.fetch(SITE_WIDE_CACHE_KEY, expires_in: 10.minutes) do
+      unscoped.visible_to(SITE_WIDE).exists?
+    end
+  end
+
+  after_commit { Rails.cache.delete(SITE_WIDE_CACHE_KEY) }
+
   validates :content,
             presence: true
   validates :visibility,

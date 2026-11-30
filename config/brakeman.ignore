@@ -256,25 +256,25 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "ff16924e3fd5ebbf1b59384ef66aa45e6bdb6156727f3fd3fa82c5db3698689e",
+      "fingerprint": "61218ac54251044ec7b02ee8d6efbce4bd51ce22699ae51da72d1962dac02dd0",
       "check_name": "SQL",
       "message": "Possible SQL injection",
       "file": "app/models/public_body.rb",
-      "line": 484,
+      "line": 492,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "select((\"public_bodies.*, COALESCE(current_locale.name, default_locale.name) COLLATE \\\"#{AlaveteliLocalization.locale}\\\" AS display_name\" or \"public_bodies.*, COALESCE(current_locale.name, default_locale.name) AS display_name\")).joins(\"LEFT OUTER JOIN public_body_translations as current_locale ON (public_bodies.id = current_locale.public_body_id AND current_locale.locale = '#{sanitize_sql(AlaveteliLocalization.locale)}')\").joins(\"LEFT OUTER JOIN public_body_translations as default_locale ON (public_bodies.id = default_locale.public_body_id AND default_locale.locale = '#{sanitize_sql(AlaveteliLocalization.default_locale)}')\").where(\"(#{get_public_body_list_translated_condition(\"current_locale\", (tag.size == 1))}) OR (#{get_public_body_list_translated_condition(\"default_locale\", (tag.size == 1))}) \", :locale => AlaveteliLocalization.locale, :query => (\"%#{query}%\"), :first_letter => tag)",
+      "code": "select((\"public_bodies.*, COALESCE(current_locale.name, default_locale.name) COLLATE \\\"#{AlaveteliLocalization.locale}\\\" AS display_name\" or \"public_bodies.*, COALESCE(current_locale.name, default_locale.name) AS display_name\")).joins(\"LEFT OUTER JOIN public_body_translations as current_locale ON (public_bodies.id = current_locale.public_body_id AND current_locale.locale = '#{sanitize_sql(AlaveteliLocalization.locale)}')\").joins(\"LEFT OUTER JOIN public_body_translations as default_locale ON (public_bodies.id = default_locale.public_body_id AND default_locale.locale = '#{sanitize_sql(AlaveteliLocalization.default_locale)}')\").where(\"(#{get_public_body_list_translated_condition(\"current_locale\", (tag.size == 1), false, query.present?)}) OR (#{get_public_body_list_translated_condition(\"default_locale\", (tag.size == 1), false, query.present?)}) \", :locale => AlaveteliLocalization.locale, :query => (\"%#{query}%\"), :first_letter => tag)",
       "render_path": null,
       "location": {
         "type": "method",
         "class": "PublicBody",
         "method": "PublicBody.with_query"
       },
-      "user_input": "get_public_body_list_translated_condition(\"current_locale\", (tag.size == 1))",
+      "user_input": "get_public_body_list_translated_condition(\"current_locale\", (tag.size == 1), false, query.present?)",
       "confidence": "Weak",
       "cwe_id": [
         89
       ],
-      "note": "False positive: AlaveteliLocalization.locale is FastGettext.locale, which is always one of the configured locales."
+      "note": "False positive: AlaveteliLocalization.locale is FastGettext.locale, which is always one of the configured locales, and get_public_body_list_translated_condition interpolates only hardcoded table aliases with bound parameters."
     },
     {
       "warning_type": "SQL Injection",

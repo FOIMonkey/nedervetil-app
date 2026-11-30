@@ -271,6 +271,7 @@ RSpec.describe ApplicationHelper do
       dismissal = double(:dismissal)
       session[:announcement_dismissals] = dismissal
 
+      allow(Announcement).to receive(:site_wide?).and_return(true)
       allow(Announcement).to receive(:site_wide_for_user).
         with(current_user, dismissal).
         and_return(relation)
@@ -278,6 +279,14 @@ RSpec.describe ApplicationHelper do
         and_return(announcement)
 
       expect(site_wide_announcement).to eq announcement
+    end
+
+    it 'looks no further when there is no site-wide announcement' do
+      allow(Announcement).to receive(:site_wide?).and_return(false)
+      expect(Announcement).not_to receive(:site_wide_for_user)
+
+      2.times { expect(site_wide_announcement).to be_nil }
+      expect(Announcement).to have_received(:site_wide?).once
     end
   end
 

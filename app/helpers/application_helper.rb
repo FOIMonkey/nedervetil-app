@@ -263,7 +263,10 @@ module ApplicationHelper
   end
 
   def site_wide_announcement
-    @site_wide_announcement ||= Announcement.site_wide_for_user(
+    return @site_wide_announcement if defined?(@site_wide_announcement)
+    return @site_wide_announcement = nil unless Announcement.site_wide?
+
+    @site_wide_announcement = Announcement.site_wide_for_user(
       current_user,
       session[:announcement_dismissals]
     ).first

@@ -16,6 +16,6 @@ class HelpSiteController < ApplicationController
   end
 
   def search
-    render json: HelpSite.content.search_index
+    render json: HelpSite.content.search_json
   end
 end

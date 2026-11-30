@@ -52,6 +52,17 @@ RSpec.describe HelpSite do
         not_to match(%r{https?:|/help/|\]\(|To add:|reading room})
     end
 
+    it 'builds its pages, search and answer HTML once' do
+      expect(content.page('/help/borrowing/how-long')).
+        to be(content.page('/help/borrowing/how-long'))
+      expect(JSON.parse(content.search_json)).
+        to eq(JSON.parse(content.search_index.to_json))
+
+      source = content.answers['how-long'].markdown
+      expect(HelpSite::Markdown).to receive(:render).once.and_call_original
+      2.times { expect(content.html(source)).to include('three weeks') }
+    end
+
     it 'refuses an answer ID used in two sections' do
       Dir.mktmpdir do |dir|
         FileUtils.cp_r("#{pack}/.", dir)
@@ -62,6 +73,22 @@ RSpec.describe HelpSite do
                      File.join(dir, 'answers/visiting/how-long.md'))
         expect { HelpSite::Content.new(dir) }.
           to raise_error(ArgumentError, /how-long is used twice/)
+      end
+    end
+
+    it 'keeps a glossary fault to the pages that look words up' do
+      Dir.mktmpdir do |dir|
+        FileUtils.cp_r("#{pack}/.", dir)
+        # YAML reads an unquoted no as false, which has no lower case.
+        File.write(File.join(dir, 'glossary.yml'), "no: Not yes.\n",
+                   mode: 'a')
+        content = HelpSite::Content.new(dir)
+
+        expect(content.page('/help/borrowing/how-long')).to be_present
+        expect(content.search_json).to include('three weeks')
+        2.times do
+          expect { content.meaning('overdue') }.to raise_error(NoMethodError)
+        end
       end
     end
 

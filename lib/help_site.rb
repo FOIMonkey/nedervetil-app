@@ -1,4 +1,7 @@
 require 'cgi'
+require 'concurrent/delay'
+require 'concurrent/map'
+require 'json'
 require 'yaml'
 require 'redcarpet'
 
@@ -25,7 +28,7 @@ module HelpSite
   # One pack's answers and words, read from its folder.
   class Content
     attr_reader :root, :groups, :sections, :answers, :glossary, :reasons,
-                :guide, :signs
+                :guide, :signs, :pages
 
     def initialize(root = nil)
       @root = root
@@ -40,38 +43,64 @@ module HelpSite
           sections: group['sections'].map { section_from(_1, group['title']) } }
       end
       @sections = @groups.flat_map { _1[:sections] }
+      # One Content serves every thread in the process (HelpSite.content).
+      # Every help request needs the pages, so they are built here. The rest
+      # is built on first use, once and safely across threads, so a fault in
+      # the glossary, the search or one answer breaks only what uses it.
+      @pages = build_pages.freeze
+      @pages_by_path = @pages.to_h { [_1.path, _1] }.freeze
+      @meanings = Concurrent::Delay.new { build_meanings.freeze }
+      @search_index = Concurrent::Delay.new { build_search_index.freeze }
+      @search_json = Concurrent::Delay.new do
+        JSON.generate(search_index).freeze
+      end
+      @html = Concurrent::Map.new
     end
 
     def pack? = !root.nil?
 
     def section(slug) = sections.find { _1.slug == slug }
 
-    def pages
-      return [] unless pack?
-
-      [home, *sections.map { section_page(_1) },
-       *answers.values.map { answer_page(_1) }, words, guide_page].compact
-    end
-
-    def page(path) = pages.find { _1.path == path }
+    def page(path) = @pages_by_path[path]
 
     def answer_at(section_and_id)
       answers.values.find { _1.path == "/help/#{section_and_id}" }
     end
 
     # A word's explanation, however the answer capitalises it.
-    def meaning(word)
-      glossary.find { |key, _| key.downcase == word.downcase }&.last
+    def meaning(word) = @meanings.value![word.downcase]
+
+    def search_index = @search_index.value!
+
+    def search_json = @search_json.value!
+
+    # An answer's HTML, rendered the first time its page is shown, so a
+    # mistake in one answer breaks only its own page.
+    def html(source)
+      @html.compute_if_absent(source) { Markdown.render(source, self).freeze }
     end
 
-    def search_index
+    private
+
+    def build_pages
+      return [] unless pack?
+
+      [home, *sections.map { section_page(_1) },
+       *answers.values.map { answer_page(_1) }, words, guide_page].compact
+    end
+
+    def build_meanings
+      glossary.each_with_object({}) do |(key, means), all|
+        all[key.downcase] ||= means
+      end
+    end
+
+    def build_search_index
       answers.values.map do |answer|
         { url: answer.path, question: answer.question, short: answer.short,
           section: answer.section.title, text: search_text(answer.markdown) }
       end
     end
-
-    private
 
     def read(name)
       path = root && File.join(root, name)
