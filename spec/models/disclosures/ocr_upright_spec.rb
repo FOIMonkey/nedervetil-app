@@ -193,7 +193,7 @@ RSpec.describe Disclosures::Ocr do
       request, 'scan.pdf', 'application/pdf',
       scan(180, text: 'Dear Rowan Thistlewood')
     )
-    Disclosures::Renderer.new(document).run
+    render_document(document)
     page = document.pages.first
     expect(page.text_source).to eq('ocr')
     expect(page.text).to include('Rowan Thistlewood')

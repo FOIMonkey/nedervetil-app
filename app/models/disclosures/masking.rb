@@ -126,17 +126,6 @@ module Disclosures
               reason: e.message)
     end
 
-    def apply_public_masks!(attachment, document)
-      bytes = attachment.body
-      return if bytes.blank?
-
-      masked = public_masked_bytes(bytes, attachment, document)
-      return if masked.b == bytes.b
-
-      attachment.replace_file!(masked.b, metadata: kept_analysis(attachment))
-      attachment.update!(masked_at: Time.zone.now, masking_failed_at: nil)
-    end
-
     # Preserves prior SpreadsheetHold analysis: Tidy only strips metadata.
     def kept_analysis(attachment)
       return unless FoiAttachment::SpreadsheetHold.spreadsheet?(attachment) &&

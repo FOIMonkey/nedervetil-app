@@ -50,7 +50,7 @@ RSpec.describe 'OCR of pictures and unmapped text at publication' do
     )
     document = document_from_attachment(file_in(message, 'letter.pdf'),
                                         by: owner)
-    Disclosures::Renderer.new(document).run
+    render_document(document)
     document.reload
   end
 

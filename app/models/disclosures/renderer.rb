@@ -119,24 +119,6 @@ module Disclosures
       @attachment = attachment
     end
 
-    def run
-      unless attachment&.file&.attached?
-        raise Error::Refused, _('There is no stored file to render.')
-      end
-
-      Blobs::Staging.open(document) do |staging|
-        source = SourceRevision.of(attachment, document)
-        prepared = prepare(attachment.file.download, staging)
-        attachment.with_publication_lock(document) do
-          unless source == SourceRevision.of(attachment, document)
-            raise Error::Refused, _('The attachment changed. Try again.')
-          end
-
-          prepared.apply!(document)
-        end
-      end
-    end
-
     def prepare(bytes, staging)
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
       outcome = Outcome.new(staging)

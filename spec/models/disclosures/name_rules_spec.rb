@@ -211,7 +211,7 @@ RSpec.describe Disclosures::Checks do
           ]
         )
       )
-      Disclosures::Renderer.new(document).run
+      render_document(document)
       expect(described_class.personal(document).map(&:page).uniq).to eq([1])
     end
   end

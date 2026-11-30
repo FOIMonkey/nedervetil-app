@@ -356,18 +356,6 @@ module Disclosures
       TopicMatch.where(document_id: id).delete_all
     end
 
-    def rebuild_pages_from_attachment!
-      return true unless foi_attachment&.file&.attached?
-
-      Renderer.new(self).run
-      TopicMatch.record(self) if published?
-      true
-    rescue StandardError => e
-      Rails.logger.warn("Disclosures::Document #{id}: page rebuild failed " \
-                        "(#{e.class}: #{e.message})")
-      false
-    end
-
     def purge_document_work!
       DocumentWork.where(document: self).
         or(DocumentWork.where('sources ? :id', id: id.to_s)).delete_all

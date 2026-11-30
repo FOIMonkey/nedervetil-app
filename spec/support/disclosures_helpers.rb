@@ -58,6 +58,15 @@ module DisclosuresHelpers
     document.reload.tap { |published| expect(published).to be_listed }
   end
 
+  def render_document(document)
+    attachment = document.foi_attachment
+    Disclosures::Blobs::Staging.open(document) do |staging|
+      prepared = Disclosures::Renderer.new(document, attachment: attachment).
+        prepare(attachment.file.download, staging)
+      document.transaction { prepared.apply!(document) }
+    end
+  end
+
   # Runs StoreTextJob then SuggestJob (StoreTextJob enqueues SuggestJob on
   # completion) for replies delivered before or inside the block.
   def suggest_documents(&block)

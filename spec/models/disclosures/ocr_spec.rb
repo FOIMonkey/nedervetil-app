@@ -25,7 +25,7 @@ RSpec.describe 'Disclosures OCR' do
     document = Disclosures::Creation.new(user: owner,
                                          attachment: attachment,
                                          kind: 'released_records').create!
-    Disclosures::Renderer.new(document).run
+    render_document(document)
     document.reload
   end
 
