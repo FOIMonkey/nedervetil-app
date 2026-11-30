@@ -5,7 +5,7 @@ require 'capybara/cuprite'
 CUPRITE_OPTIONS = {
   js_errors: true,
   # Keep Cloudflare Turnstile unloaded so specs only see widget markup.
-  url_blacklist: ['https://challenges.cloudflare.com/*'],
+  url_blacklist: [%r{\Ahttps://challenges\.cloudflare\.com/}],
   process_timeout: 60,
   # A page's first visit can wait on a cold asset compile.
   timeout: 30,

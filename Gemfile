@@ -100,7 +100,7 @@ gem 'countries', '~> 8.1.0'
 gem 'mail', '~> 2.9.1'
 gem 'marcel', '~> 1.2'
 gem 'nokogiri', '~> 1.19.7'
-gem 'puma', '~> 8.1.2'
+gem 'puma', '~> 8.1.3'
 gem 'rack', '~> 3.2.9'
 gem 'rack-utf8_sanitizer', '~> 1.11.1'
 gem 'matrix', '~> 0.4.3'
@@ -134,7 +134,7 @@ gem 'uri', '~> 1.1.2'
 gem 'i18n', '~> 1.15.2'
 gem 'rails-i18n', '~> 8.1.0'
 gem 'gettext_i18n_rails', '~> 2.2.0'
-  gem 'fast_gettext', '~> 4.2.0'
+  gem 'fast_gettext', '~> 4.3.0'
 gem 'gettext', '~> 3.5.2'
 gem 'globalize', '~> 7.1.3'
 gem 'locale', '~> 2.1.5'
@@ -159,11 +159,11 @@ gem 'excel_analyzer', path: 'gems/excel_analyzer', require: false
 
 group :test do
   gem 'compare-xml', '~> 1.0'
-  gem 'webmock', '~> 3.34.0'
+  gem 'webmock', '~> 3.42.0'
   gem 'simplecov', '~> 1.3.2'
   gem 'simplecov-lcov', '~> 0.9.0'
   gem 'capybara', '~> 3.40.0'
-  gem 'cuprite', '~> 0.20.0'
+  gem 'cuprite', '~> 0.21'
 end
 
 group :test, :development do
