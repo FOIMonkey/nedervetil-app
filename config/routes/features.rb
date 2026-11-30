@@ -130,6 +130,8 @@ scope 'request/:url_title/publish/:message_id',
   get 'check', to: 'publishing#check', as: 'check'
   post 'check', to: 'publishing#publish'
   get 'published', to: 'publishing#published', as: 'published'
+  get 'work/:work_id', to: 'publishing#work', as: 'work',
+                       constraints: { work_id: /\d+/ }
   get 'status', to: 'publishing#status',
                 as: 'status',
                 defaults: { format: :json }
@@ -143,6 +145,8 @@ scope 'admin/documents/:id', module: 'admin/disclosures',
   delete 'manage', to: 'documents#destroy'
   get 'edit', to: 'documents#edit', as: 'edit_document'
   get 'download', to: 'documents#download', as: 'download_document'
+  get 'work/:work_id', to: 'documents#work', as: 'document_work',
+                       constraints: { work_id: /\d+/ }
   get 'pages/:page', to: 'documents#page_image',
                      as: 'document_page',
                      constraints: { page: /\d+/ }

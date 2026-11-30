@@ -4,6 +4,7 @@ module AttachmentManagement
     # queues requester edits for review, publishes, or rechecks public files.
     class PublicationState
       PublicCopy = Data.define(:bytes, :format, :mask_set, :rules, :maskable)
+      Prepared = Data.define(:file, :black_matched, :render, :clean)
 
       attr_reader :attachment, :revision, :editor
 
@@ -32,17 +33,18 @@ module AttachmentManagement
                                              applied_revision)
         end
 
-        with_applied_revision(document, applied_revision) do
+        publish_now = with_applied_revision(document, applied_revision) do
           record_new_format!(document) if document
           next unless requester_edit?
 
           if requester_review_required?(document)
             demote_to_private!(document)
             document&.log!('review_requested', user: editor)
-          elsif publish
-            publish_straight_away!(document)
+            next false
           end
+          publish
         end
+        publish_straight_away!(document, applied_revision) if publish_now
       end
 
       private
@@ -75,46 +77,83 @@ module AttachmentManagement
       end
 
       def recheck_public_replacement!(document, premask, applied_revision)
-        with_applied_revision(document, applied_revision) do
-          # A later publish has already checked and rebuilt its own pages.
-          target = !document || document.published?
-          next if attachment.is_public? && target
+        attachment.reload
+        document&.reload
+        source = Disclosures::SourceRevision.of(attachment, document)
+        return unless source.file == applied_revision
 
-          record_new_format!(document) if document
+        target = public_target?(document)
+        # A later publish has already checked and rebuilt its own pages.
+        return if attachment.is_public? && target
+
+        Disclosures::Blobs::Staging.open(document) do |staging|
           if target && attachment.prominence == 'requester_only'
-            restore_clean_replacement!(document, premask)
-          else
-            @demoted_from_public = true
-            attachment.make_requester_only! if attachment.is_public?
-            document&.purge_public_pages!
+            prepared = prepare_public_copy(document, premask, staging)
+          end
+          with_applied_revision(document, applied_revision) do
+            current = Disclosures::SourceRevision.of(attachment, document)
+            next unless source == current
+
+            record_new_format!(document) if document
+            settle_public_copy!(document, prepared)
           end
         end
+      rescue ActiveRecord::RecordNotFound
+        nil
       end
 
-      def restore_clean_replacement!(document, premask)
-        if mask_and_check_for_public!(document, premask)
+      def settle_public_copy!(document, prepared)
+        return apply_public_copy!(document, prepared) if prepared
+
+        @demoted_from_public = true
+        attachment.make_requester_only! if attachment.is_public?
+        document&.purge_public_pages!(later: true)
+      end
+
+      def public_target?(document)
+        !document || document.published?
+      end
+
+      def apply_public_copy!(document, prepared)
+        attachment.black_masked = true if prepared.black_matched
+        if prepared.file
+          attachment.attach_prepared_file!(prepared.file)
+        elsif attachment.black_masked_changed?
+          attachment.update!(black_masked: true)
+        end
+
+        if prepared.clean
+          prepared.render&.apply!(document)
           attachment.make_public!
+          Disclosures::TopicMatch.record(document) if document
         else
           demote_from_public!(document)
         end
-      rescue AlaveteliTextMasker::PDFMaskingError, Regexp::TimeoutError,
-             Disclosures::RuleCheck::Unreadable
-        demote_from_public!(document)
       end
 
-      def mask_and_check_for_public!(document, premask)
-        return false if attachment.masking_failed? || premask.failed
+      def prepare_public_copy(document, premask, staging)
+        prepared = Prepared.new(nil, false, nil, false)
+        return prepared if attachment.masking_failed? || premask.failed
 
         copy = read_public_copy(document)
         if copy.maskable && !premask.masked
-          bytes = apply_public_masks_for_replacement(copy.bytes, copy.mask_set)
-          return false if bytes.nil?
+          bytes, black_matched = remask_replacement(copy.bytes, copy.mask_set)
+          return prepared if bytes.nil?
 
+          file = staging.copy_file(attachment, bytes) if bytes != copy.bytes.b
+          prepared = prepared.with(file: file, black_matched: black_matched)
           copy = copy.with(bytes: bytes)
         end
-        return false if rule_words_left?(copy, document)
+        return prepared if rule_words_left?(copy, document)
+        return prepared.with(clean: true) unless document
 
-        document.nil? || rebuild_clean_pages!(document, copy)
+        render = Disclosures::Renderer.new(document, attachment: attachment).
+          prepare(copy.bytes, staging)
+        prepared.with(render: render, clean: public_pages_clean?(render, copy))
+      rescue StandardError => e
+        Rails.logger.warn("Attachment replacement could not be checked " \
+                          "attachment_id=#{attachment.id} #{e.class}")
+        prepared
       end
 
       def read_public_copy(document)
@@ -133,25 +172,15 @@ module AttachmentManagement
         )
       end
 
-      def apply_public_masks_for_replacement(bytes, mask_set)
-        return bytes if mask_set.none? || bytes.blank?
+      def remask_replacement(bytes, mask_set)
+        return [bytes, false] if mask_set.none? || bytes.blank?
 
         masked, black_matched, unmasked = Masks.apply(
           bytes, mask_set,
           content_type: attachment.content_type,
           filename: attachment.filename
         )
-        return nil if unmasked.any?
-
-        if masked != bytes.b
-          attachment.replace_file!(masked)
-          bytes = masked
-        end
-        if black_matched && !attachment.black_masked?
-          attachment.update_columns(black_masked: true,
-                                    updated_at: Time.current)
-        end
-        bytes
+        [masked, black_matched] if unmasked.empty?
       end
 
       # Fail closed for unreadable ('other') formats when rules exist.
@@ -164,20 +193,16 @@ module AttachmentManagement
                                       format: copy.format, rules: copy.rules)
       end
 
-      def rebuild_clean_pages!(document, copy)
-        document.rebuild_pages_from_attachment! &&
-          public_pages_clean?(document, copy.rules, maskable: copy.maskable)
-      end
-
-      def public_pages_clean?(document, rules, maskable:)
-        notes = document.render_notes || {}
+      def public_pages_clean?(render, copy)
+        notes = render.attributes.fetch(:render_notes)
         return false if notes['rule_matches']
-        if rules.any? && document.pages.any? { |p|
-             Disclosures::RuleCheck.matched?(rules, p.text.to_s)
+        if copy.rules.any? && render.pages.any? { |page|
+             text = page.attributes[:text].to_s
+             Disclosures::RuleCheck.matched?(copy.rules, text)
            }
           return false
         end
-        return true if maskable
+        return true if copy.maskable
 
         Array(notes['always_removed_pages']).empty? &&
           Array(notes['masked_pages']).empty?
@@ -193,7 +218,7 @@ module AttachmentManagement
         attachment.make_requester_only!(at: now)
         return unless document
 
-        document.purge_public_pages!
+        document.purge_public_pages!(later: true)
         return unless document.published?
 
         document.update_columns(state: 'draft',
@@ -204,15 +229,28 @@ module AttachmentManagement
                                 updated_at: now)
       end
 
-      def publish_straight_away!(document)
+      def publish_straight_away!(document, applied_revision)
         if document
-          Disclosures::Publication.new(document, user: editor).publish!
+          authorize = -> {
+            unless document.foi_attachment.file_revision == applied_revision
+              raise Disclosures::Error::Refused,
+                    _('The attachment changed. Try again.')
+            end
+            Disclosures::RequesterPublication.check_permission!(document,
+                                                               editor.reload)
+          }
+          Disclosures::Publication.new(document, user: editor).
+            publish!(authorize: authorize)
         else
-          attachment.make_public!
+          with_applied_revision(nil, applied_revision) {
+  attachment.make_public!
+}
         end
       rescue Disclosures::Error::NeedsAdmin => e
-        demote_to_private!(document)
-        document.log!('review_requested', user: editor, reason: e.message)
+        with_applied_revision(document, applied_revision) do
+          demote_to_private!(document)
+          document.log!('review_requested', user: editor, reason: e.message)
+        end
       end
     end
   end

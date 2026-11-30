@@ -128,23 +128,29 @@ module AttachmentManagement
       end
 
       sha = Digest::SHA256.hexdigest(bytes)
-      revision.with_status_lock(%w[processing]) do
-        revision.output.attach(io: StringIO.new(bytes), filename: filename,
-                               content_type: type, identify: false)
-        revision.update!(status: 'ready',
-                         output_sha256: sha,
-                         output_content_type: type,
-                         output_filename: filename,
-                         output_byte_size: bytes.bytesize,
-                         report: report,
-                         engine: engine.name,
-                         error: nil)
+      Disclosures::Blobs::Staging.open(nil) do |staging|
+        blob = staging.upload(bytes, filename: filename, content_type: type)
+        revision.with_status_lock(%w[processing]) do
+          revision.output.attach(blob)
+          revision.update!(status: 'ready',
+                           output_sha256: sha,
+                           output_content_type: type,
+                           output_filename: filename,
+                           output_byte_size: bytes.bytesize,
+                           report: report,
+                           engine: engine.name,
+                           error: nil)
+        end
       end
     end
 
     def fail_with(message)
       revision.with_status_lock(%w[processing]) do
-        revision.output.purge if revision.output.attached?
+        if revision.output.attached?
+          blob = revision.output.blob
+          revision.output.detach
+          ActiveRecord.after_all_transactions_commit { blob.purge_later }
+        end
         revision.update!(status: 'failed', error: message.truncate(1000))
       end
     end

@@ -50,7 +50,7 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
     )
 
     sign_in owner
-    post publish_reply_check_path(**reply_args(message)),
+    submit_work publish_reply_check_path(**reply_args(message)),
          params: { documents: [clean.public_id, refused.public_id] }
 
     expect(response).
@@ -78,14 +78,14 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
         AttachmentFixtures.docx(paragraphs: ["Sign in here: #{login_url}"])]]
     )
     sign_in owner
-    post publish_reply_check_path(**reply_args(message)),
+    submit_work publish_reply_check_path(**reply_args(message)),
          params: { documents: [refused.public_id] }
 
     sign_in admin
     document_request(:get, disclosure_manage_document_path(refused))
     expect(response.body).to include('sign-in link')
 
-    document_request(:post, disclosure_publish_document_path(refused))
+    submit_work(disclosure_publish_document_path(refused))
     expect(refused.reload.state).to eq('published')
     expect(Disclosures::ReviewSubmission.pending?(refused)).to be(false)
   end
@@ -106,7 +106,8 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
       allow(Disclosures::Ocr).to receive(:pdf_page).
         and_return('Screenshot showing private.person@example.org')
       sign_in owner
-      post publish_reply_hide_name_path(**reply_args(message), id: document)
+      path = publish_reply_hide_name_path(**reply_args(message), id: document)
+      submit_work path
     end
 
     expect(response).
@@ -128,7 +129,8 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
         allow(Disclosures::Ocr).to receive(:pdf_page).
           and_return('Contact citizen@example.org for details.')
         sign_in owner
-        post publish_reply_redact_path(**reply_args(message), id: document),
+        path = publish_reply_redact_path(**reply_args(message), id: document)
+        submit_work path,
              params: { kind: 'pdf_redaction',
                        boxes: { '1' => [[0.0, 0.8, 0.4, 0.9]] }.to_json }
       end

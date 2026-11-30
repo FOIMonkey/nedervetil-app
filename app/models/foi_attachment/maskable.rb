@@ -71,12 +71,13 @@ module FoiAttachment::Maskable
                      source[:filename].presence || filename)
       end
     end
-    stored = with_masking_lock(expected) do
-      return false if manual_black_mask? || !raw_email&.kept?
+    stored = Disclosures::Blobs::Staging.open(nil) do |staging|
+      file_copy = prepare_restored_file(source, result, staging)
+      with_masking_lock(expected) do
+        return false if manual_black_mask? || !raw_email&.kept?
 
-      restore_masked_file!(source, result)
-      applied_revisions.update_all(status: 'superseded',
-                                   updated_at: Time.current)
+        restore_masked_file!(file_copy, result)
+      end
     end
     return false unless stored
 
@@ -164,19 +165,28 @@ module FoiAttachment::Maskable
 
   # Swap the blob pointer so readers of the previous version keep its bytes
   # until the restored file and its masking state commit together.
-  def restore_masked_file!(source, result)
-    self.content_type = source.fetch(:content_type)
-    self.filename = source[:filename] if source[:filename].present?
-    self.black_masked = result.matched
-    self.masked_at = Time.current
-    self.masking_failed_at = (masked_at if result.error)
+  def prepare_restored_file(source, result, staging)
+    target = dup
+    target.content_type = source.fetch(:content_type)
+    target.filename = source[:filename] if source[:filename].present?
+    target.ensure_filename!
     notes = (file_blob&.metadata || {}).except(
       'identified', 'analyzed', 'rasterized', 'unmasked_parts',
       *CONVERSION_NOTES, *FAULT_NOTES
     )
     notes['unmasked_parts'] = result.unmasked if result.unmasked.any?
     notes.merge!(fault_notes(result.error)) if result.error
-    replace_file!(result.bytes, metadata: notes)
+    staging.copy_file(self, result.bytes, filename: target.filename,
+                                          content_type: target.content_type,
+                                          metadata: notes)
+  end
+
+  def restore_masked_file!(file, result)
+    self.black_masked = result.matched
+    self.masked_at = Time.current
+    self.masking_failed_at = (masked_at if result.error)
+    attach_prepared_file!(file)
+    applied_revisions.update_all(status: 'superseded', updated_at: Time.current)
   end
 
   def stored_bytes(blob)

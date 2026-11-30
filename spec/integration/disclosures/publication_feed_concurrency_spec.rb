@@ -7,6 +7,100 @@ RSpec.describe 'Publication feed readers and withdrawal on separate connections'
   include_context 'with document OCR off'
   include_context 'with production error pages'
 
+  it 'lets a withdrawal acquire both rows while publication is rendering' do
+    document = make_feed_document
+    rendering = Queue.new
+    resume = Queue.new
+    allow_any_instance_of(Disclosures::Renderer).
+      to receive(:prepare).and_wrap_original do |prepare, *args|
+        rendering << Disclosures::Document.current_transaction.open?
+        Timeout.timeout(10) { resume.pop }
+        prepare.call(*args)
+      end
+
+    publisher = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        current = Disclosures::Document.find(document.id)
+        Disclosures::Publication.new(current, user: @feed_admin).publish!
+      end
+    rescue Disclosures::Error::Refused => e
+      e
+    end
+    expect(Timeout.timeout(10) { rendering.pop }).to be(false)
+    Disclosures::Document.transaction do
+      Disclosures::Document.lock('FOR UPDATE NOWAIT').find(document.id)
+      FoiAttachment.lock('FOR UPDATE NOWAIT').find(document.foi_attachment_id)
+    end
+    Disclosures::Publication.new(document, user: @feed_admin).
+      withdraw!(reason: 'Keep it private')
+    resume << true
+
+    error = Timeout.timeout(15) { publisher.value }
+    expect(error).to be_a(Disclosures::Error::Refused)
+    expect(document.reload.withdrawal_kind).to eq('manual')
+    expect(document.pages).to be_empty
+    expect(document.foi_attachment.prominence).to eq('requester_only')
+  ensure
+    resume << true if resume
+    publisher&.join(15)
+    document&.destroy!
+    @feed_source&.destroy!
+    @feed_authority&.destroy!
+    @feed_owner&.destroy!
+    @feed_admin&.destroy!
+  end
+
+  it 'keeps the original pages if publication permission changes after rendering' do
+    document = make_feed_document
+    original_pages = document.pages.ids
+    rendered = Queue.new
+    resume = Queue.new
+    allow_any_instance_of(Disclosures::Renderer).
+      to receive(:prepare).and_wrap_original do |prepare, *args|
+        outcome = prepare.call(*args)
+        rendered << outcome.pages.size
+        Timeout.timeout(10) { resume.pop }
+        outcome
+      end
+
+    publisher = Thread.new do
+      ActiveRecord::Base.connection_pool.with_connection do
+        current = Disclosures::Document.find(document.id)
+        actor = User.find(@feed_admin.id)
+        authorize = -> {
+          unless Ability.new(actor.reload).can?(:publish_document, current)
+            raise Disclosures::Error::Refused, 'Permission changed'
+          end
+        }
+        Disclosures::Publication.new(current, user: actor).
+          publish!(authorize: authorize)
+      end
+    rescue Disclosures::Error::Refused => e
+      e
+    end
+
+    expect(Timeout.timeout(10) { rendered.pop }).to be_positive
+    Disclosures::Document.transaction do
+      Disclosures::Document.lock('FOR UPDATE NOWAIT').find(document.id)
+      FoiAttachment.lock('FOR UPDATE NOWAIT').find(document.foi_attachment_id)
+      @feed_admin.remove_role(:admin)
+    end
+    resume << true
+
+    expect(Timeout.timeout(15) { publisher.value }).
+      to be_a(Disclosures::Error::Refused)
+    expect(document.reload.pages.ids).to eq(original_pages)
+    expect(document.events.where(action: 'published').count).to eq(1)
+  ensure
+    resume << true if resume
+    publisher&.join(15)
+    document&.destroy!
+    @feed_source&.destroy!
+    @feed_authority&.destroy!
+    @feed_owner&.destroy!
+    @feed_admin&.destroy!
+  end
+
   it 'removes a committed withdrawal from four requests already holding candidate IDs' do
     document = make_feed_document
     get feed_path

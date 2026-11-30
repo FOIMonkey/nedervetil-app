@@ -94,7 +94,7 @@ module Disclosures
 
     def public_masked_bytes(bytes, attachment, document,
                             content_type: attachment.content_type,
-                            filename: attachment.filename)
+                            filename: attachment.filename, matched: nil)
       return bytes if bytes.blank?
       if content_type == attachment.content_type &&
          attachment.rasterized?
@@ -113,7 +113,7 @@ module Disclosures
       unmasked = []
       masked = mask_set.apply(input_bytes, type,
                               masked: true,
-                              unmasked: unmasked)
+                              unmasked: unmasked, matched: matched)
       unmasked -= [AlaveteliTextMasker::UNMASKED_ZIP]
       if unmasked.any?
         raise Error::Refused, _('This file couldn’t be masked for publication.')

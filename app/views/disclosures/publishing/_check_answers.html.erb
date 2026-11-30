@@ -1,7 +1,8 @@
 <% args = { url_title: @info_request.url_title, message_id: @message.id } %>
 <% open_files = @to_publish - @pending %>
 <% if going.any? %>
-  <%= form_tag publish_reply_check_path(**args), class: 'publish-answers__form' do %>
+  <%# The redirect opens the HTML receipt; its progress polls request streams. %>
+  <%= form_tag publish_reply_check_path(**args), class: 'publish-answers__form', data: { turbo: false } do %>
     <% going.each do |document| %>
       <%= hidden_field_tag 'documents[]', document.public_id, id: nil %>
     <% end %>

@@ -26,7 +26,9 @@ module Disclosures
       process!(attachment, revision, input)
       AttachmentManagement::Replacement.new(
         revision, editor: user, reason: reason
-      ).apply!(publish: true)
+      ).apply!(publish: true) do |locked|
+        yield locked if block_given?
+      end
       Result.new(notice: applied_notice, continue_from: nil)
     end
 
@@ -104,11 +106,14 @@ module Disclosures
     end
 
     def applied_notice
-      if ReviewSubmission.pending?(document.reload)
+      document.reload
+      if document.listed?
+        _('Redactions saved and shared publicly.')
+      elsif ReviewSubmission.pending?(document)
         _('Redactions saved. An admin will check this file before ' \
           'it goes public.')
       else
-        _('Redactions saved and shared publicly.')
+        _('Redactions saved. Check the file before sharing it.')
       end
     end
   end

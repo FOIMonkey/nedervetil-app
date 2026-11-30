@@ -117,8 +117,8 @@ RSpec.describe 'Pre-publish safety checks', type: :request do
 
       with_setting(Disclosures, :review_requester_redactions, false) do
         sign_in owner
-        post publish_reply_redact_path(url_title: info_request.url_title,
-                                       message_id: message.id, id: doc),
+        submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                              message_id: message.id, id: doc),
              params: {
                kind: 'pdf_redaction',
                boxes: { '1' => [[0.0, 0.8, 0.4, 0.9]] }.to_json
@@ -153,8 +153,8 @@ RSpec.describe 'Pre-publish safety checks', type: :request do
                   'This file couldn’t be masked for publication.')
 
       sign_in owner
-      post publish_reply_redact_path(url_title: info_request.url_title,
-                                     message_id: message.id, id: doc),
+      submit_work publish_reply_redact_path(url_title: info_request.url_title,
+                                            message_id: message.id, id: doc),
            params: {
              kind: 'pdf_redaction',
              boxes: { '1' => [[0.0, 0.8, 0.4, 0.9]] }.to_json

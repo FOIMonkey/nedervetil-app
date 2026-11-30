@@ -340,21 +340,20 @@ module Disclosures
     end
 
     def purge_public_pages!(later: false)
-      pages.find_each do |page|
-        if page.image.attached?
-          later ? page.image.purge_later : page.image.purge
-        end
-        page.destroy!
+      transaction do
+        clear_rendered_pages!(later: later)
+        update_columns(page_count: nil,
+                       render_notes: {},
+                       hidden_content: [],
+                       updated_at: Time.current)
       end
+    end
+
+    # Called inside the transaction that clears or replaces the rendition.
+    def clear_rendered_pages!(later: true)
+      purge_page_files(later)
       pages.reset
-      if thumbnail.attached?
-        later ? thumbnail.purge_later : thumbnail.purge
-      end
       TopicMatch.where(document_id: id).delete_all
-      update_columns(page_count: nil,
-                     render_notes: {},
-                     hidden_content: [],
-                     updated_at: Time.current)
     end
 
     def rebuild_pages_from_attachment!
@@ -369,7 +368,35 @@ module Disclosures
       false
     end
 
+    def purge_document_work!
+      DocumentWork.where(document: self).
+        or(DocumentWork.where('sources ? :id', id: id.to_s)).delete_all
+    end
+
     private
+
+    def purge_page_files(later)
+      images = ActiveStorage::Attachment.where(
+        record_type: Page.polymorphic_name, name: 'image',
+        record_id: pages.select(:id)
+      )
+      cover = ActiveStorage::Attachment.where(
+        record_type: self.class.polymorphic_name, name: 'thumbnail',
+        record_id: id
+      )
+      assets = images.or(cover)
+      blob_ids = assets.pluck(:blob_id)
+      assets.delete_all
+      pages.delete_all
+      association(:thumbnail_attachment).reset
+      association(:thumbnail_blob).reset
+
+      ActiveRecord.after_all_transactions_commit do
+        ActiveStorage::Blob.where(id: blob_ids).find_each do |blob|
+          later ? blob.purge_later : blob.purge
+        end
+      end
+    end
 
     def stage_holds?(name)
       case name

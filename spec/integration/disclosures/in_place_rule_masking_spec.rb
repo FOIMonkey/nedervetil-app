@@ -585,8 +585,8 @@ RSpec.describe 'In-place rule masking' do
             where(foi_attachment_id: txt_part.id).order(:id).last
 
       observed_during_rebuild = nil
-      allow_any_instance_of(Disclosures::Document).
-        to receive(:rebuild_pages_from_attachment!).and_wrap_original do |m, *a|
+      allow_any_instance_of(Disclosures::Renderer).
+        to receive(:prepare).and_wrap_original do |m, *a|
           fresh = FoiAttachment.find(txt_part.id)
           observed_during_rebuild = {
             prominence: fresh.prominence,

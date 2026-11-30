@@ -30,6 +30,7 @@ RSpec.describe 'Disclosures erasure' do
     document_request :post, "/documents/#{document.public_id}/erase",
                      params: { confirm: '1' }
     expect(response).to redirect_to("/documents/#{document.public_id}/manage")
+    perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
   end
 
   it 'tells its requester an erased document is erased and purges public pages' do
@@ -86,6 +87,21 @@ RSpec.describe 'Disclosures erasure' do
       to raise_error(Disclosures::Error::Refused)
     expect(current.reload.state).to eq('withdrawn')
     expect(current.foi_attachment.prominence).to eq('requester_only')
+  end
+
+  it 'removes work that references the erased document anywhere in the batch' do
+    document = make_document
+    other = delivered_document(info_request, 'figures.txt', 'text/plain',
+                               'South: 19')
+    work = Disclosures::DocumentWork
+    batch = work.enqueue!('name_check', [other, document], user: owner)
+    receipt = work.enqueue!('name_check', [document], user: owner)
+    unrelated = work.enqueue!('name_check', [other], user: owner)
+
+    erase(document)
+
+    expect(work.where(id: [batch.id, receipt.id])).to be_empty
+    expect(work.find(unrelated.id).document).to eq(other)
   end
 
   it 'erases a public attachment, its document pages and its raw email together' do

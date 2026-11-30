@@ -215,9 +215,7 @@ class FoiAttachment < ApplicationRecord
   end
 
   # Size to show next to the download link for the attachment
-  def update_display_size!
-    s = body.size
-
+  def update_display_size!(s = body.size)
     if s > 1024 * 1024
       self.display_size = format("%.1f", s.to_f / 1024 / 1024) + 'M'
     else

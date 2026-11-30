@@ -1,10 +1,10 @@
 module Disclosures
   class Renderer
-    # Base renderer building disclosure_pages and thumbnail on a Document.
+    # Base renderer producing page rows and uploaded image references.
     class Kind
-      def initialize(document, format, outcome)
+      def initialize(document, attachment, format, outcome)
         @document = document
-        @attachment = document.foi_attachment
+        @attachment = attachment
         @format = format
         @outcome = outcome
       end
@@ -68,30 +68,22 @@ module Disclosures
                          pictures: false)
         width, height = magick_identify('-format', '%w %h', "png:#{png}").
           split.map(&:to_i)
-        page = document.pages.create!(number: number,
-                                      label: label,
-                                      kind: 'image',
-                                      width: width,
-                                      height: height,
-                                      text: masked(number, text),
-                                      text_source: source)
-        if words
-          page.create_words!(words: PageWords.pack(words), pictures: pictures)
-        end
         bytes = AttachmentManagement.read_output(png, job: job, max: MAX_PNG)
-        page.image.attach(io: StringIO.new(bytes),
-                          filename: "page-#{number}.png",
-                          content_type: 'image/png')
+        blob = outcome.staging.upload(bytes, filename: "page-#{number}.png",
+                                             content_type: 'image/png')
+        attributes = { number: number, label: label, kind: 'image',
+                       width: width, height: height, text_source: source,
+                       text: masked(number, text) }
+        word_map = { words: PageWords.pack(words), pictures: pictures } if words
+        outcome.pages << Prepared::Page.new(attributes, blob, word_map)
       end
 
       def add_text_page(number, label, kind, text, source, checked: text,
                         **attributes)
-        document.pages.create!(number: number,
-                               label: label,
-                               kind: kind,
-                               text: masked(number, text, checked),
-                               text_source: source,
-                               **attributes)
+        attributes = attributes.merge(number: number, label: label, kind: kind,
+                                      text: masked(number, text, checked),
+                                      text_source: source)
+        outcome.pages << Prepared::Page.new(attributes, nil, nil)
       end
 
       def masked(number, text, checked = text)
@@ -139,9 +131,9 @@ module Disclosures
           '-strip', "png:#{thumb}", job: job, timeout: 60
         )
         bytes = AttachmentManagement.read_output(thumb, job: job, max: MAX_PNG)
-        document.thumbnail.attach(io: StringIO.new(bytes),
-                                  filename: 'thumbnail.png',
-                                  content_type: 'image/png')
+        outcome.thumbnail = outcome.staging.upload(
+          bytes, filename: 'thumbnail.png', content_type: 'image/png'
+        )
       end
 
       def ocr(number)

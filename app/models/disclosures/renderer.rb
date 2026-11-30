@@ -106,12 +106,17 @@ module Disclosures
               'text' => Text,
               'image' => Image }.freeze
 
+    Source = Data.define(:content_type, :filename, :rasterized) do
+      def rasterized?
+        rasterized
+      end
+    end
+
     attr_reader :document, :attachment
 
-    def initialize(document)
+    def initialize(document, attachment: document.foi_attachment)
       @document = document
-      @attachment = document.foi_attachment
-      @outcome = Outcome.new
+      @attachment = attachment
     end
 
     def run
@@ -119,10 +124,24 @@ module Disclosures
         raise Error::Refused, _('There is no stored file to render.')
       end
 
-      document.purge_public_pages!
-      bytes = attachment.file.download
+      Blobs::Staging.open(document) do |staging|
+        source = SourceRevision.of(attachment, document)
+        prepared = prepare(attachment.file.download, staging)
+        attachment.with_publication_lock(document) do
+          unless source == SourceRevision.of(attachment, document)
+            raise Error::Refused, _('The attachment changed. Try again.')
+          end
+
+          prepared.apply!(document)
+        end
+      end
+    end
+
+    def prepare(bytes, staging)
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
-      kind = KINDS.fetch(format, Unknown).new(document, format, @outcome)
+      outcome = Outcome.new(staging)
+      kind = KINDS.fetch(format, Unknown).
+        new(document, attachment, format, outcome)
       extension = Formats.safe_extension(attachment.filename,
                                          attachment.content_type)
       sections = [guard_section(format), *kind.office_sections].compact.uniq
@@ -135,15 +154,15 @@ module Disclosures
           kind.render(job, read)
         end
       end
-      document.update!(format: format,
-                       page_count: outcome.page_count,
-                       render_notes: outcome.render_notes,
-                       hidden_content: outcome.findings.uniq)
+      Prepared.new(
+        { format: format, page_count: outcome.page_count,
+          render_notes: outcome.render_notes,
+          hidden_content: outcome.findings.uniq },
+        outcome.pages, outcome.thumbnail
+      )
     end
 
     private
-
-    attr_reader :outcome
 
     def guard_section(format)
       return unless Formats::MAIN_PART.key?(format)

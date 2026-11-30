@@ -164,7 +164,7 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
                message_id: doc.incoming_message_id }
 
       sign_in(owner)
-      get publish_reply_check_path(**args)
+      get_check publish_reply_check_path(**args)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(
         'This Word (.doc) file will be converted to a PDF when you share it'
@@ -226,13 +226,13 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
       original_blob = attachment.file_blob
       uploaded_keys = []
 
-      allow(ActiveStorage::Blob).to receive(:create_and_upload!).
+      allow(ActiveStorage::Blob).to receive(:create_after_unfurling!).
         and_wrap_original do |method, **kwargs|
           blob = method.call(**kwargs)
           uploaded_keys << blob.key
           blob
         end
-      allow(Disclosures::Masking).to receive(:apply_public_masks!).
+      allow(Disclosures::TopicMatch).to receive(:record).
         and_raise(Disclosures::Error::Refused, 'Synthetic safety stop')
 
       expect {
@@ -293,7 +293,7 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
       original_blob = first_att.file_blob
 
       uploaded_keys = []
-      allow(ActiveStorage::Blob).to receive(:create_and_upload!).
+      allow(ActiveStorage::Blob).to receive(:create_after_unfurling!).
         and_wrap_original do |method, **kwargs|
           blob = method.call(**kwargs)
           uploaded_keys << blob.key
@@ -332,13 +332,13 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
 
       with_setting(Disclosures, :review_requester_redactions, false) do
         sign_in(owner)
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: { kind: 'office_pdf' }
         conversion = AttachmentManagement::Revision.
                      where(foi_attachment_id: part.id, kind: 'office_pdf').last
         expect(conversion).to be_ready
 
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: { kind: 'pdf_redaction',
                        parent_id: conversion.id,
                        boxes: { '1' => [[0.1, 0.1, 0.4, 0.2]] }.to_json }
@@ -354,7 +354,7 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
         expect(ledger_entries(response.body)['Original file']).
           to eq('Word document (.doc), converted to PDF')
 
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: { kind: 'pdf_redaction',
                        boxes: { '1' => [[0.1, 0.3, 0.4, 0.4]] }.to_json }
         expect(doc.reload).to be_listed
@@ -379,13 +379,13 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
 
       with_setting(Disclosures, :review_requester_redactions, false) do
         sign_in(owner)
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: { kind: 'office_pdf' }
         conversion = AttachmentManagement::Revision.
                      where(foi_attachment_id: part.id, kind: 'office_pdf').last
         expect(conversion).to be_ready
 
-        post publish_reply_redact_path(**args, id: doc),
+        submit_work publish_reply_redact_path(**args, id: doc),
              params: { kind: 'pdf_redaction',
                        parent_id: conversion.id,
                        boxes: { '1' => [[0.1, 0.1, 0.4, 0.2]] }.to_json }

@@ -70,7 +70,7 @@ module Disclosures
       attachment = document.try(:foi_attachment)
       return [] unless readable_original?(attachment)
 
-      bytes = attachment.body
+      bytes = attachment.file.download
       return [] if bytes.blank?
 
       format = Formats.for(attachment.content_type, attachment.filename, bytes)

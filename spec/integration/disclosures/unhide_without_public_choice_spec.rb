@@ -46,7 +46,7 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
 
   before do
     sign_in(publisher)
-    post publish_path
+    submit_work publish_path
     expect(response).to redirect_to(manage_path)
     expect(flash[:notice]).
       to eq('Published for the requester. It is now public.')
@@ -102,7 +102,7 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
     expect(manage_doc.at_css("form[action='#{publish_path}'] button")).
       to be_present
 
-    post publish_path
+    submit_work publish_path
     expect(response).to redirect_to(manage_path)
     expect(flash[:notice]).
       to eq('Published for the requester. It is now public.')
