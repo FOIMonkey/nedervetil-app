@@ -1,4 +1,4 @@
-// Boxes and words are placed in fractions of a page, 0 to 1 from the top
+// Boxes are placed in fractions of a page, 0 to 1 from the top
 // left, so zoom and window size never change what is submitted.
 
 // The smallest box, and how far a key or button moves or sizes one.

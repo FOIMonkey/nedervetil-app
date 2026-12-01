@@ -245,9 +245,22 @@ RSpec.describe 'The box and text editors', js: true do
         expect(page).to have_css('#publish-redaction.is-ready')
         expect(page).to have_css('.redaction-page[data-page="1"] [data-sheet]')
 
+        find('summary', text: 'More tools').click
+        click_button 'Pan'
+        expect(page).to have_css('[data-mode-pan][aria-pressed="true"]')
         drag_box(1, [0.2, 0.45], [0.5, 0.55])
-        expect(page).to have_css('.redaction-box', count: 1)
-        expect(page).to have_css('#publish-new-boxes li', count: 1)
+        expect(boxes_field).to be_empty
+        click_button 'Draw'
+        find('[data-page-jump]').select('Page 2')
+        find('[data-add-box-here]').click
+        find('button[aria-label="Move box right"]').click
+        click_button 'Wider'
+        expect(boxes_field).to eq('2' => [[0.325, 0.45, 0.75, 0.5]])
+        find('[data-page-jump]').select('Page 1')
+
+        drag_box(1, [0.2, 0.45], [0.5, 0.55])
+        expect(page).to have_css('.redaction-box', count: 2)
+        expect(page).to have_css('#publish-new-boxes li', count: 2)
 
         click_button 'Save redactions'
         expect(page).to have_text('Waiting to start')

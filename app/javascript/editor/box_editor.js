@@ -1,12 +1,10 @@
 // History holds unsaved edits only (saved redactions are baked into page images).
 // Zoom, pan, and page navigation never alter submitted normalized coordinates.
 import { BUTTON_STEP, clamp } from "editor/geometry"
-import { each, pending, selectionLabel, setText } from "editor/dom"
+import { each, pending, setText } from "editor/dom"
 import { History, historyKey } from "editor/history"
 import { Page } from "editor/page"
 import { Box } from "editor/box"
-import { WordTools } from "editor/word_tools"
-import { PersonalTools } from "editor/personal_tools"
 
 export function Editor(form) {
   this.form = form;
@@ -58,9 +56,6 @@ export function Editor(form) {
   }
   this.sizePages();
   this.update();
-  this.words = new WordTools(this);
-  this.personal = new PersonalTools(this.words);
-  this.words.personal = this.personal;
 }
 
 Editor.prototype.say = function (message) { if (this.status) { this.status.textContent = message; } };
@@ -70,14 +65,12 @@ Editor.prototype.destroy = function () {
   if (this.cancelInteraction) { this.cancelInteraction(); }
   this.listening.abort();
   if (this.resizeObserver) { this.resizeObserver.disconnect(); }
-  this.words.destroy();
-  this.personal.destroy();
-  each(this.form, '.redaction-box, .redaction-word-layer, .redaction-suggestion-highlight', function (element) { element.remove(); });
+  each(this.form, '.redaction-box', function (element) { element.remove(); });
   if (this.pageSelect) { this.pageSelect.textContent = ''; }
   if (this.list) { this.list.textContent = ''; }
   this.viewport.replaceWith(this.viewport.firstElementChild);
-  this.form.classList.remove('is-ready', 'is-panning', 'is-selecting');
-  each(this.form, '[data-mode-draw], [data-mode-pan], [data-mode-select]', function (button) {
+  this.form.classList.remove('is-ready', 'is-panning');
+  each(this.form, '[data-mode-draw], [data-mode-pan]', function (button) {
     button.setAttribute('aria-pressed', String(button.hasAttribute('data-mode-draw')));
   });
 };
@@ -134,11 +127,10 @@ Editor.prototype.currentPage = function () {
   return this.pages.filter(function (page) { return page.element.getBoundingClientRect().bottom > top + 10; })[0] || this.pages[this.pages.length - 1];
 };
 
-Editor.prototype.goPage = function (page, skipWords) {
+Editor.prototype.goPage = function (page) {
   if (!page) { return; }
   this.viewport.scrollTop += page.element.getBoundingClientRect().top - this.viewport.getBoundingClientRect().top;
   this.updateNavigation();
-  if (this.words && this.mode === 'select' && !skipWords) { this.words.load(page); }
   this.say('Page ' + page.number);
 };
 
@@ -187,19 +179,9 @@ Editor.prototype.updateNavigation = function () {
 Editor.prototype.setMode = function (mode) {
   this.mode = mode;
   this.form.classList.toggle('is-panning', mode === 'pan');
-  this.form.classList.toggle('is-selecting', mode === 'select');
-  each(this.form, '[data-mode-select]', function (button) { button.setAttribute('aria-pressed', String(mode === 'select')); });
-  if (this.words) {
-    this.words.clearSelection();
-    if (mode === 'select') { this.words.load(this.currentPage()); }
-  }
   each(this.form, '[data-mode-draw]', function (button) { button.setAttribute('aria-pressed', String(mode === 'draw')); });
   each(this.form, '[data-mode-pan]', function (button) { button.setAttribute('aria-pressed', String(mode === 'pan')); });
-  each(this.form, '.redaction-word-layer', function (layer) {
-    layer.setAttribute('aria-hidden', String(mode !== 'select'));
-    each(layer, '.redaction-word', function (span) { span.tabIndex = mode === 'select' && span === layer.firstElementChild ? 0 : -1; });
-  });
-  this.say(mode === 'pan' ? 'Pan mode. Drag to scroll; boxes stay in place.' : (mode === 'select' ? 'Select text on one page, then choose ' + selectionLabel(this.form) + '.' : 'Draw mode. Drag to add a box.'));
+  this.say(mode === 'pan' ? 'Pan mode. Drag to scroll; boxes stay in place.' : 'Draw mode. Drag to add a box.');
 };
 
 Editor.prototype.sizePages = function () {
@@ -208,7 +190,6 @@ Editor.prototype.sizePages = function () {
   this.baseWidth = baseWidth;
   var width = baseWidth * this.zoom;
   this.pages.forEach(function (page) { page.sheet.style.width = width + 'px'; });
-  if (this.words) { this.words.size(); }
 };
 
 Editor.prototype.setZoom = function (zoom) {
@@ -287,7 +268,6 @@ Editor.prototype.listBoxes = function () {
 };
 
 Editor.prototype.update = function () {
-  if (this.personal) { this.personal.refresh(); }
   var data = {};
   this.pages.forEach(function (page) {
     var boxes = page.boxes.map(function (box) { return box.coords(); });

@@ -127,7 +127,7 @@
           <%= hidden_field_tag :kind, 'pdf_redaction', id: nil %>
           <%= hidden_field_tag :parent_id, @conversion.id, id: nil if @conversion %>
           <%= hidden_field_tag :boxes, '{}', id: 'redaction-boxes' %>
-          <%= render partial: 'attachment_management/editor_tools', locals: { folded: true, hide_selection: _('Hide selection'), hide_match: _('Hide this match') } %>
+          <%= render partial: 'attachment_management/editor_tools', locals: { folded: true } %>
           <div class="publish-sheets">
             <ol class="redaction-editor__pages">
               <% (1..@page_count).each do |page| %>

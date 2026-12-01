@@ -30,7 +30,7 @@ export function Page(editor, element) {
   this.sheet.addEventListener('pointerdown', function (event) { page.startDrawing(event); }, { signal: editor.signal });
   var image = element.querySelector('.redaction-page__image');
   if (image) {
-    image.addEventListener('load', function () { page.unavailable = false; page.updateLabel(); if (editor.words) { editor.words.size(); } }, { signal: editor.signal });
+    image.addEventListener('load', function () { page.unavailable = false; page.updateLabel(); }, { signal: editor.signal });
     image.addEventListener('error', function () { page.unavailable = true; page.updateLabel(); }, { signal: editor.signal });
     // Modules load asynchronously, so an image may have already failed before listeners attach.
     if (image.complete && !image.naturalWidth) { this.unavailable = true; }

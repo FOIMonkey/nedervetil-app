@@ -64,8 +64,7 @@ module Disclosures
         outcome.risky << finding.label if finding.high?
       end
 
-      def add_image_page(number, label, png, text, source, words: nil,
-                         pictures: false)
+      def add_image_page(number, label, png, text, source)
         width, height = magick_identify('-format', '%w %h', "png:#{png}").
           split.map(&:to_i)
         bytes = AttachmentManagement.read_output(png, job: job, max: MAX_PNG)
@@ -74,8 +73,7 @@ module Disclosures
         attributes = { number: number, label: label, kind: 'image',
                        width: width, height: height, text_source: source,
                        text: masked(number, text) }
-        word_map = { words: PageWords.pack(words), pictures: pictures } if words
-        outcome.pages << Prepared::Page.new(attributes, blob, word_map)
+        outcome.pages << Prepared::Page.new(attributes, blob)
       end
 
       def add_text_page(number, label, kind, text, source, checked: text,
@@ -83,7 +81,7 @@ module Disclosures
         attributes = attributes.merge(number: number, label: label, kind: kind,
                                       text: masked(number, text, checked),
                                       text_source: source)
-        outcome.pages << Prepared::Page.new(attributes, nil, nil)
+        outcome.pages << Prepared::Page.new(attributes, nil)
       end
 
       def masked(number, text, checked = text)
