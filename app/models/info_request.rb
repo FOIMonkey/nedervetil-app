@@ -287,36 +287,8 @@ class InfoRequest < ApplicationRecord
     info_request
   end
 
-  def self.where_old_unclassified(age_in_days = nil)
-    age_in_days =
-      if age_in_days
-        age_in_days.days
-      else
-        OLD_AGE_IN_DAYS
-      end
-
-    where("awaiting_description = ?
-          AND last_public_response_at < ?
-          AND url_title != 'holding_pen'
-          AND user_id IS NOT NULL",
-          true, Time.zone.now - age_in_days)
-  end
-
-  def self.reject_incoming_at_mta(options)
-    query = InfoRequest.where(
-      updated_at: ...options[:age_in_months].months.ago,
-      rejected_incoming_count: options[:rejection_threshold]..,
-      allow_new_responses_from: 'nobody',
-      reject_incoming_at_mta: false
-    ).where.not(url_title: 'holding_pen')
-
-    yield query.pluck(:id) if block_given?
-
-    if options[:dryrun]
-      0
-    else
-      query.update_all(reject_incoming_at_mta: true)
-    end
+  def self.reject_incoming_at_mta(options, &block)
+    InfoRequest::Maintenance.new(self).reject_incoming_at_mta(options, &block)
   end
 
   def self.requests_old_after_months
@@ -329,51 +301,7 @@ class InfoRequest < ApplicationRecord
 
   # This is called from cron regularly.
   def self.stop_new_responses_on_old_requests
-    # 'old' months since last change to request, only allow new incoming
-    # messages from authority domains
-    InfoRequest.
-      where(allow_new_responses_from: 'anybody').
-      where.not(url_title: 'holding_pen').
-      updated_before(requests_old_after_months.months.ago.to_date).
-      distinct.
-      find_in_batches do |batch|
-        batch.each do |info_request|
-          old_allow_new_responses_from = info_request.allow_new_responses_from
-
-          info_request.
-            update_column(:allow_new_responses_from, 'authority_only')
-
-          params =
-            { old_allow_new_responses_from: old_allow_new_responses_from,
-              allow_new_responses_from: info_request.allow_new_responses_from,
-              editor: 'InfoRequest.stop_new_responses_on_old_requests' }
-
-          info_request.log_event('edit', params)
-        end
-      end
-
-    # 'very_old' months since last change to request, don't allow any new
-    # incoming messages
-    InfoRequest.
-      where(allow_new_responses_from: %w[anybody authority_only]).
-      where.not(url_title: 'holding_pen').
-      updated_before(requests_very_old_after_months.months.ago.to_date).
-      distinct.
-      find_in_batches do |batch|
-        batch.each do |info_request|
-          old_allow_new_responses_from = info_request.allow_new_responses_from
-
-          info_request.
-            update_column(:allow_new_responses_from, 'nobody')
-
-          params =
-            { old_allow_new_responses_from: old_allow_new_responses_from,
-              allow_new_responses_from: info_request.allow_new_responses_from,
-              editor: 'InfoRequest.stop_new_responses_on_old_requests' }
-
-          info_request.log_event('edit', params)
-        end
-      end
+    InfoRequest::Maintenance.new(self).stop_new_responses_on_old_requests
   end
 
   def self.log_overdue_events
@@ -385,39 +313,7 @@ class InfoRequest < ApplicationRecord
   end
 
   def self.log_overdue_event_type(event_type)
-    date_field = case event_type
-                 when 'overdue'
-                   'date_response_required_by'
-                 when 'very_overdue'
-                   'date_very_overdue_after'
-                 else
-                   raise ArgumentError, "Event type #{event_type} not handled"
-                 end
-
-    query =
-      where(["awaiting_description = ?
-              AND described_state = ?
-              AND #{date_field} < ?
-              AND NOT EXISTS (SELECT 1
-              FROM info_request_events
-              WHERE info_request_id = info_requests.id
-              AND event_type = ?
-              AND created_at > info_requests.#{date_field})",
-             false,
-             'waiting_response',
-             Time.zone.today,
-             event_type])
-
-    query.find_each(batch_size: 100) do |info_request|
-      # Date to DateTime representing beginning of day
-      created_at = info_request.send(date_field).beginning_of_day + 1.day
-      event = info_request.log_event(
-        event_type,
-        { event_created_at: Time.zone.now },
-        created_at: created_at
-      )
-      info_request.user.notify(event) if info_request.use_notifications?
-    end
+    InfoRequest::Maintenance.new(self).log_overdue_event_type(event_type)
   end
 
   def self.request_sent_types
