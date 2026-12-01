@@ -28,4 +28,30 @@ RSpec.describe 'Maintenance tasks' do
     expect { run('authority_feeds:fetch') }.
       to output("{\"ico_decisions\":3}\n").to_stdout
   end
+
+  it 'logs overdue events before very overdue events' do
+    expect(InfoRequest).to receive(:log_overdue_events).ordered
+    expect(InfoRequest).to receive(:log_very_overdue_events).ordered
+
+    run('stats:update_overdue_info_request_events')
+  end
+
+  it 'reports eligible MTA rejections without applying them by default' do
+    env = ENV.to_h.except('DRYRUN').
+      merge('REJECTED_THRESHOLD' => '3', 'AGE_IN_MONTHS' => '5')
+    stub_const('ENV', env)
+    request = FactoryBot.create(
+      :info_request, allow_new_responses_from: 'nobody',
+                     rejected_incoming_count: 3
+    )
+    request.update!(updated_at: 6.months.ago)
+    expect(STDERR).to receive(:puts).
+      with('Only a dry run; info_requests will not be updated')
+
+    expect { run('config_files:set_reject_incoming_at_mta') }.
+      to output("Info Request\tRejected incoming count\tLast updated\n" \
+                "#{request.id}\t3\t#{request.reload.updated_at}\n" \
+                "Updated 0 info requests\n").to_stdout
+    expect(request.reload).not_to be_reject_incoming_at_mta
+  end
 end
