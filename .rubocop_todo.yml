@@ -23,7 +23,6 @@ Metrics/CyclomaticComplexity:
     - 'app/controllers/request_controller.rb'
     - 'app/models/attachment_management/engines/raster.rb'
     - 'app/models/attachment_management/new_revision.rb'
-    - 'app/models/attachment_management/personal_suggestions.rb'
     - 'app/models/authority_feeds/reading.rb'
     - 'app/models/authority_groups/map.rb'
     - 'app/models/deadlines/next_action.rb'
@@ -54,7 +53,6 @@ Metrics/CyclomaticComplexity:
 Metrics/MethodLength:
   Exclude:
     - 'app/controllers/request_controller.rb'
-    - 'app/models/attachment_management/personal_suggestions.rb'
     - 'app/models/deadlines/next_action.rb'
     - 'app/models/disclosures/hidden_risk.rb'
     - 'app/models/incoming_attention/client.rb'

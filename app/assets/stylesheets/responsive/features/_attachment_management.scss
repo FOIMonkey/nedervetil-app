@@ -474,9 +474,9 @@ form input[type="submit"].attachment-management__secondary {
   grid-column: 2;
 }
 
-.redaction-editor__tools,
-.redaction-editor__find,
-.redaction-editor > .redaction-personal {
+.redaction-editor__tools {
+  display: grid;
+  gap: var(--space-2);
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: var(--border-hair) solid var(--color-line);
@@ -488,18 +488,6 @@ form input[type="submit"].attachment-management__secondary {
     padding-right: var(--space-2);
     padding-left: var(--space-2);
   }
-}
-
-// Soft text on the desk falls short of 7:1 in the light palette.
-.redaction-editor > .redaction-personal [data-personal-status],
-.redaction-editor > .redaction-personal [data-personal-item-status],
-.redaction-editor.is-ready .redaction-page__count {
-  color: var(--color-text);
-}
-
-.redaction-editor__tools {
-  display: grid;
-  gap: var(--space-2);
 
   @media (min-width: 40em) and (min-height: 50em) {
     position: sticky;
@@ -530,6 +518,11 @@ form input[type="submit"].attachment-management__secondary {
   [hidden] {
     display: none;
   }
+}
+
+// Soft text on the desk falls short of 7:1 in the light palette.
+.redaction-editor.is-ready .redaction-page__count {
+  color: var(--color-text);
 }
 
 .redaction-editor__more button {
@@ -576,98 +569,6 @@ form input[type="submit"].attachment-management__secondary {
   text-align: center;
 }
 
-.redaction-editor__find {
-  display: grid;
-  gap: var(--space-2);
-
-  &[hidden] {
-    display: none;
-  }
-
-  label {
-    display: flex;
-    flex: 1 1 18rem;
-    align-items: center;
-    gap: var(--space-2);
-    margin: 0;
-    font-size: var(--text-sm);
-  }
-
-  input[type="search"] {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-    height: 2.25rem;
-    margin: 0;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-
-  button {
-    @include redaction-button;
-  }
-
-  details {
-    max-height: 14rem;
-    overflow: auto;
-  }
-
-  summary {
-    font-size: var(--text-sm);
-    font-weight: var(--weight-medium);
-    cursor: pointer;
-  }
-
-  ol {
-    display: grid;
-    gap: var(--space-1);
-    margin: var(--space-2) 0 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-3);
-    max-width: none;
-    margin: 0;
-  }
-}
-
-// A found or suggested match shows itself on the page when chosen: it reads as
-// a link, beside the buttons that act on it.
-.redaction-editor__find li > button:first-child,
-.redaction-personal [data-personal-show] {
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-link);
-  text-align: left;
-  text-decoration: underline;
-
-  &:focus {
-    background: none;
-  }
-}
-
-// As tall as the opening message, so shorter selection and reading messages
-// don't move the pages while text is being selected.
-.redaction-editor__word-status {
-  min-height: calc(2em * var(--leading-body));
-  max-width: var(--measure);
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: var(--leading-body);
-
-  @media (max-width: 40em) {
-    min-height: calc(3em * var(--leading-body));
-  }
-}
-
 // A sheet's pixel width is a view setting only; its image and normalized box
 // overlays always scale together.
 .redaction-editor__viewport {
@@ -709,85 +610,5 @@ form input[type="submit"].attachment-management__secondary {
   .redaction-box { cursor: grab; touch-action: none; }
 }
 
-.redaction-word-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  user-select: none;
-  z-index: 1;
-}
-.redaction-word {
-  position: absolute;
-  display: block;
-  overflow: hidden;
-  color: transparent;
-  line-height: 1;
-  white-space: pre;
-  font-family: sans-serif;
-  border: 0;
-  padding: 0;
-  margin: 0;
-
-  &.is-selected, &.is-found, &:focus-visible {
-    background: rgba(50, 120, 255, 0.3);
-    outline: 1px solid #185cbd;
-  }
-}
-.redaction-editor.is-selecting .redaction-word-layer {
-  pointer-events: auto;
-  user-select: text;
-  cursor: text;
-  touch-action: auto;
-  .redaction-word { user-select: text; }
-}
 .redaction-editor .redaction-box { z-index: 2; }
-
-.redaction-personal {
-  margin: var(--space-3) 0;
-  font-size: var(--text-md);
-  line-height: var(--leading-body);
-  overflow-wrap: anywhere;
-
-  &[hidden] { display: none; }
-  summary { cursor: pointer; font-weight: var(--weight-bold); }
-  p { margin: var(--space-2) 0; }
-  label { display: block; margin-top: var(--space-3); font-size: var(--text-sm); }
-  textarea { display: block; width: 100%; max-width: 34rem; box-sizing: border-box; margin-top: var(--space-1); }
-
-  button {
-    @include redaction-button;
-    max-width: 100%;
-    white-space: normal;
-  }
-
-  .redaction-editor__tool-row { gap: var(--space-2); margin: var(--space-3) 0; }
-  [data-personal-status] { color: var(--color-text-soft); font-size: var(--text-sm); }
-  [data-personal-results] { max-height: 26rem; overflow: auto; margin: var(--space-3) 0 0; }
-  ol { padding: 0; list-style: none; }
-  li { max-width: none; margin: 0; }
-  .redaction-personal__page { margin-top: var(--space-3); }
-  .redaction-personal__page > p { font-weight: var(--weight-bold); }
-  .redaction-personal__page > ol { margin-top: var(--space-2); }
-
-  [data-personal-occurrence] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--space-2);
-    padding: var(--space-2) 0;
-    border-top: var(--border-hair) solid var(--color-line);
-
-    > p { flex-basis: 100%; margin: 0; }
-  }
-
-  [data-personal-item-status] { color: var(--color-text-soft); font-style: italic; }
-}
-
-.redaction-suggestion-highlight {
-  position: absolute;
-  pointer-events: none;
-  z-index: 1;
-  background: rgba(50, 120, 255, 0.3);
-  outline: 1px solid #185cbd;
-}
 }

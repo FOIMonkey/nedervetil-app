@@ -61,12 +61,6 @@ module Disclosures
       end
     end
 
-    # Applies all request masks; callers with a document should use apply.
-    def for_request(text, info_request)
-      clean(info_request.apply_all_masks(clean(text), 'text/plain',
-                                         redactable: nil))
-    end
-
     # Strips control chars, including snippet markers \u0002 and \u0003.
     def clean(text)
       text.to_s.dup.force_encoding('UTF-8').scrub('').tr("\f", "\n").

@@ -232,7 +232,6 @@ module Disclosures
         select { |page| page.kind == 'image' && page.text_source == 'none' }
     end
 
-    # Publication check pairs; editor suggestions use rules_for for kind alone.
     def needles_for(user)
       rules_for(user).map { |pattern, what, _kind| [pattern, what] }
     end

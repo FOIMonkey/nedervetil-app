@@ -3,11 +3,6 @@ export function each(root, selector, fn) { Array.prototype.forEach.call(root.que
 // Unchanged text isn't written, so a live region doesn't announce it again.
 export function setText(element, text) { if (element && element.textContent !== text) { element.textContent = text; } }
 
-export function selectionLabel(form) {
-  var button = form.querySelector('[data-redact-words]');
-  return button ? button.textContent.trim() : '';
-}
-
 export function pending(form, dirty) {
   var scope = form.closest('.publish-work') || form;
   each(scope, '[data-redaction-pending]', function (element) { element.hidden = !dirty; });

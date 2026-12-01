@@ -2,11 +2,6 @@ module Disclosures
   class Renderer
     # Renders each PDF page as a PNG and extracts searchable text.
     class PDF < Kind
-      def initialize(document, attachment, format, outcome)
-        super
-        @flags = {}
-      end
-
       private
 
       def pages(path, dir)
@@ -53,9 +48,7 @@ module Disclosures
         png = engine.render_pdf_page(path, number,
                                      File.join(dir, "page-#{number}.png"))
         text, source = page_text(texts[number], path, number, dir)
-        add_image_page(number, "Page #{number}", png, text, source,
-                       words: own_words(texts[number], number, source),
-                       pictures: @flags[number] == ['pictures'])
+        add_image_page(number, "Page #{number}", png, text, source)
         thumbnail(png, dir) if number == 1
       end
 
@@ -87,20 +80,6 @@ module Disclosures
           outcome.unread << number
         end
         scanned.present? ? [scanned, 'ocr'] : ['', 'none']
-      end
-
-      def own_words(found, number, source)
-        return unless format == 'pdf' && source == 'pdftotext'
-        return unless found&.lines &&
-                      found.text.strip.length >= MIN_TEXT
-        return unless [nil, ['pictures']].include?(@flags[number])
-
-        map = AttachmentManagement::WordMap.of(
-          found.lines.each_with_index.flat_map do |line, index|
-            line.map { |word| word.merge(line: index.to_s) }
-          end
-        )
-        map[:words] if map[:state] == 'ready'
       end
 
       def flags(path, total)

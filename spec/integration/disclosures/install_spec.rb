@@ -53,7 +53,7 @@ RSpec.describe 'Disclosures installation' do
     expect(applied).to include('20261013000100')
 
     connection = ActiveRecord::Base.connection
-    %i[disclosure_documents disclosure_pages disclosure_page_words
+    %i[disclosure_documents disclosure_pages
        disclosure_events disclosure_suggestions].each do |table|
       expect(connection.table_exists?(table)).to be(true), "#{table} is missing"
     end

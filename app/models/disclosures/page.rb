@@ -33,8 +33,6 @@ module Disclosures
     belongs_to :document, class_name: 'Disclosures::Document',
                           inverse_of: :pages
     has_one_attached :image, service: :attachments
-    # The database deletes them with the page.
-    has_one :words, class_name: 'Disclosures::PageWords', inverse_of: :page
 
     validates :kind, inclusion: { in: KINDS }
 

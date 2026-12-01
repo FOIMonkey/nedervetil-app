@@ -1052,7 +1052,7 @@ button.publish-tool {
   }
 }
 
-// A 44px target for each control on a page and in what was found.
+// A 44px target for each control on a page.
 // The bar holds them: positioned, they stay clipped by the scroller round the
 // pages instead of adding to the height of the window's page.
 .publish-view .redaction-page__bar {
@@ -1078,46 +1078,6 @@ button.publish-tool {
 
 .publish-view .redaction-page__bar .redaction-page__remove {
   margin-left: auto;
-}
-
-.publish-view .redaction-personal {
-  margin: var(--space-3) 0 0;
-
-  > p:empty,
-  [data-personal-results]:empty {
-    display: none;
-  }
-}
-
-.publish-view .redaction-personal > summary {
-  display: list-item;
-  padding-block: 0.6rem;
-}
-
-.publish-view .redaction-personal--plain {
-  .redaction-editor__tool-row {
-    margin: 0 0 var(--space-2);
-  }
-
-  button[data-personal-scan] {
-    width: 100%;
-    min-height: var(--action-row);
-    background: var(--color-panel);
-    font-size: var(--text-base);
-    font-weight: var(--weight-bold);
-  }
-
-  > p {
-    margin: var(--space-2) 0;
-  }
-}
-
-.redaction-personal__else > summary {
-  @include publish-disclosure;
-}
-
-.redaction-personal__else[open] > summary {
-  @include publish-disclosure-open;
 }
 
 // Few tools, on the desk, the same size as a row's actions; the rest are folded.
@@ -1191,49 +1151,6 @@ button.publish-tool {
 
   &[open] > summary {
     @include publish-disclosure-open;
-  }
-}
-
-// Find names and Find, in the column beside the pages.
-.publish-view .redaction-personal__else .redaction-editor__find {
-  padding: 0 0 var(--space-2);
-  border: 0;
-  background: none;
-
-  .redaction-editor__tool-row {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  label {
-    display: grid;
-    flex: none;
-    gap: var(--space-1);
-  }
-
-  input[type="search"] {
-    box-sizing: border-box;
-    width: 100%;
-    margin: 0;
-  }
-
-  .redaction-editor__group {
-    display: grid;
-    gap: var(--space-2);
-  }
-
-  button {
-    width: 100%;
-    min-height: var(--action-row);
-    background: var(--color-panel);
-    font-size: var(--text-base);
-    font-weight: var(--weight-bold);
-  }
-
-  // There's nothing to stop until it's searching.
-  [data-word-stop]:disabled,
-  [data-word-progress]:empty {
-    display: none;
   }
 }
 
@@ -1527,7 +1444,6 @@ a.receipt__act:not(.receipt__act--primary),
 .publish-view .redaction-page__bar button,
 .publish-view .redaction-editor__tools--folded button:not([aria-pressed="true"]),
 .publish-view .redaction-editor__more button:not([aria-pressed="true"]),
-.publish-view .redaction-personal button,
 button.publish-tool {
   border-color: var(--color-edge);
 

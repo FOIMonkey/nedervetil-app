@@ -3,9 +3,7 @@ module Disclosures
   # greyscale poppler render (never ImageMagick). Low-contrast and off-cropbox
   # words are excluded and counted as hidden.
   module PDFText
-    # lines: rows of { text:, box: [x0, y0, x1, y1] } as page fractions, or nil
-    # if the page could not be measured/rendered.
-    Page = Struct.new(:number, :text, :hidden, :lines, keyword_init: true)
+    Page = Struct.new(:number, :text, :hidden, keyword_init: true)
     # Min pixel contrast (0-255) for a word box to count as visible.
     MIN_CONTRAST = 24
     DPI = 100
@@ -23,11 +21,9 @@ module Disclosures
         map { |page| page.xpath('.//word').size }
       document.xpath('//page').first(last).each_with_index.map do |page, index|
         number = index + 1
-        words = page.xpath('.//line').map do |line|
-          line.xpath('./word').map { |word| word_of(word) }
-        end
-        result = if words.flatten(1).empty?
-                   Page.new(number: number, text: '', hidden: 0, lines: [])
+        words = page.xpath('.//line/word').map { |word| word_of(word) }
+        result = if words.empty?
+                   Page.new(number: number, text: '', hidden: 0)
                  elsif (grey = render_grey(path, number, dir, job: job))
                    width, height = page_size(page, grey)
                    visible(number, width, height, words, grey)
@@ -35,9 +31,9 @@ module Disclosures
                    # Couldn't render, so no word counts as seen: fail closed.
                    Page.new(number: number,
                             text: '',
-                            hidden: words.flatten(1).size)
+                            hidden: words.size)
                  end
-        result.hidden += [whole[index].to_i - words.flatten(1).size, 0].max
+        result.hidden += [whole[index].to_i - words.size, 0].max
         result
       end
     end
@@ -70,11 +66,9 @@ module Disclosures
       end
     end
 
-    def visible(number, width, height, lines, grey)
-      words = lines.flatten(1)
+    def visible(number, width, height, words, grey)
       kept = words
-      measured = width.positive? && height.positive?
-      if measured
+      if width.positive? && height.positive?
         boxes = words.map { |word| pixel_box(word, width, height, grey) }
         covers = overlaps(boxes)
         kept = words.select.with_index do |_word, index|
@@ -84,18 +78,7 @@ module Disclosures
       shown = rows(kept)
       Page.new(number: number,
                text: shown.map { |row| layout_line(row) }.join("\n"),
-               hidden: words.size - kept.size,
-               lines: (placed(shown, width, height) if measured))
-    end
-
-    def placed(rows, width, height)
-      rows.map do |row|
-        row.map do |word|
-          { text: word[:text],
-            box: [word[:x0] / width, word[:y0] / height,
-                  word[:x1] / width, word[:y1] / height] }
-        end
-      end
+               hidden: words.size - kept.size)
     end
 
     # Rebuild rows by position: pdftotext splits table columns into blocks.
