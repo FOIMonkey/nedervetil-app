@@ -111,10 +111,10 @@ class AttachmentsController < ApplicationController
   end
 
   def content_type
-    # we don't use @attachment.content_type here, as we want same mime type
-    # when cached in cache_attachments above
-    AlaveteliFileTypes.filename_to_mimetype(params[:file_name]) ||
-      'application/octet-stream'
+    url_type = AlaveteliFileTypes.filename_to_mimetype(params[:file_name])
+    return url_type if url_type.present? && url_type == @attachment.content_type
+
+    'application/octet-stream'
   end
 
   def verifier

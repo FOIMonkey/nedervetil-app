@@ -1115,7 +1115,7 @@
             },
             "filename": {
               "text": "ResponseT5741 15.doc",
-              "encoding": "ASCII-8BIT"
+              "encoding": "UTF-8"
             },
             "hexdigest": {
               "text": "bcaca1b7ded32d9dc3da07f46495d4b9",
@@ -1197,7 +1197,7 @@
             },
             "filename": {
               "text": "moo.txt",
-              "encoding": "ASCII-8BIT"
+              "encoding": "UTF-8"
             },
             "hexdigest": {
               "text": "fe7d9eeeeeb2b678a02a75f50402567e",
@@ -2045,7 +2045,7 @@
             },
             "filename": {
               "text": "ResponseT7363 9.doc",
-              "encoding": "ASCII-8BIT"
+              "encoding": "UTF-8"
             },
             "hexdigest": {
               "text": "42c65a97c811cfc504e670acf23075af",
@@ -5476,7 +5476,7 @@
             },
             "filename": {
               "text": "Happy.txt",
-              "encoding": "ASCII-8BIT"
+              "encoding": "UTF-8"
             },
             "hexdigest": {
               "text": "dad3461eda069d5ba0153a7de352f3e7",

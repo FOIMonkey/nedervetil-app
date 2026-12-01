@@ -179,11 +179,13 @@ module IncomingMessage::Attachments
     raw_bytes = deferred_bodies[main_part]
     normalized = normalize_main_body(main_part, raw_bytes,
                                      content_type: main_part.content_type)
+    rewritten_filename =
+      if main_part.filename.present? && main_part.filename.match?(/\.html?\z/i)
+        main_part.filename.sub(/\.html?\z/i, '.txt')
+      end
     main_part.content_type = 'text/plain'
     main_part.charset = 'UTF-8'
-    if main_part.filename.present? && main_part.filename.match?(/\.html?\z/i)
-      main_part.filename = main_part.filename.sub(/\.html?\z/i, '.txt')
-    end
+    main_part.filename = rewritten_filename if rewritten_filename
     deferred_bodies[main_part] = normalized
   rescue AttachmentToText::ConversionFailed
     nil

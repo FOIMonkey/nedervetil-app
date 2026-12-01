@@ -94,15 +94,15 @@ module MailHandler
       convert_string_to_utf8(within_rfc822_subject).string
     end
 
+    def canonicalise_filename(filename, charset = nil)
+      return nil if filename.nil?
+
+      unescaped = CGI.unescape(filename.dup)
+      convert_string_to_utf8(unescaped, charset).string
+    end
+
     def get_part_file_name(part)
-      part_file_name = part.filename
-      part_file_name = part_file_name.nil? ? nil : part_file_name.dup
-      if part_file_name
-        part_file_name = CGI.unescape(part_file_name)
-        part_file_name =
-          convert_string_to_utf8(part_file_name, part.charset).string
-      end
-      part_file_name
+      canonicalise_filename(part.filename, part.charset)
     end
 
     # Decodes part body, falling back to raw bytes on unknown transfer encoding.
@@ -363,7 +363,9 @@ module MailHandler
       uus = MailHandler.uuencoded_blocks(text)
       uus.map.with_index do |uu, index|
         body = uu.sub(/\Abegin \d+ [^\n]*\n/, '').unpack('u').first
-        filename = uu.lines.first.match(MailHandler::UU_BEGIN)[1]
+        filename = canonicalise_filename(
+          uu.lines.first.match(MailHandler::UU_BEGIN)[1]
+        )
         mime_type = AlaveteliFileTypes.filename_and_content_to_mimetype(
           filename, body
         )
