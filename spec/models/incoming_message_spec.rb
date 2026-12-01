@@ -1515,6 +1515,22 @@ RSpec.describe IncomingMessage, " when uudecoding bad messages" do
     expect(im.get_attachments_for_display.map(&:display_filename)).
       to eq(['bah.txt'])
   end
+
+  it "normalises percent-encoded uuencoded filenames and extensions" do
+    sample1 = "%PDF-1.4\nFirst note\n"
+    sample2 = "%PDF-1.4\nSecond note\n"
+    single = "begin 644 notes%2Etxt\n#{[sample1].pack('u')}`\nend\n"
+    double = "begin 644 notes%252Etxt\n#{[sample2].pack('u')}`\nend\n"
+    raw_email.update!(data: "From: #{from}\r\nTo: #{to}\r\nSubject: Test\r\n" \
+                            "\r\nHello\r\n#{single}#{double}")
+
+    im.extract_attachments!
+    extracted = im.reload.get_attachments_for_display
+
+    expect(extracted.map { |a| [a.content_type, a.display_filename] }).
+      to eq([['text/plain', 'notes.txt'],
+             ['application/pdf', 'notes.txt.pdf']])
+  end
 end
 
 RSpec.describe IncomingMessage, "when messages are attached to messages" do

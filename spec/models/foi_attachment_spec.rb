@@ -418,6 +418,35 @@ RSpec.describe FoiAttachment do
       attachment.filename = "report.pdf\n.html"
       expect(attachment.filename).to eq('report.pdf.html.pdf')
     end
+
+    it 'adds the extension regardless of filename and content_type order' do
+      first = FoiAttachment.new(filename: 'notes%2Etxt',
+                                content_type: 'application/pdf')
+      second = FoiAttachment.new(content_type: 'application/pdf',
+                                 filename: 'notes%2Etxt')
+
+      expect(first.filename).to eq('notes%2Etxt.pdf')
+      expect(first.display_filename).to eq('notes.txt.pdf')
+      expect(second.filename).to eq(first.filename)
+    end
+
+    it 'adds the extension when content_type is assigned after filename' do
+      attachment = FoiAttachment.new
+      attachment.filename = 'notes.txt'
+      attachment.content_type = 'application/pdf'
+
+      expect(attachment.filename).to eq('notes.txt.pdf')
+      expect(attachment.display_filename).to eq('notes.txt.pdf')
+    end
+
+    it 'does not append a stale extension when reassigning filename and ' \
+       'content_type together' do
+      attachment = FactoryBot.build(:body_text)
+      attachment.assign_attributes(filename: 'report.pdf',
+                                   content_type: 'application/pdf')
+
+      expect(attachment.filename).to eq('report.pdf')
+    end
   end
 
   describe '#ensure_filename!' do
@@ -426,6 +455,24 @@ RSpec.describe FoiAttachment do
       attachment.filename = ''
       attachment.ensure_filename!
       expect(attachment.filename).to eq('attachment.bin')
+    end
+
+    it 'creates a default filename when content_type is set before blank ' \
+       'filename' do
+      attachment = FoiAttachment.new(content_type: 'application/pdf',
+                                     filename: '')
+      attachment.ensure_filename!
+      expect(attachment.filename).to eq('attachment.pdf')
+    end
+
+    it 'does not alter an unchanged persisted filename on unrelated updates' do
+      attachment = FactoryBot.create(:pdf_attachment)
+      attachment.update_column(:filename, 'legacy.bin')
+      attachment.reload
+
+      attachment.update!(prominence: 'hidden')
+
+      expect(attachment.reload.filename).to eq('legacy.bin')
     end
   end
 

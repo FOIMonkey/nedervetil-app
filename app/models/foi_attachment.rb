@@ -201,17 +201,29 @@ class FoiAttachment < ApplicationRecord
     self.filename = computed
   end
 
-  def filename=(filename)
-    filename.try(:tr!, "\0\r\n", '')
-    calc_ext = AlaveteliFileTypes.mimetype_to_extension(content_type)
-    # Put right extension on if missing
-    if !filename.nil? && calc_ext &&
-       !filename.match?(/\.#{Regexp.escape(calc_ext)}\z/i)
-      computed = filename + "." + calc_ext
-    else
-      computed = filename
+  def assign_attributes(new_attributes)
+    return super unless new_attributes.is_a?(Hash)
+
+    attrs = new_attributes.dup
+    ordered = {}
+    [:content_type, 'content_type'].each do |key|
+      ordered[key] = attrs.delete(key) if attrs.key?(key)
     end
-    write_attribute('filename', computed)
+    return super if ordered.empty?
+
+    super(ordered.merge(attrs))
+  end
+
+  def filename=(filename)
+    cleaned = filename&.tr("\0\r\n", '')
+    write_attribute('filename', ensure_filename_extension(cleaned))
+  end
+
+  def content_type=(value)
+    super
+    return if filename.blank?
+
+    write_attribute('filename', ensure_filename_extension(filename))
   end
 
   # Size to show next to the download link for the attachment
@@ -237,6 +249,17 @@ class FoiAttachment < ApplicationRecord
   end
 
   private
+
+  def ensure_filename_extension(name)
+    return name if name.blank?
+
+    calc_ext = AlaveteliFileTypes.mimetype_to_extension(content_type)
+    if calc_ext && !name.match?(/\.#{Regexp.escape(calc_ext)}\z/i)
+      "#{name}.#{calc_ext}"
+    else
+      name
+    end
+  end
 
   def invalidate_attention_prediction
     return unless saved_change_to_prominence? || saved_change_to_erased_at?

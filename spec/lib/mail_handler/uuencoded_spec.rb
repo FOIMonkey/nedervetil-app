@@ -25,4 +25,12 @@ RSpec.describe 'UUencoded mail blocks' do
     expect(attachment[:filename]).to eq('figures.xls')
     expect(attachment[:content_type]).to eq('application/vnd.ms-excel')
   end
+
+  it 'canonicalises percent-encoded filenames before MIME detection' do
+    sample = "%PDF-1.4\nSample report text\n"
+    encoded = "begin 644 report%2Etxt\n#{[sample].pack('u')}`\nend\n"
+    attachment = MailHandler.uudecode(encoded, 0).first
+    expect(attachment[:filename]).to eq('report.txt')
+    expect(attachment[:content_type]).to eq('text/plain')
+  end
 end

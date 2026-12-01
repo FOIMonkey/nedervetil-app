@@ -117,6 +117,28 @@ RSpec.describe 'Attachment downloads', type: :request do
           to include("default-src 'none'", 'sandbox')
       end
 
+      it 'falls back to application/octet-stream when the URL filename and ' \
+         'stored content type disagree' do
+        mismatched = FactoryBot.create(:pdf_attachment,
+                                       incoming_message: message,
+                                       prominence: 'requester_only')
+        mismatched.update_column(:filename, 'notes.txt')
+
+        get get_attachment_path(
+          request_url_title: info_request.url_title,
+          incoming_message_id: message.id,
+          part: mismatched.url_part_number,
+          file_name: mismatched.display_filename
+        )
+
+        expect(response).to have_http_status(:ok)
+        expect(response.media_type).to eq('application/octet-stream')
+        expect(response.headers['Content-Disposition']).
+          to start_with('attachment;')
+        expect(response.headers['Content-Security-Policy']).
+          to include("default-src 'none'", 'sandbox')
+      end
+
       context 'with a CSV attachment' do
         let(:attachment) do
           FactoryBot.create(:csv_attachment, incoming_message: message,
