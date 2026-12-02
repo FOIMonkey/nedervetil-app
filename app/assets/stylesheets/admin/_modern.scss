@@ -2149,6 +2149,15 @@ body.admin {
       p {
         margin: 0;
       }
+
+      .document-manage__findings {
+        margin: 0.35rem 0 0;
+        padding-left: 1.1rem;
+
+        li + li {
+          margin-top: 0.25rem;
+        }
+      }
     }
 
     .document-manage__alert--danger {

@@ -249,7 +249,8 @@ module AttachmentManagement
       rescue Disclosures::Error::NeedsAdmin => e
         with_applied_revision(document, applied_revision) do
           demote_to_private!(document)
-          document.log!('review_requested', user: editor, reason: e.message)
+          details = { reason: e.message, findings: e.findings.presence }.compact
+          document.log!('review_requested', user: editor, **details)
         end
       end
     end

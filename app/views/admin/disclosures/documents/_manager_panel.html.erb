@@ -33,10 +33,11 @@
       <% facts << _('Why: {{reason}}', reason: document.withdrawal_reason) %>
     <% end %>
   <% end %>
-  <% if Disclosures::ReviewSubmission.pending?(document) && (reason = Disclosures::ReviewSubmission.reason(document)) %>
+  <% pending_review = Disclosures::ReviewSubmission.pending?(document) %>
+  <% if pending_review && (reason = Disclosures::ReviewSubmission.reason(document)) %>
     <% facts << _('Sent for review because: {{reason}}', reason: reason) %>
   <% end %>
-  <% if Disclosures::ReviewSubmission.pending?(document) && (unwanted = Disclosures::ReviewSubmission.unwanted(document)) %>
+  <% if pending_review && (unwanted = Disclosures::ReviewSubmission.unwanted(document)) %>
     <% facts << tag.strong(_('The requester said on {{date}} that they no longer want it published.', date: document_date(unwanted.created_at))) %>
   <% end %>
 
@@ -46,6 +47,20 @@
         <li><%= fact %></li>
       <% end %>
     </ul>
+  <% end %>
+
+  <% findings = (pending_review ? Disclosures::ReviewSubmission.findings(document) : []).presence ||
+                Array(document.hidden_content).presence ||
+                FoiAttachment::SpreadsheetHold.summary(document.foi_attachment) %>
+  <% if findings.any? %>
+    <div class="document-manage__alert">
+      <p><strong><%= _('File checks') %></strong></p>
+      <ul class="document-manage__findings">
+        <% findings.each do |finding| %>
+          <li><%= finding %></li>
+        <% end %>
+      </ul>
+    </div>
   <% end %>
 
   <% if can?(:publish_document, document) && !stage.in?(%i[listed erasing erased]) && document.servable? %>
@@ -63,6 +78,9 @@
     <% end %>
     <% if stage == :listed %>
       <li><%= link_to _('View public document'), disclosure_document_path(document), class: 'btn document-manage__action-btn' %></li>
+    <% end %>
+    <% if document.foi_attachment %>
+      <li><%= link_to _('Manage attachment'), edit_admin_foi_attachment_path(document.foi_attachment), class: 'document-manage__action-link' %></li>
     <% end %>
     <% if document.info_request %>
       <li><%= link_to _('Go to the request'), show_request_path(url_title: document.info_request.url_title), class: 'document-manage__action-link' %></li>

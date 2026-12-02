@@ -90,7 +90,8 @@ module Disclosures
       Publication.new(document, user: user).commit!(prepared)
       :published
     rescue Error::NeedsAdmin => e
-      ReviewSubmission.submit!(document, user: user, reason: e.message)
+      ReviewSubmission.submit!(document, user: user, reason: e.message,
+                                         findings: e.findings)
     end
 
     def publish_or_queue!(document, user, file_revision:)
@@ -104,7 +105,8 @@ module Disclosures
       Publication.new(document, user: user).publish!(authorize: authorize)
       :published
     rescue Error::NeedsAdmin => e
-      ReviewSubmission.submit!(document, user: user, reason: e.message)
+      ReviewSubmission.submit!(document, user: user, reason: e.message,
+                                         findings: e.findings)
     end
 
     def pages(numbers)

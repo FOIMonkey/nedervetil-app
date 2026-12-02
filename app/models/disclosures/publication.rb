@@ -150,7 +150,11 @@ module Disclosures
       return if admin_publisher?
 
       reason = requester_safety_block(prepared)
-      raise Error::NeedsAdmin, reason if reason
+      return unless reason
+
+      raise Error::NeedsAdmin.new(
+        reason, findings: prepared.render.attributes[:hidden_content]
+      )
     end
 
     def check_ready!(attachment)

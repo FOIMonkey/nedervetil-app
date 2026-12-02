@@ -4,7 +4,17 @@ module Disclosures
   class Error < StandardError
     Refused = Class.new(self)
     NotReady = Class.new(Refused)
-    NeedsAdmin = Class.new(Refused)
+
+    # Raised when a requester's publish must go to admin review.
+    class NeedsAdmin < Refused
+      attr_reader :findings
+
+      def initialize(message = nil, findings: [])
+        @findings = Array(findings)
+        super(message)
+      end
+    end
+
     Stale = Class.new(self)
   end
 end

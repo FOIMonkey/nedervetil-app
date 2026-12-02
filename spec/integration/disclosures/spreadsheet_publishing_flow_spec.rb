@@ -92,6 +92,11 @@ RSpec.describe 'Spreadsheet publishing and review flow', type: :request do
     expect(FoiAttachment::SpreadsheetHold.held?(attachment.reload)).to be(true)
 
     sign_in(admin)
+    get edit_admin_foi_attachment_path(attachment)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('Spreadsheet check')
+    expect(response.body).to include('Hidden rows: 10')
+
     revision = FoiAttachment::SpreadsheetHold.file_revision_key(attachment)
     patch admin_foi_attachment_prominence_path(attachment),
           params: { reviewed_file_revision: revision,
@@ -100,6 +105,9 @@ RSpec.describe 'Spreadsheet publishing and review flow', type: :request do
     expect(response).to redirect_to(edit_admin_foi_attachment_path(attachment))
     expect(FoiAttachment::SpreadsheetHold.reviewed?(attachment.reload)).
       to be(true)
+
+    get edit_admin_foi_attachment_path(attachment)
+    expect(response.body).to include('Reviewed and released for this file.')
 
     document = make_document(attachment)
     result = Disclosures::RequesterPublication.publish!(document, user: owner)
@@ -138,6 +146,14 @@ RSpec.describe 'Spreadsheet publishing and review flow', type: :request do
     result = Disclosures::RequesterPublication.publish!(document, user: owner)
     expect(result).to eq(:review)
     expect(Disclosures::ReviewSubmission.pending?(document.reload)).to be(true)
+    expect(Disclosures::ReviewSubmission.findings(document)).
+      to include(a_string_including('hidden row'))
+
+    sign_in(admin)
+    get admin_disclosure_manage_document_path(document)
+    expect(response).to have_http_status(:ok)
+    expect(response.body).to include('File checks')
+    expect(response.body).to include('hidden row')
 
     expect(Disclosures::Publication.new(document, user: admin).publish!).
       to be(true)

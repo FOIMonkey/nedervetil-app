@@ -24,6 +24,25 @@ class FoiAttachment::SpreadsheetHold
     key.present? && attachment.spreadsheet_reviewed_revision == key
   end
 
+  def self.summary(attachment)
+    metadata = attachment&.metadata
+    return [] unless metadata.is_a?(Hash)
+
+    counts = metadata['excel'] || metadata[:excel]
+    return [] unless counts.is_a?(Hash)
+
+    counts.filter_map { |key, value| summary_line(key.to_s, value) }
+  end
+
+  def self.summary_line(name, value)
+    if name == 'error'
+      "Error: #{value}" if value.present?
+    elsif (value.is_a?(Integer) || value.is_a?(String)) && value.to_i.positive?
+      "#{name.humanize}: #{value.to_i}"
+    end
+  end
+  private_class_method :summary_line
+
   def self.spreadsheet?(attachment)
     filename = attachment.filename
     if ExcelAnalyzer.monitored?(content_type: attachment.content_type,
