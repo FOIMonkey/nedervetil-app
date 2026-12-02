@@ -19,10 +19,16 @@ module OfficePackage
   #   compound files.
   class ExcelMetadata
     MAX_COLUMN = 16_384
+    MAX_SHEETS = 200
+    MAX_TOTAL = 500 * 1024 * 1024
     MAX_EMBEDDED_DEPTH = 2
     MAX_EMBEDDED_PACKAGES = 50
     MAX_EMBEDDED_XLS = 10
     MAX_EMBEDDED_TOTAL = 50 * 1024 * 1024
+    MAX_EMBEDDED_DOM = MAX_PART
+    MAX_SHARED_INDEX = 100_000_000
+    DOCTYPE_OVERLAP = DOCTYPE_MARKERS.map(&:bytesize).max
+    WORKSHEET_PATH = %r{\Axl/worksheets/[^/]+\.xml\z}i
     WORKBOOK_STREAMS = %r{(?:\A|/)(?:Workbook|Book)\z}i
     OLE10_NATIVE_STREAM = %r{(?:\A|/)\x01Ole10Native\z}i
     SPREADSHEET_EXT = /\.(?:xls|xlsx|xlsm|xltx|xltm|xlsb)\z/i
@@ -33,8 +39,12 @@ module OfficePackage
       /spreadsheetml|wordprocessingml|presentationml|ms-excel|ms-word|
        ms-powerpoint|oleobject|ole-storage|vnd\.openxmlformats-package/xi
 
+    def self.limits
+      OfficePackage.limits.merge(total: MAX_TOTAL)
+    end
+
     def self.call(bytes)
-      from_package(OfficePackage.read(bytes))
+      from_package(OfficePackage.read(bytes, limits: limits))
     end
 
     def self.from_package(package)
@@ -46,26 +56,71 @@ module OfficePackage
         return EmbeddedScanner.new(nil).scan_ole2(bytes, &block)
       end
 
-      embedded_in_package(OfficePackage.read(bytes), &block)
+      embedded_in_package(OfficePackage.read(bytes, limits: limits), &block)
     end
 
     def self.embedded_in_package(package, &block)
       EmbeddedScanner.new(package).scan(&block)
     end
 
+    def self.column_index(reference)
+      letters = reference.to_s[/\A[A-Za-z]{1,4}/]
+      return 0 unless letters && letters.length <= 3
+
+      letters.upcase.each_char.
+        reduce(0) { |sum, char| (sum * 26) + (char.ord - 64) }
+    end
+
+    def self.merge_ranges(ranges)
+      ranges.sort.each_with_object([]) do |(first, last), merged|
+        if merged.empty? || first > merged.last[1] + 1
+          merged << [first, last]
+        elsif last > merged.last[1]
+          merged.last[1] = last
+        end
+      end
+    end
+
+    def self.stream_xml(package, part, handler)
+      parser = Nokogiri::XML::SAX::PushParser.new(handler)
+      parser.options |= Nokogiri::XML::ParseOptions::NONET
+      tail = +''.b
+      package.each_chunk(part) do |chunk|
+        window = tail.empty? ? chunk : (tail + chunk)
+        if OfficePackage.doctype?(window)
+          raise Refused, 'a part that declares a DOCTYPE'
+        end
+
+        tail = if window.bytesize > DOCTYPE_OVERLAP
+                 window.byteslice(-DOCTYPE_OVERLAP, DOCTYPE_OVERLAP)
+               else
+                 window.dup
+               end
+        parser << chunk
+      end
+      parser.finish
+    rescue Nokogiri::XML::SyntaxError
+      raise Refused, 'a part that is not well-formed XML'
+    end
+
     def initialize(package)
       @package = package
       @shared = nil
+      @verified = Set.new
       unless @package.kind == :spreadsheet && @package.main_part
         raise NotPackage, 'not a spreadsheet'
       end
 
       @workbook_part = @package.main_part
       @workbook_xml = @package.xml(@workbook_part)
+      @verified << CONTENT_TYPES.downcase
+      @verified << PACKAGE_RELS.downcase
+      @verified << @workbook_part.downcase
     end
 
     def to_h
       sheets = sheet_counts
+      verify_unread_entries!
       {
         data_model: data_model,
         external_links: external_links,
@@ -103,17 +158,26 @@ module OfficePackage
     end
 
     def sheet_counts
+      sheets = sheet_nodes
+      check_sheet_limit!(sheets.size)
       totals = { hidden_sheets: 0, hidden_rows: 0, hidden_columns: 0 }
       rels = @package.relationships(@workbook_part).to_h { |rel| [rel.id, rel] }
       seen = Set.new
-      sheet_nodes.each do |sheet|
+      sheets.each do |sheet|
         totals[:hidden_sheets] += 1 if hidden_sheet?(sheet)
         rel = rels[relationship_id(sheet)]
         next unless worksheet_part?(rel) && seen.add?(rel.target)
 
-        add_worksheet_counts(totals, @package.xml(rel.target))
+        add_worksheet_counts(totals, rel.target)
       end
       totals
+    end
+
+    def check_sheet_limit!(listed)
+      named = @package.names.count { |name| name.match?(WORKSHEET_PATH) }
+      return unless [listed, named].max > MAX_SHEETS
+
+      raise Refused, "more than #{MAX_SHEETS} sheets"
     end
 
     def sheet_nodes
@@ -130,99 +194,49 @@ module OfficePackage
         @package.include?(rel.target) && @package.xml_part?(rel.target)
     end
 
-    def add_worksheet_counts(totals, doc)
-      hidden_rows = doc.xpath(
-        '//*[local-name()="sheetData"]/*[local-name()="row"]' \
-        '[@hidden="1" or @hidden="true"]'
-      )
-      totals[:hidden_rows] += count_hidden_rows(hidden_rows)
-      hidden = hidden_column_map(doc)
-      return unless hidden
-
-      rows = doc.xpath('//*[local-name()="sheetData"]/*[local-name()="row"]')
-      totals[:hidden_columns] += count_hidden_columns(rows, hidden)
-    end
-
-    def count_hidden_rows(rows)
-      rows.count do |row|
-        row.xpath('./*[local-name()="c"]').any? { |cell| non_empty?(cell) }
-      end
-    end
-
-    def hidden_column_map(doc)
-      ranges = hidden_column_ranges(doc)
-      return nil if ranges.empty?
-
-      hidden = Array.new(MAX_COLUMN + 1, false)
-      merge_ranges(ranges).each { |first, last| hidden.fill(true, first..last) }
-      hidden
-    end
-
-    def hidden_column_ranges(doc)
-      doc.xpath(
-        '//*[local-name()="cols"]/*[local-name()="col"]' \
-        '[@hidden="1" or @hidden="true"]'
-      ).filter_map do |col|
-        first = col['min'].to_i.clamp(1, MAX_COLUMN)
-        last = col['max'].to_i.clamp(0, MAX_COLUMN)
-        first <= last ? [first, last] : nil
-      end
-    end
-
-    def merge_ranges(ranges)
-      ranges.sort.each_with_object([]) do |(first, last), merged|
-        if merged.empty? || first > merged.last[1] + 1
-          merged << [first, last]
-        elsif last > merged.last[1]
-          merged.last[1] = last
-        end
-      end
-    end
-
-    def count_hidden_columns(rows, hidden)
-      filled = Set.new
-      rows.each { |row| scan_row_columns(row, hidden, filled) }
-      filled.size
-    end
-
-    def scan_row_columns(row, hidden, filled)
-      column = 0
-      row.xpath('./*[local-name()="c"]').each do |cell|
-        column = cell['r'] ? column_index(cell['r']) : column + 1
-        next unless hidden[column]
-        next if filled.include?(column)
-
-        filled << column if non_empty?(cell)
-      end
-    end
-
-    def non_empty?(cell)
-      case cell['t']
-      when 'e' then false
-      when 's'
-        raw = cell.at_xpath('./*[local-name()="v"]')&.text
-        raw&.match?(/\A\d+\z/) && !shared_strings[raw.to_i].to_s.empty?
-      when 'inlineStr'
-        !cell.xpath('.//*[local-name()="t"]').map(&:text).join.empty?
+    def add_worksheet_counts(totals, part)
+      lookup = method(:shared_string_non_empty?)
+      scanner = WorksheetScanner.new(shared_lookup: lookup)
+      stream_xml(part, scanner)
+      totals[:hidden_rows] += scanner.hidden_rows
+      if scanner.cols_after_sheet_data?
+        rescan = WorksheetScanner.new(
+          shared_lookup: lookup,
+          preset_hidden_cols: scanner.hidden_column_map
+        )
+        stream_xml(part, rescan)
+        totals[:hidden_columns] += rescan.hidden_columns
       else
-        !cell.at_xpath('./*[local-name()="v"]')&.text.to_s.empty?
+        totals[:hidden_columns] += scanner.hidden_columns
       end
     end
 
-    def shared_strings
-      return @shared if @shared
+    def shared_string_non_empty?(index)
+      @shared ||= load_shared_strings
+      @shared[index] == true
+    end
 
+    def load_shared_strings
       rel = @package.related(@workbook_part, 'sharedStrings').first
-      @shared = if rel && @package.include?(rel.target)
-                  @package.xml(rel.target).
-                    xpath('//*[local-name()="si"]').map do |item|
-                      item.xpath('./*[local-name()="t"] | ' \
-                                 './*[local-name()="r"]/*[local-name()="t"]').
-                        map(&:text).join
-                    end
-                else
-                  []
-                end
+      return [] unless rel && @package.include?(rel.target)
+
+      scanner = SharedStringsScanner.new
+      stream_xml(rel.target, scanner)
+      scanner.non_empty
+    end
+
+    def stream_xml(part, handler)
+      self.class.stream_xml(@package, part, handler)
+      @verified << part.downcase
+    end
+
+    def verify_unread_entries!
+      @package.archive.entries.each do |entry|
+        next if entry.directory? || @verified.include?(entry.name.downcase)
+
+        @package.archive.each_chunk(entry) { nil }
+        @verified << entry.name.downcase
+      end
     end
 
     def relationship_id(node)
@@ -232,12 +246,348 @@ module OfficePackage
       end&.value
     end
 
-    def column_index(reference)
-      letters = reference.to_s[/\A[A-Za-z]{1,4}/]
-      return 0 unless letters && letters.length <= 3
+    # Streams xl/sharedStrings.xml into a boolean array marking each <si> that
+    # carries non-empty text in ./t or ./r/t (ignoring phonetic <rPh> runs).
+    class SharedStringsScanner < Nokogiri::XML::SAX::Document
+      attr_reader :non_empty
 
-      letters.upcase.each_char.
-        reduce(0) { |sum, char| (sum * 26) + (char.ord - 64) }
+      def initialize
+        super
+        @non_empty = []
+        @depth = 0
+        @si_depth = nil
+        @in_r = false
+        @in_t = false
+        @has_text = false
+      end
+
+      def start_element_namespace(name, *)
+        @depth += 1
+        if @si_depth.nil?
+          return unless name == 'si'
+
+          @si_depth = @depth
+          @has_text = false
+          @in_r = false
+          @in_t = false
+        else
+          enter_si_child(name, @depth - @si_depth)
+        end
+      end
+
+      def characters(string)
+        @has_text = true if @in_t && !string.empty?
+      end
+
+      def cdata_block(string)
+        @has_text = true if @in_t && !string.empty?
+      end
+
+      def end_element_namespace(_name, _prefix = nil, _uri = nil)
+        leave_si(@depth - @si_depth) if @si_depth
+        @depth -= 1
+      end
+
+      private
+
+      def enter_si_child(name, rel)
+        if rel == 1
+          @in_t = true if name == 't'
+          @in_r = true if name == 'r'
+        elsif rel == 2 && @in_r && name == 't'
+          @in_t = true
+        end
+      end
+
+      def leave_si(rel)
+        if rel.zero?
+          @non_empty << @has_text
+          @si_depth = nil
+          @in_r = false
+          @in_t = false
+        elsif rel == 1
+          @in_t = false
+          @in_r = false
+        elsif rel == 2
+          @in_t = false
+        end
+      end
+    end
+
+    # Streams a worksheet XML part in O(1) memory, counting non-empty hidden
+    # rows and non-empty hidden columns without building a libxml2 DOM.
+    class WorksheetScanner < Nokogiri::XML::SAX::Document
+      attr_reader :hidden_rows
+
+      def initialize(shared_lookup:, preset_hidden_cols: nil)
+        super()
+        @shared_lookup = shared_lookup
+        @hidden_rows = 0
+        @filled_cols = Set.new
+        @col_ranges = []
+        @depth = 0
+        @cols_depth = nil
+        @sheet_data_depth = nil
+        @row_depth = nil
+        @cell_depth = nil
+        @v_depth = nil
+        @t_depth = nil
+        @seen_sheet_data = false
+        @cols_after_sheet_data = false
+        @in_hidden_row = false
+        @row_filled = false
+        @column = 0
+        init_hidden_cols(preset_hidden_cols)
+      end
+
+      def hidden_columns
+        @filled_cols.size
+      end
+
+      def cols_after_sheet_data?
+        @cols_after_sheet_data
+      end
+
+      def hidden_column_map
+        return [nil, 0] if @col_ranges.empty?
+
+        hidden = Array.new(MAX_COLUMN + 1, false)
+        total = 0
+        ExcelMetadata.merge_ranges(@col_ranges).each do |first, last|
+          hidden.fill(true, first..last)
+          total += (last - first + 1)
+        end
+        [hidden, total]
+      end
+
+      def start_element_namespace(name, attrs = [], *)
+        @depth += 1
+        if @row_depth
+          if @cell_depth
+            enter_cell_child(name)
+          elsif @depth == @row_depth + 1 && name == 'c'
+            start_cell(attrs) if inspect_cells?
+          end
+        else
+          enter_outer(name, attrs)
+        end
+      end
+
+      def characters(string)
+        record_text(string)
+      end
+
+      def cdata_block(string)
+        record_text(string)
+      end
+
+      def end_element_namespace(_name, *)
+        leave_element(@depth)
+        @depth -= 1
+      end
+
+      private
+
+      def leave_element(depth)
+        return @v_depth = nil if depth == @v_depth
+        return @t_depth = nil if depth == @t_depth
+        return finish_cell if depth == @cell_depth
+        return finish_row if depth == @row_depth
+
+        @sheet_data_depth = nil if depth == @sheet_data_depth
+        @cols_depth = nil if depth == @cols_depth
+      end
+
+      def init_hidden_cols(preset)
+        if preset
+          @hidden_cols, @hidden_col_total = preset
+          @has_unfilled_hidden_cols = @hidden_col_total.positive?
+          @skip_rows = true
+        else
+          @hidden_cols = nil
+          @hidden_col_total = 0
+          @has_unfilled_hidden_cols = false
+          @skip_rows = false
+        end
+      end
+
+      def inspect_cells?
+        @has_unfilled_hidden_cols || (@in_hidden_row && !@row_filled)
+      end
+
+      def enter_outer(name, attrs)
+        case name
+        when 'row'
+          start_row(attrs) if direct_child?(@sheet_data_depth)
+        when 'col'
+          record_col(attrs) if !@skip_rows && direct_child?(@cols_depth)
+        when 'sheetData'
+          enter_sheet_data if @sheet_data_depth.nil?
+        when 'cols'
+          @cols_depth ||= @depth
+        end
+      end
+
+      def direct_child?(parent_depth)
+        parent_depth && @depth == parent_depth + 1
+      end
+
+      def enter_sheet_data
+        @sheet_data_depth = @depth
+        @seen_sheet_data = true
+        return if @skip_rows || @hidden_cols || @col_ranges.empty?
+
+        @hidden_cols, @hidden_col_total = hidden_column_map
+        @has_unfilled_hidden_cols = @hidden_col_total.positive?
+      end
+
+      def start_row(attrs)
+        @row_depth = @depth
+        @column = 0
+        @row_filled = false
+        @in_hidden_row = !@skip_rows && hidden_attr?(attrs)
+      end
+
+      def hidden_attr?(attrs)
+        attrs.any? do |attr|
+          unqualified?(attr) && attr.localname == 'hidden' &&
+            (attr.value == '1' || attr.value == 'true')
+        end
+      end
+
+      def record_col(attrs)
+        hidden = false
+        first = nil
+        last = nil
+        attrs.each do |attr|
+          next unless unqualified?(attr)
+
+          case attr.localname
+          when 'hidden'
+            hidden = attr.value == '1' || attr.value == 'true'
+          when 'min' then first = attr.value
+          when 'max' then last = attr.value
+          end
+        end
+        return unless hidden
+
+        lo = first.to_i.clamp(1, MAX_COLUMN)
+        hi = last.to_i.clamp(0, MAX_COLUMN)
+        return unless lo <= hi
+
+        @col_ranges << [lo, hi]
+        @cols_after_sheet_data = true if @seen_sheet_data
+      end
+
+      def start_cell(attrs)
+        ref, type = cell_attrs(attrs)
+        if @has_unfilled_hidden_cols
+          @column = ref ? ExcelMetadata.column_index(ref) : @column + 1
+        end
+        want_row = @in_hidden_row && !@row_filled
+        want_col = want_hidden_column?
+        return unless (want_row || want_col) && type != 'e'
+
+        @cell_depth = @depth
+        @want_row = want_row
+        @want_col = want_col
+        @cell_type = type
+        @v_seen = false
+        @v_digits = false
+        @v_digits_valid = true
+        @v_has_digit = false
+        @v_index = 0
+        @cell_non_empty = false
+      end
+
+      def cell_attrs(attrs)
+        ref = nil
+        type = nil
+        attrs.each do |attr|
+          next unless unqualified?(attr)
+
+          case attr.localname
+          when 'r' then ref = attr.value
+          when 't' then type = attr.value
+          end
+        end
+        [ref, type]
+      end
+
+      def unqualified?(attr)
+        attr.prefix.nil? && attr.uri.nil?
+      end
+
+      def want_hidden_column?
+        @has_unfilled_hidden_cols && @hidden_cols[@column] &&
+          !@filled_cols.include?(@column)
+      end
+
+      def enter_cell_child(name)
+        if @cell_type == 'inlineStr'
+          @t_depth ||= @depth if name == 't'
+        elsif @depth == @cell_depth + 1 && name == 'v' && !@v_seen
+          @v_seen = true
+          @v_depth = @depth
+          @v_digits = (@cell_type == 's')
+        end
+      end
+
+      def record_text(string)
+        return if string.empty?
+
+        if @v_depth
+          if @v_digits
+            accumulate_digits(string)
+          else
+            @cell_non_empty = true
+          end
+        elsif @t_depth
+          @cell_non_empty = true
+        end
+      end
+
+      def accumulate_digits(string)
+        return unless @v_digits_valid
+
+        string.each_byte do |byte|
+          if byte >= 48 && byte <= 57
+            @v_has_digit = true
+            if @v_index <= MAX_SHARED_INDEX
+              @v_index = (@v_index * 10) + (byte - 48)
+            end
+          else
+            @v_digits_valid = false
+            break
+          end
+        end
+      end
+
+      def finish_cell
+        filled = @cell_type == 's' ? shared_filled? : @cell_non_empty
+        if filled
+          @row_filled = true if @want_row
+          if @want_col
+            @filled_cols << @column
+            @has_unfilled_hidden_cols = @filled_cols.size < @hidden_col_total
+          end
+        end
+        @cell_depth = nil
+        @v_digits = false
+      end
+
+      def shared_filled?
+        return false unless @v_digits_valid && @v_has_digit
+
+        @shared_lookup.call(@v_index)
+      end
+
+      def finish_row
+        @hidden_rows += 1 if @in_hidden_row && @row_filled
+        @row_depth = nil
+        @in_hidden_row = false
+        @row_filled = false
+      end
     end
 
     # Walks embedded parts (in /embeddings/, linked by internal embedding
@@ -253,6 +603,8 @@ module OfficePackage
         @ooxml_count = 0
         @xls_count = 0
         @total_bytes = 0
+        @read_bytes = 0
+        @dom_bytes = 0
         @capped = false
       end
 
@@ -333,6 +685,7 @@ module OfficePackage
       def relationship_targets(package)
         targets = []
         ([''] + package.names).each do |source|
+          break if stopped?
           next if source.match?(%r{\A__MACOSX/}i)
 
           collect_relationships(package, source, targets)
@@ -341,6 +694,15 @@ module OfficePackage
       end
 
       def collect_relationships(package, source, targets)
+        rels = package.rels_name(source)
+        return unless package.include?(rels)
+
+        size = package.size(rels)
+        if @dom_bytes + size > MAX_EMBEDDED_DOM
+          return cap!(rels, 'too much relationship XML')
+        end
+
+        @dom_bytes += size
         package.relationships(source).each do |rel|
           next if rel.external || !package.include?(rel.target)
           next unless embedding_relationship?(package, rel)
@@ -348,7 +710,7 @@ module OfficePackage
           targets << rel.target
         end
       rescue OfficePackage::Error => e
-        record_error(package.rels_name(source), e.message)
+        record_error(rels, e.message)
       end
 
       def embedding_relationship?(package, rel)
@@ -359,6 +721,12 @@ module OfficePackage
       end
 
       def inspect_part(package, part, full, depth, &block)
+        size = package.size(part)
+        if @read_bytes + size > MAX_EMBEDDED_TOTAL
+          return cap!(full, 'too much embedded data')
+        end
+
+        @read_bytes += size
         data = package.read(part)
         if OfficePackage.package?(data)
           inspect_ooxml(data, full, depth, &block)
@@ -491,11 +859,11 @@ module OfficePackage
         yield full, data if block_given?
       end
 
-      def cap!(full)
+      def cap!(full, message = 'too many embedded spreadsheets')
         return if @capped
 
         @capped = true
-        record_error(full, 'too many embedded spreadsheets')
+        record_error(full, message)
       end
     end
   end

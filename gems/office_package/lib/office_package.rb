@@ -69,8 +69,8 @@ module OfficePackage
     text.nil? || BLANK.match?(text)
   end
 
-  def read(bytes)
-    Package.new(bytes)
+  def read(bytes, limits: self.limits)
+    Package.new(bytes, limits: limits)
   end
 
   def package?(bytes)

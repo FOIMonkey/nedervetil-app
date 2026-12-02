@@ -232,4 +232,50 @@ RSpec.describe OfficePackage::Hidden do
       expect(found['title']).to have_attributes(texts: ['Fleet report'])
     end
   end
+
+  describe '.content_texts' do
+    it 'streams spreadsheet text cells in order without DOM parsing' do
+      sheet = <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                   xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac">
+          <sheetData>
+            <row r="1">
+              <c r="A1" t="inlineStr"><is><t>Jane</t></is></c>
+              <c r="B1" t="inlineStr"><is><t>Other</t></is></c>
+            </row>
+            <row r="2">
+              <c r="A2" t="inlineStr"><is><t>Jane</t></is></c>
+              <c r="B2" t="str"><v>Cross</v></c>
+              <c r="C2" x14ac:t="str"><v>999</v></c>
+            </row>
+          </sheetData>
+        </worksheet>
+      XML
+      bytes = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' => sheet }
+      )
+      package = OfficePackage.read(
+        bytes, limits: OfficePackage::ExcelMetadata.limits
+      )
+      allow(package).to receive(:xml).and_call_original
+
+      expect(described_class.new(package).content_texts).
+        to eq(%w[Jane Other Jane Cross])
+      expect(package).not_to have_received(:xml).with(%r{xl/worksheets/}i)
+      expect(described_class.content_texts(bytes)).
+        to eq(%w[Jane Other Jane Cross])
+    end
+
+    it 'refuses workbooks whose cell text exceeds MAX_CONTENT_TEXT_BYTES' do
+      bytes = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' =>
+                    OfficeFixtures.sheet_xml([%w[alpha beta], %w[alpha beta]]) }
+      )
+      stub_const("#{described_class}::MAX_CONTENT_TEXT_BYTES", 10)
+
+      expect { described_class.content_texts(bytes) }.
+        to raise_error(OfficePackage::Refused, /too much cell text/)
+    end
+  end
 end

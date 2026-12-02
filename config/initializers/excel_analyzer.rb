@@ -11,10 +11,17 @@ ExcelAnalyzer.on_hidden_metadata = ->(blob, metadata) do
 end
 
 # Read where the app reads Office files (OfficePackage::Isolated).
+# ExcelMetadata streams worksheets and shared strings directly through
+# OfficePackage::Archive + SAX, enforcing Archive's zip limits (MAX_ENTRIES,
+# MAX_TOTAL, MAX_RATIO, tiling, CRC32) and MAX_SHEETS without holding clean
+# >20 MiB single worksheets under Guard's DOM-oriented MAX_PART cap.
 ExcelAnalyzer.metadata_reader = ->(path) do
-  OfficePackage::Isolated.read(%w[guard_unpack excel embedded_excel],
+  if File.size(path) > OfficePackage::ExcelMetadata::MAX_TOTAL + (1024 * 1024)
+    raise OfficePackage::Refused, 'too large unpacked'
+  end
+
+  OfficePackage::Isolated.read(%w[excel embedded_excel],
                                path: path) do |read|
-    AttachmentManagement::ZipGuard.checked!(read, unpack: true)
     counts = read.value('excel')
     embedded = read.value('embedded_excel')
     extra = embedded[:spreadsheets].map { |item| item[:counts] } +

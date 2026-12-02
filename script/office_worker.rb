@@ -82,7 +82,7 @@ module OfficeWorker
     'inspector' => ->(read) { OfficePackage::Inspector.findings(read.path) },
     'hidden' => ->(read) { OfficePackage::Hidden.call(read.bytes).map(&:to_h) },
     'content_texts' => ->(read) {
-      OfficePackage::Hidden.new(OfficePackage.read(read.bytes)).content_texts
+      OfficePackage::Hidden.content_texts(read.bytes)
     },
     'strings' => ->(read) { OfficeWorker.strings(read) },
     'sheets' => ->(read) {
