@@ -36,10 +36,3 @@ require 'alaveteli_spam_term_checker'
 require 'user_stats'
 require 'alaveteli_mail_poller'
 require 'safe_redirect'
-
-# Allow tests to be run under a non-superuser database account if required
-if Rails.env.test?
-  test_config = ActiveRecord::Base.configurations.find_db_config(:test).
-    configuration_hash
-  require 'no_constraint_disabling' unless test_config['constraint_disabling']
-end

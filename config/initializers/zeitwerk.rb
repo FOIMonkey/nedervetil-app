@@ -9,7 +9,6 @@ Rails.autoloaders.main.ignore(
   "lib/i18n_fixes.rb",
   "lib/languages.rb",
   "lib/mail_handler/mail_extensions.rb",
-  "lib/no_constraint_disabling.rb",
   "lib/normalize_string.rb",
   "lib/fetch_url.rb",
   "lib/theme.rb",

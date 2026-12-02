@@ -33,7 +33,6 @@ RSpec.configure do |config|
 
   config.fixture_paths = [Rails.root.join("spec", "fixtures")]
 
-  # The order (!) of this is important thanks to foreign keys
   config.global_fixtures = :users,
                            :roles,
                            :users_roles,
