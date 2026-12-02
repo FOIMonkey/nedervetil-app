@@ -17,11 +17,22 @@ module OfficePackage
     Item = Data.define(:type, :count, :name, :texts, :readable)
 
     MAX_TEXTS = 100_000
+    MAX_CONTENT_TEXT_BYTES = 4 * 1024 * 1024
+    MAX_SHARED_STRINGS_BYTES = 20 * 1024 * 1024
     SHEETS = %w[worksheet xlMacrosheet xlIntlMacrosheet].freeze
     STORIES = %w[header footer footnotes endnotes].freeze
 
     def self.call(bytes)
       new(OfficePackage.read(bytes)).call
+    end
+
+    def self.content_texts(bytes)
+      package = OfficePackage.read(bytes, limits: ExcelMetadata.limits)
+      unless package.kind == :spreadsheet
+        total = package.archive.entries.sum(&:uncompressed_size)
+        raise Refused, 'too large unpacked' if total > MAX_TOTAL
+      end
+      new(package).content_texts
     end
 
     attr_reader :package
@@ -47,12 +58,7 @@ module OfficePackage
     # embedded in another.
     def content_texts
       case package.kind
-      when :spreadsheet
-        workbook = package.main_part
-        shared = shared_strings(workbook)
-        sheet_parts(workbook).flat_map do |part|
-          cell_texts(package.xml(part).xpath('//*[local-name()="c"]'), shared)
-        end
+      when :spreadsheet then spreadsheet_content_texts
       when :document
         word_parts.flat_map { |part| node_texts(package.xml(part), 't') }
       when :presentation
@@ -401,6 +407,259 @@ module OfficePackage
       text = package.xml(rel.target).
              at_xpath('//*[local-name()="title"]')&.text.to_s.strip
       add('title', texts: [text]) unless text.empty?
+    end
+
+    def spreadsheet_content_texts
+      workbook = package.main_part
+      parts = sheet_parts(workbook)
+      if parts.size > ExcelMetadata::MAX_SHEETS
+        raise Refused, "more than #{ExcelMetadata::MAX_SHEETS} sheets"
+      end
+
+      shared = nil
+      lookup = ->(index) do
+        shared ||= stream_shared_strings(workbook)
+        shared[index]
+      end
+      scanner = CellTextScanner.new(shared_lookup: lookup)
+      parts.each do |part|
+        ExcelMetadata.stream_xml(package, part, scanner)
+      end
+      scanner.texts
+    end
+
+    def stream_shared_strings(workbook)
+      rel = package.related(workbook, 'sharedStrings').first
+      return [] unless rel && package.include?(rel.target)
+
+      scanner = SharedStringsTextScanner.new
+      ExcelMetadata.stream_xml(package, rel.target, scanner)
+      scanner.strings
+    end
+
+    # Streams xl/sharedStrings.xml into an array of strings with a cumulative
+    # byte cap so large shared string tables stay bounded without a DOM.
+    class SharedStringsTextScanner < Nokogiri::XML::SAX::Document
+      attr_reader :strings
+
+      def initialize
+        super
+        @strings = []
+        @bytes = 0
+        @depth = 0
+        @si_depth = nil
+        @in_r = false
+        @in_t = false
+        @buf = nil
+      end
+
+      def start_element_namespace(name, *)
+        @depth += 1
+        if @si_depth.nil?
+          return unless name == 'si'
+
+          @si_depth = @depth
+          @in_r = false
+          @in_t = false
+          @buf = +''
+        else
+          enter_si_child(name, @depth - @si_depth)
+        end
+      end
+
+      def characters(string)
+        append_text(string)
+      end
+
+      def cdata_block(string)
+        append_text(string)
+      end
+
+      def end_element_namespace(_name, *)
+        leave_si(@depth - @si_depth) if @si_depth
+        @depth -= 1
+      end
+
+      private
+
+      def enter_si_child(name, rel)
+        if rel == 1
+          @in_t = true if name == 't'
+          @in_r = true if name == 'r'
+        elsif rel == 2 && @in_r && name == 't'
+          @in_t = true
+        end
+      end
+
+      def append_text(string)
+        return unless @in_t && !string.empty?
+
+        @bytes += string.bytesize
+        if @bytes > MAX_SHARED_STRINGS_BYTES
+          raise Refused, 'shared strings over the size limit'
+        end
+
+        @buf << string
+      end
+
+      def leave_si(rel)
+        if rel.zero?
+          @strings << @buf
+          @si_depth = nil
+          @in_r = false
+          @in_t = false
+          @buf = nil
+        elsif rel == 1
+          @in_t = false
+          @in_r = false
+        elsif rel == 2
+          @in_t = false
+        end
+      end
+    end
+
+    # Streams text cells (t="s", t="inlineStr", t="str") across worksheets in
+    # document order with a cumulative byte cap matching HiddenRisk::MAX_TEXT,
+    # preserving adjacent cell order for cross-cell name checks.
+    class CellTextScanner < Nokogiri::XML::SAX::Document
+      TEXT_TYPES = %w[s inlineStr str].freeze
+
+      attr_reader :texts
+
+      def initialize(shared_lookup:)
+        super()
+        @shared_lookup = shared_lookup
+        @texts = []
+        @bytes = 0
+        @depth = 0
+        @cell_depth = nil
+        @v_depth = nil
+        @t_depth = nil
+      end
+
+      def start_element_namespace(name, attrs = [], *)
+        @depth += 1
+        if @cell_depth
+          enter_cell_child(name)
+        elsif name == 'c'
+          start_cell(attrs)
+        end
+      end
+
+      def characters(string)
+        record_text(string)
+      end
+
+      def cdata_block(string)
+        record_text(string)
+      end
+
+      def end_element_namespace(_name, *)
+        leave_element(@depth)
+        @depth -= 1
+      end
+
+      private
+
+      def leave_element(depth)
+        return @v_depth = nil if depth == @v_depth
+        return @t_depth = nil if depth == @t_depth
+
+        finish_cell if depth == @cell_depth
+      end
+
+      def start_cell(attrs)
+        type = cell_type(attrs)
+        return unless TEXT_TYPES.include?(type)
+
+        @cell_depth = @depth
+        @cell_type = type
+        @v_seen = false
+        @buf = nil
+        @v_digits = false
+        @v_digits_valid = true
+        @v_has_digit = false
+        @v_index = 0
+      end
+
+      def cell_type(attrs)
+        attrs.each do |attr|
+          next unless attr.prefix.nil? && attr.uri.nil?
+          return attr.value if attr.localname == 't'
+        end
+        nil
+      end
+
+      def enter_cell_child(name)
+        if @cell_type == 'inlineStr'
+          if name == 't'
+            @t_depth ||= @depth
+            @buf ||= +''
+          end
+        elsif @depth == @cell_depth + 1 && name == 'v' && !@v_seen
+          @v_seen = true
+          @v_depth = @depth
+          @v_digits = (@cell_type == 's')
+          @buf = +'' unless @v_digits
+        end
+      end
+
+      def record_text(string)
+        return if string.empty?
+
+        if @v_depth && @v_digits
+          accumulate_digits(string)
+        elsif @v_depth || @t_depth
+          append_cell_text(string)
+        end
+      end
+
+      def accumulate_digits(string)
+        return unless @v_digits_valid
+
+        string.each_byte do |byte|
+          if byte >= 48 && byte <= 57
+            @v_has_digit = true
+            if @v_index <= ExcelMetadata::MAX_SHARED_INDEX
+              @v_index = (@v_index * 10) + (byte - 48)
+            end
+          else
+            @v_digits_valid = false
+            break
+          end
+        end
+      end
+
+      def append_cell_text(string)
+        if @bytes + @buf.bytesize + string.bytesize > MAX_CONTENT_TEXT_BYTES
+          raise Refused, 'too much cell text'
+        end
+
+        @buf << string
+      end
+
+      def finish_cell
+        value = if @cell_type == 's'
+                  @shared_lookup.call(@v_index) if @v_digits_valid &&
+                                                   @v_has_digit
+                else
+                  @buf
+                end
+        keep(value)
+        @cell_depth = nil
+        @buf = nil
+        @v_digits = false
+      end
+
+      def keep(value)
+        return if value.nil?
+
+        text = value.to_s
+        @bytes += text.bytesize
+        raise Refused, 'too much cell text' if @bytes > MAX_CONTENT_TEXT_BYTES
+
+        @texts << text
+      end
     end
   end
 end

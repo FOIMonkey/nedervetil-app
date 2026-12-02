@@ -61,7 +61,7 @@ RSpec.describe 'Reading Office files in the Office worker' do
       'inspector' => -> { OfficePackage::Inspector.findings(path) },
       'hidden' => -> { OfficePackage::Hidden.call(bytes).map(&:to_h) },
       'content_texts' => -> {
-        OfficePackage::Hidden.new(OfficePackage.read(bytes)).content_texts
+        OfficePackage::Hidden.content_texts(bytes)
       },
       'strings' => -> {
         found[:strings], not_checked = detector_lines(bytes)
@@ -258,7 +258,7 @@ RSpec.describe 'Reading Office files in the Office worker' do
     end
 
     it 'says the file was too large when it runs out of memory' do
-      run_worker(made_big, %w[excel],
+      run_worker(made_big, %w[hidden],
                  rlimit_as: 400 * 1024 * 1024) do |status, errors, scratch|
         expect(status).not_to be_success
         expect(errors).to match(AlaveteliSandbox::OfficeStep::TOO_LARGE)
@@ -312,7 +312,7 @@ RSpec.describe 'Reading Office files in the Office worker' do
                    merge(memory: 400 * 1024 * 1024))
       allow(Rails.logger).to receive(:warn)
 
-      expect { job_left(made_big, 'big.xlsx', %w[excel], nil) }.
+      expect { job_left(made_big, 'big.xlsx', %w[hidden], nil) }.
         to raise_error(AlaveteliSandbox::Failed) { |error|
           expect(error.result.stderr).
             to match(AlaveteliSandbox::OfficeStep::TOO_LARGE)

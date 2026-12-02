@@ -81,6 +81,8 @@ module Disclosures
       joined = texts.join("\n").byteslice(0, MAX_TEXT)
       pii_text = PiiCheck.deduplicated(texts).join("\n").byteslice(0, MAX_TEXT)
       personal?(joined, document, pii_text: pii_text)
+    rescue OfficePackage::Error
+      true
     end
 
     def names_requester?(item, document)
