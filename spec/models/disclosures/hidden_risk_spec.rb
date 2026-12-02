@@ -107,6 +107,40 @@ RSpec.describe Disclosures::HiddenRisk do
         to eq('1 named range' => :high,
               'Links to other workbooks' => :high)
     end
+
+    it 'fails closed on content_texts refusal while keeping other findings' do
+      stub_const('OfficePackage::Hidden::MAX_CONTENT_TEXT_BYTES', 5)
+      bytes = OfficeFixtures.workbook(
+        sheets: {
+          'xl/worksheets/sheet1.xml' =>
+            OfficeFixtures.sheet_xml([['Long enough text']]),
+          'xl/worksheets/sheet2.xml' =>
+            OfficeFixtures.sheet_xml([['secret']])
+        },
+        states: { 2 => 'hidden' },
+        core: nil,
+        workbook_extra: '<definedNames><definedName name="Team">' \
+                        'Sheet1!$A$1</definedName></definedNames>',
+        workbook_rels: [['rIdExt', "#{OfficeFixtures::R}externalLink",
+                         'externalLinks/externalLink1.xml']],
+        parts: { 'xl/externalLinks/externalLink1.xml' =>
+                   ["#{OfficeFixtures::CT}spreadsheetml.externalLink+xml",
+                    '<externalLink/>'] }
+      )
+      scored = Tempfile.create(%w[book .xlsx]) do |file|
+        file.binmode
+        file.write(bytes)
+        file.flush
+        described_class.findings(file.path, document).
+          to_h { |finding| [finding.label, finding.level] }
+      end
+
+      expect(scored).to eq(
+        'Hidden sheet: Sheet2' => :high,
+        '1 named range' => :high,
+        'Links to other workbooks' => :high
+      )
+    end
   end
 
   describe 'with the PII check switched on' do

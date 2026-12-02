@@ -174,6 +174,9 @@ class FoiAttachment::SpreadsheetHold
 
     bytes = blob.download
     return true unless OfficePackage.package?(bytes)
+    if bytes.bytesize > OfficePackage::ExcelMetadata::MAX_TOTAL + (1024 * 1024)
+      return true
+    end
 
     has_embedded = false
     texts = OfficePackage::Isolated.read(%w[content_texts embedded_excel],

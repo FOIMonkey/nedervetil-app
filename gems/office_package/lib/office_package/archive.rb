@@ -29,6 +29,7 @@ module OfficePackage
     MAX_COMMENT = 65_535
     END_SIZE = 22
     LOCATOR_SIZE = 20
+    CHUNK = 64 * 1024
     MASK32 = 0xFFFFFFFF
     MASK16 = 0xFFFF
 
@@ -54,14 +55,14 @@ module OfficePackage
     attr_reader :bytes, :entries, :leftover_bytes, :comment_bytes,
                 :extra_bytes, :extra_data_bytes
 
-    def initialize(bytes)
+    def initialize(bytes, limits: OfficePackage.limits)
       @bytes = bytes.b
       @leftover_bytes = 0
       @comment_bytes = 0
       @ranges = []
       @extra_bytes = 0
       @extra_data_bytes = 0
-      @limits = OfficePackage.limits
+      @limits = limits
       parse
     end
 
@@ -93,6 +94,22 @@ module OfficePackage
         out.bytesize == entry.uncompressed_size
       refuse!('a part fails its checksum') unless Zlib.crc32(out) == entry.crc
       out
+    end
+
+    # Streams the entry's uncompressed bytes in chunks, enforcing declared size
+    # on every chunk and verifying the CRC32 checksum at EOF.
+    def each_chunk(entry, &block)
+      return enum_for(:each_chunk, entry) unless block
+
+      total, crc = if entry.compression_method == STORED
+                     stream_stored(entry, &block)
+                   else
+                     stream_deflated(entry, &block)
+                   end
+      refuse!('a part is larger or smaller than the archive says') unless
+        total == entry.uncompressed_size
+      refuse!('a part fails its checksum') unless crc == entry.crc
+      nil
     end
 
     private
@@ -386,6 +403,54 @@ module OfficePackage
       end
       inflater.finish.then { |rest| out << rest.to_s }
       out
+    rescue Zlib::Error
+      refuse!('a part that does not unpack')
+    ensure
+      inflater&.close
+    end
+
+    def stream_stored(entry)
+      pos = entry.data_offset
+      stop = pos + entry.compressed_size
+      total = 0
+      crc = 0
+      while pos < stop
+        len = [CHUNK, stop - pos].min
+        chunk = bytes.byteslice(pos, len)
+        pos += len
+        total += chunk.bytesize
+        if total > entry.uncompressed_size
+          refuse!('a part larger than the archive says')
+        end
+        crc = Zlib.crc32(chunk, crc)
+        yield chunk
+      end
+      [total, crc]
+    end
+
+    def stream_deflated(entry)
+      inflater = Zlib::Inflate.new(-Zlib::MAX_WBITS)
+      pos = entry.data_offset
+      stop = pos + entry.compressed_size
+      total = 0
+      crc = 0
+      emit = ->(chunk) do
+        return if chunk.empty?
+
+        total += chunk.bytesize
+        if total > entry.uncompressed_size
+          refuse!('a part larger than the archive says')
+        end
+        crc = Zlib.crc32(chunk, crc)
+        yield chunk
+      end
+      while pos < stop
+        len = [CHUNK, stop - pos].min
+        inflater.inflate(bytes.byteslice(pos, len), &emit)
+        pos += len
+      end
+      emit.call(inflater.finish.to_s)
+      [total, crc]
     rescue Zlib::Error
       refuse!('a part that does not unpack')
     ensure

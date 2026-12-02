@@ -28,7 +28,7 @@ module OfficePackage
 
     attr_reader :archive
 
-    def initialize(bytes)
+    def initialize(bytes, limits: OfficePackage.limits)
       unless OfficePackage.package?(bytes)
         if bytes.to_s.b.start_with?(COMPOUND_FILE_MAGIC)
           raise NotPackage, 'a compound file, such as an encrypted or ' \
@@ -37,7 +37,7 @@ module OfficePackage
         raise NotPackage, 'not a zip'
       end
 
-      @archive = Archive.new(bytes)
+      @archive = Archive.new(bytes, limits: limits)
       @index = archive.entries.reject(&:directory?).
                to_h { |entry| [entry.name.downcase, entry] }
       @data = {}
@@ -77,6 +77,18 @@ module OfficePackage
       return @data[key] if @data.key?(key)
 
       archive.data(@index.fetch(key))
+    end
+
+    def each_chunk(name, &block)
+      return enum_for(:each_chunk, name) unless block
+
+      key = entry!(name).name.downcase
+      if (@dirty.include?(key) && @docs.key?(key)) || @data.key?(key)
+        yield read(name)
+        return
+      end
+
+      archive.each_chunk(@index.fetch(key), &block)
     end
 
     def xml(name)

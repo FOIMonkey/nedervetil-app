@@ -13,9 +13,7 @@ module OfficePackage
         'guard_unpack' => ->(read) { Guard.check!(read.path, unpack: true) },
         'inspector' => ->(read) { Inspector.findings(read.path) },
         'hidden' => ->(read) { Hidden.call(read.bytes) },
-        'content_texts' => ->(read) {
-          Hidden.new(OfficePackage.read(read.bytes)).content_texts
-        },
+        'content_texts' => ->(read) { Hidden.content_texts(read.bytes) },
         'sheets' => ->(read) { Sheets.read_xlsx(read.path, **read.sheets) },
         'excel' => ->(read) { ExcelMetadata.call(read.bytes) },
         'embedded_excel' => ->(read) { read.embedded_excel_result },

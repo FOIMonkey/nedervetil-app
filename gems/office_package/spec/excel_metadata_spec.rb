@@ -105,6 +105,223 @@ RSpec.describe OfficePackage::ExcelMetadata do
       expect { described_class.call(docx) }.
         to raise_error(OfficePackage::NotPackage)
     end
+
+    it 'refuses workbooks with more than MAX_SHEETS sheets' do
+      sheets_xml = (1..201).map do |i|
+        %(<sheet name="S#{i}" sheetId="#{i}" r:id="rId1"/>)
+      end.join
+      wb = OfficeFixtures.package(
+        {
+          '[Content_Types].xml' => OfficeFixtures.content_types(
+            {
+              'xl/workbook.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.sheet.main+xml",
+              'xl/worksheets/sheet1.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.worksheet+xml"
+            }
+          ),
+          '_rels/.rels' => OfficeFixtures.rels(
+            [['rId1', "#{OfficeFixtures::R}officeDocument", 'xl/workbook.xml']]
+          ),
+          'xl/workbook.xml' =>
+            "#{OfficeFixtures::DECLARATION}<workbook #{OfficeFixtures::X}>" \
+            "<sheets>#{sheets_xml}</sheets></workbook>",
+          'xl/_rels/workbook.xml.rels' => OfficeFixtures.rels(
+            [['rId1', "#{OfficeFixtures::R}worksheet", 'worksheets/sheet1.xml']]
+          ),
+          'xl/worksheets/sheet1.xml' =>
+            "#{OfficeFixtures::DECLARATION}<worksheet #{OfficeFixtures::X}>" \
+            '<sheetData/></worksheet>'
+        }
+      )
+
+      expect { described_class.call(wb) }.
+        to raise_error(OfficePackage::Refused, /more than 200 sheets/)
+    end
+
+    it 'uses a 500 MiB unpacked total limit without changing ' \
+       'OfficePackage::MAX_TOTAL' do
+      expect(described_class::MAX_TOTAL).to eq(500 * 1024 * 1024)
+      expect(described_class.limits[:total]).to eq(500 * 1024 * 1024)
+      expect(OfficePackage::MAX_TOTAL).to eq(200 * 1024 * 1024)
+    end
+
+    it 'streams worksheets without building a DOM and refuses DOCTYPE and ' \
+       'malformed XML across chunk boundaries' do
+      pad = ' ' * (OfficePackage::Archive::CHUNK - 4)
+      split_doctype = "#{OfficeFixtures::DECLARATION}<!--#{pad}--><!DOCTYPE " \
+                      "x><worksheet #{OfficeFixtures::X}><sheetData/></worksheet>"
+      doctype_wb = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' => split_doctype }
+      )
+      expect { described_class.call(doctype_wb) }.
+        to raise_error(OfficePackage::Refused, /DOCTYPE/)
+
+      broken_wb = OfficeFixtures.workbook(
+        sheets: {
+          'xl/worksheets/sheet1.xml' =>
+            "#{OfficeFixtures::DECLARATION}<worksheet #{OfficeFixtures::X}>" \
+            '<sheetData><row r="1">'
+        }
+      )
+      expect { described_class.call(broken_wb) }.
+        to raise_error(OfficePackage::Refused, /not well-formed XML/)
+
+      clean = OfficePackage.read(File.binread(fixtures.join('data.xlsx')))
+      allow(clean).to receive(:xml).and_call_original
+      described_class.from_package(clean)
+      expect(clean).not_to have_received(:xml).with(%r{xl/worksheets/}i)
+    end
+
+    it 'handles CDATA inlineStr, prefixed namespaces, rich/phonetic shared ' \
+       'strings, and out-of-order cols after sheetData' do
+      sst = <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+          <si><r><t>rich</t></r></si>
+          <si><rPh sb="0" eb="1"><t>ruby-only</t></rPh></si>
+        </sst>
+      XML
+      sheet = <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+          <x:sheetData>
+            <x:row r="1" hidden="true">
+              <x:c r="A1" t="inlineStr"><x:is><x:t><![CDATA[secret]]></x:t></x:is></x:c>
+            </x:row>
+            <x:row r="2" hidden="1">
+              <x:c r="A2" t="s"><x:v>1</x:v></x:c>
+            </x:row>
+            <x:row r="3">
+              <x:c r="B3" t="s"><x:v>0</x:v></x:c>
+            </x:row>
+          </x:sheetData>
+          <x:cols>
+            <x:col min="2" max="2" hidden="true"/>
+          </x:cols>
+        </x:worksheet>
+      XML
+      wb = OfficeFixtures.package(
+        {
+          '[Content_Types].xml' => OfficeFixtures.content_types(
+            {
+              'xl/workbook.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.sheet.main+xml",
+              'xl/worksheets/sheet1.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.worksheet+xml",
+              'xl/sharedStrings.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.sharedStrings+xml"
+            }
+          ),
+          '_rels/.rels' => OfficeFixtures.rels(
+            [['rId1', "#{OfficeFixtures::R}officeDocument", 'xl/workbook.xml']]
+          ),
+          'xl/workbook.xml' =>
+            "#{OfficeFixtures::DECLARATION}<workbook #{OfficeFixtures::X}>" \
+            '<sheets><sheet name="S1" sheetId="1" r:id="rIdS1"/></sheets>' \
+            '</workbook>',
+          'xl/_rels/workbook.xml.rels' => OfficeFixtures.rels(
+            [['rIdS1', "#{OfficeFixtures::R}worksheet",
+              'worksheets/sheet1.xml'],
+             ['rIdSS', "#{OfficeFixtures::R}sharedStrings",
+              'sharedStrings.xml']]
+          ),
+          'xl/worksheets/sheet1.xml' => sheet,
+          'xl/sharedStrings.xml' => sst
+        }
+      )
+
+      counts = described_class.call(wb)
+      expect(counts[:hidden_rows]).to eq(1)
+      expect(counts[:hidden_columns]).to eq(1)
+    end
+
+    it 'ignores namespace-qualified extension attributes on cols, rows and ' \
+       'cells' do
+      sheet = <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+                   xmlns:x14ac="http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac">
+          <cols>
+            <col min="1" max="1" x14ac:hidden="1"/>
+          </cols>
+          <sheetData>
+            <row r="1" x14ac:hidden="1">
+              <c r="A1"><v>visible</v></c>
+            </row>
+            <row r="2" hidden="1">
+              <c r="A2" x14ac:t="e"><v>42</v></c>
+            </row>
+          </sheetData>
+        </worksheet>
+      XML
+      wb = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' => sheet }
+      )
+
+      counts = described_class.call(wb)
+      expect(counts[:hidden_columns]).to eq(0)
+      expect(counts[:hidden_rows]).to eq(1)
+    end
+
+    it 'streams arbitrarily long digit-only shared-string references' do
+      sst = '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/' \
+            '2006/main"><si><t>value</t></si></sst>'
+      sheet = <<~XML
+        <?xml version="1.0" encoding="UTF-8"?>
+        <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+          <sheetData>
+            <row r="1" hidden="1"><c r="A1" t="s"><v>#{'0' * 40}</v></c></row>
+            <row r="2" hidden="1"><c r="A2" t="s"><v>#{'9' * 40}</v></c></row>
+          </sheetData>
+        </worksheet>
+      XML
+      wb = OfficeFixtures.package(
+        {
+          '[Content_Types].xml' => OfficeFixtures.content_types(
+            {
+              'xl/workbook.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.sheet.main+xml",
+              'xl/worksheets/sheet1.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.worksheet+xml",
+              'xl/sharedStrings.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.sharedStrings+xml"
+            }
+          ),
+          '_rels/.rels' => OfficeFixtures.rels(
+            [['rId1', "#{OfficeFixtures::R}officeDocument", 'xl/workbook.xml']]
+          ),
+          'xl/workbook.xml' =>
+            "#{OfficeFixtures::DECLARATION}<workbook #{OfficeFixtures::X}>" \
+            '<sheets><sheet name="S1" sheetId="1" r:id="rIdS1"/></sheets>' \
+            '</workbook>',
+          'xl/_rels/workbook.xml.rels' => OfficeFixtures.rels(
+            [['rIdS1', "#{OfficeFixtures::R}worksheet",
+              'worksheets/sheet1.xml'],
+             ['rIdSS', "#{OfficeFixtures::R}sharedStrings",
+              'sharedStrings.xml']]
+          ),
+          'xl/worksheets/sheet1.xml' => sheet,
+          'xl/sharedStrings.xml' => sst
+        }
+      )
+
+      expect(described_class.call(wb)[:hidden_rows]).to eq(1)
+    end
+
+    it 'refuses archives with corrupt unread entries' do
+      wb = OfficeFixtures.workbook(
+        parts: { 'xl/media/image1.bin' => ['application/octet-stream',
+                                           'valid-payload'] }
+      ).dup
+      entry = OfficePackage::Archive.new(wb).entries.
+              find { |item| item.name == 'xl/media/image1.bin' }
+      wb.setbyte(entry.data_offset, wb.getbyte(entry.data_offset) ^ 0xFF)
+
+      expect { described_class.call(wb) }.
+        to raise_error(OfficePackage::Refused, /unpack|checksum|larger/)
+    end
   end
 
   describe '.embedded' do
@@ -404,6 +621,32 @@ RSpec.describe OfficePackage::ExcelMetadata do
       trunc_errors = described_class.embedded(trunc_docx)[:errors]
       expect(trunc_errors.map { |e| e[:error] }).
         to include('unreadable embedded Office file')
+    end
+
+    it 'checks candidate and relationship budgets before inflating' do
+      tiny = OfficeFixtures.workbook
+      docx = OfficeFixtures.word(
+        '<w:p/>',
+        parts: { 'word/embeddings/big.bin' => [nil, tiny] }
+      )
+      package = OfficePackage.read(docx)
+      stub_const("#{described_class}::MAX_EMBEDDED_TOTAL", 10)
+      allow(package).to receive(:read).and_call_original
+
+      res = described_class.embedded_in_package(package)
+      expect(res[:errors].map { |e| e[:error] }).
+        to include('too much embedded data')
+      expect(package).not_to have_received(:read).
+        with('word/embeddings/big.bin')
+
+      dom_pkg = OfficePackage.read(docx)
+      stub_const("#{described_class}::MAX_EMBEDDED_DOM", 10)
+      allow(dom_pkg).to receive(:relationships).and_call_original
+
+      dom_res = described_class.embedded_in_package(dom_pkg)
+      expect(dom_res[:errors].map { |e| e[:error] }).
+        to include('too much relationship XML')
+      expect(dom_pkg).not_to have_received(:relationships)
     end
   end
 end
