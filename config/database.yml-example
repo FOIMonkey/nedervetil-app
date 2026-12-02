@@ -25,8 +25,6 @@ test:
   database: alaveteli_test
   username: <username>
   password: <password>
-# Uncomment the following if the user is not a postgres superuser
-# constraint_disabling: false
 
 production:
   <<: *default
