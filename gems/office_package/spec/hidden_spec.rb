@@ -278,4 +278,142 @@ RSpec.describe OfficePackage::Hidden do
         to raise_error(OfficePackage::Refused, /too much cell text/)
     end
   end
+
+  describe 'streaming fallback for large spreadsheets' do
+    it 'streams a clean workbook above MAX_TOTAL and returns no findings' do
+      bytes = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' =>
+                    OfficeFixtures.sheet_xml([%w[Depot Vans], %w[North 12]]) }
+      )
+      stub_const('OfficePackage::MAX_TOTAL', 100)
+
+      expect(described_class.call(bytes)).to eq([])
+    end
+
+    it 'streams hidden signals, macros, and embeddings above MAX_TOTAL' do
+      bytes = OfficeFixtures.workbook(
+        sheets: {
+          'xl/worksheets/sheet1.xml' => OfficeFixtures.sheet_xml(
+            [%w[Depot Vans], %w[Hidden 99]],
+            hidden_rows: [2]
+          ),
+          'xl/worksheets/sheet2.xml' => OfficeFixtures.sheet_xml([%w[Secret]])
+        },
+        states: { 2 => 'hidden' },
+        parts: {
+          'xl/vbaProject.bin' => ['application/vnd.ms-office.vbaProject',
+                                  'macro-bytes'],
+          'xl/embeddings/file.bin' => ['application/octet-stream', 'payload']
+        }
+      )
+      stub_const('OfficePackage::MAX_TOTAL', 100)
+
+      found = items(bytes)
+      expect(found['hidden_sheet']).
+        to have_attributes(count: 1, name: nil, readable: false)
+      expect(found['hidden_rows']).
+        to have_attributes(count: 1, name: nil, readable: false)
+      expect(found['macros']).
+        to have_attributes(count: 1, readable: false)
+      expect(found['embedded_files']).
+        to have_attributes(count: 1, readable: false)
+    end
+
+    it 'streams workbooks above MAX_SPREADSHEET_DOM_BYTES without building ' \
+       'worksheet DOMs' do
+      bytes = OfficeFixtures.workbook(
+        sheets: {
+          'xl/worksheets/sheet1.xml' => OfficeFixtures.sheet_xml(
+            [%w[Depot Vans], %w[Hidden 99]],
+            hidden_rows: [2]
+          )
+        }
+      )
+      stub_const('OfficePackage::Hidden::MAX_SPREADSHEET_DOM_BYTES', 100)
+
+      found = items(bytes)
+      expect(found['hidden_rows']).
+        to have_attributes(count: 1, name: nil, readable: false)
+    end
+
+    it 'keeps refusing non-spreadsheet packages above MAX_TOTAL' do
+      docx = OfficeFixtures.word('<w:p><w:r><w:t>Hello world</w:t></w:r></w:p>')
+      stub_const('OfficePackage::MAX_TOTAL', 100)
+
+      expect { described_class.call(docx) }.
+        to raise_error(OfficePackage::Refused, /too large unpacked/)
+    end
+
+    it 'ignores out-of-range or non-numeric shared-string indices without ' \
+       'raising RangeError' do
+      sheet = "#{OfficeFixtures::DECLARATION}<worksheet #{OfficeFixtures::X}>" \
+              '<sheetData>' \
+              '<row r="1" hidden="1">' \
+              '<c r="A1" t="s"><v>99999999999999999999999999999999</v></c>' \
+              '<c r="B1" t="s"><v>-1</v></c>' \
+              '<c r="C1" t="s"><v>abc</v></c>' \
+              '</row></sheetData></worksheet>'
+      bytes = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' => sheet }
+      )
+
+      found = items(bytes)
+      expect(found['hidden_rows']).to have_attributes(count: 1, texts: [])
+    end
+
+    it 'records numeric values in hidden rows and ignores formula errors' do
+      sheet = "#{OfficeFixtures::DECLARATION}<worksheet #{OfficeFixtures::X}>" \
+              '<sheetData>' \
+              '<row r="1" hidden="1"><c r="A1"><v>55000</v></c></row>' \
+              '<row r="2" hidden="1"><c r="A2" t="e"><v>#REF!</v></c></row>' \
+              '</sheetData></worksheet>'
+      bytes = OfficeFixtures.workbook(
+        sheets: { 'xl/worksheets/sheet1.xml' => sheet }
+      )
+
+      found = items(bytes)
+      expect(found['hidden_rows']).to have_attributes(count: 2,
+                                                      texts: ['55000'])
+    end
+
+    it 'refuses workbooks with more than MAX_SHEETS in DOM Hidden and Sheets' do
+      sheets_xml = (1..201).map do |i|
+        %(<sheet name="S#{i}" sheetId="#{i}" r:id="rId1"/>)
+      end.join
+      bytes = OfficeFixtures.package(
+        {
+          '[Content_Types].xml' => OfficeFixtures.content_types(
+            {
+              'xl/workbook.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.sheet.main+xml",
+              'xl/worksheets/sheet1.xml' =>
+                "#{OfficeFixtures::CT}spreadsheetml.worksheet+xml"
+            }
+          ),
+          '_rels/.rels' => OfficeFixtures.rels(
+            [['rId1', "#{OfficeFixtures::R}officeDocument", 'xl/workbook.xml']]
+          ),
+          'xl/workbook.xml' =>
+            "#{OfficeFixtures::DECLARATION}<workbook #{OfficeFixtures::X}>" \
+            "<sheets>#{sheets_xml}</sheets></workbook>",
+          'xl/_rels/workbook.xml.rels' => OfficeFixtures.rels(
+            [['rId1', "#{OfficeFixtures::R}worksheet", 'worksheets/sheet1.xml']]
+          ),
+          'xl/worksheets/sheet1.xml' => OfficeFixtures.sheet_xml([%w[Ok]])
+        }
+      )
+
+      expect { described_class.call(bytes) }.
+        to raise_error(OfficePackage::Refused, /more than 200 sheets/)
+      Tempfile.create(['many-sheets', '.xlsx']) do |file|
+        file.binmode
+        file.write(bytes)
+        file.flush
+        expect {
+          OfficePackage::Sheets.read_xlsx(file.path, max_rows: 10,
+                                                     max_columns: 10)
+        }.to raise_error(OfficePackage::Sheets::Refused, 'too_large_to_read')
+      end
+    end
+  end
 end

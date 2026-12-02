@@ -12,6 +12,18 @@ class FoiAttachment::SpreadsheetHold
       attachment.prominence_reason == _(REASON)
   end
 
+  def self.file_revision_key(attachment)
+    blob = attachment&.file_blob
+    return unless blob&.id && blob.checksum.present?
+
+    "#{blob.id}:#{blob.checksum}"
+  end
+
+  def self.reviewed?(attachment)
+    key = file_revision_key(attachment)
+    key.present? && attachment.spreadsheet_reviewed_revision == key
+  end
+
   def self.spreadsheet?(attachment)
     filename = attachment.filename
     if ExcelAnalyzer.monitored?(content_type: attachment.content_type,

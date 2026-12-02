@@ -258,7 +258,7 @@ RSpec.describe 'Reading Office files in the Office worker' do
     end
 
     it 'says the file was too large when it runs out of memory' do
-      run_worker(made_big, %w[hidden],
+      run_worker(made_big, %w[strings],
                  rlimit_as: 400 * 1024 * 1024) do |status, errors, scratch|
         expect(status).not_to be_success
         expect(errors).to match(AlaveteliSandbox::OfficeStep::TOO_LARGE)
@@ -312,7 +312,7 @@ RSpec.describe 'Reading Office files in the Office worker' do
                    merge(memory: 400 * 1024 * 1024))
       allow(Rails.logger).to receive(:warn)
 
-      expect { job_left(made_big, 'big.xlsx', %w[hidden], nil) }.
+      expect { job_left(made_big, 'big.xlsx', %w[strings], nil) }.
         to raise_error(AlaveteliSandbox::Failed) { |error|
           expect(error.result.stderr).
             to match(AlaveteliSandbox::OfficeStep::TOO_LARGE)

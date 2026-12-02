@@ -20,10 +20,12 @@ module Disclosures
 
       if OFFICE.include?(format)
         package = office_package_bytes(bytes, format)
-        return office_match?(read, rules) if read && package.equal?(bytes)
+        if read && package.equal?(bytes)
+          return office_match?(read, rules, format: format)
+        end
 
         OfficePackage::Isolated.read(%w[strings], bytes: package) do |own|
-          office_match?(own, rules)
+          office_match?(own, rules, format: format)
         end
       else
         matched?(rules, convert_string_to_utf8(bytes.dup, 'UTF-8').string)
@@ -48,9 +50,22 @@ module Disclosures
     end
 
     # Tests every string without short-circuiting so later timeouts still raise.
-    def office_match?(read, rules)
+    def office_match?(read, rules, format: nil)
       matched = false
       read.each_string { |text| matched = true if matched?(rules, text) }
+      matched
+    rescue OfficePackage::Refused => e
+      raise unless format == 'spreadsheet' &&
+                   OfficePackage::Hidden.size_refusal?(e)
+
+      streaming_spreadsheet_match?(read, rules)
+    end
+
+    def streaming_spreadsheet_match?(read, rules)
+      matched = false
+      read.value('content_texts').each_slice(500) do |chunk|
+        matched = true if matched?(rules, chunk.join("\n"))
+      end
       matched
     end
 

@@ -30,6 +30,8 @@ module OfficePackage
     # Only when whole sheets are wanted (a visible-cells copy). Writing 500,000
     # cells takes about 15 s and 1.3 GB.
     MAX_CELLS = 200_000
+    MAX_SHEETS = 200
+    MAX_UNPACKED = 10 * 1024 * 1024
     # Excel's grid ends at column XFD; cells read (not only kept) are capped per
     # workbook.
     LAST_COLUMN = 16_383
@@ -55,7 +57,15 @@ module OfficePackage
     def read_xlsx(path, max_rows:, max_columns:, max_cells: MAX_CELLS,
                   max_read_cells: MAX_READ_CELLS)
       zip = OfficePackage.read(File.binread(path))
+      if zip.archive.entries.sum(&:uncompressed_size) > MAX_UNPACKED
+        raise Refused, 'too_large_to_read'
+      end
+
       workbook = xml(zip, 'xl/workbook.xml')
+      sheets = workbook.xpath('//*[local-name()="sheets"]/' \
+                              '*[local-name()="sheet"]')
+      raise Refused, 'too_large_to_read' if sheets.size > MAX_SHEETS
+
       relations = relations(zip)
       date1904 = TRUE_VALUES.include?(
         workbook.at_xpath('//*[local-name()="workbookPr"]')&.[]('date1904').
@@ -66,8 +76,7 @@ module OfficePackage
                       date1904: date1904,
                       cells: { count: 0, read: 0, max: max_cells,
                                max_read: max_read_cells })
-      workbook.xpath('//*[local-name()="sheets"]/' \
-                     '*[local-name()="sheet"]').filter_map do |sheet|
+      sheets.filter_map do |sheet|
         next unless sheet['state'].nil? || sheet['state'] == 'visible'
 
         relation = relationship_id(sheet)

@@ -33,6 +33,9 @@
 </table>
 
 <%= form_for @foi_attachment, url: admin_foi_attachment_prominence_path(@foi_attachment), class: 'form form-inline' do |f| %>
+  <% if FoiAttachment::SpreadsheetHold.held?(@foi_attachment) && (reviewed_rev = FoiAttachment::SpreadsheetHold.file_revision_key(@foi_attachment)) %>
+    <%= hidden_field_tag :reviewed_file_revision, reviewed_rev %>
+  <% end %>
   <fieldset class="form-horizontal">
     <legend>Prominence</legend>
 

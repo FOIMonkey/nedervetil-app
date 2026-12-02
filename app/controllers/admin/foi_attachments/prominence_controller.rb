@@ -12,7 +12,7 @@ class Admin::FoiAttachments::ProminenceController < AdminController
     end
 
     if @foi_attachment.update_and_log_event(
-      **prominence_params,
+      **prominence_updates,
       event: { editor: admin_current_user }
     )
 
@@ -27,6 +27,28 @@ class Admin::FoiAttachments::ProminenceController < AdminController
   end
 
   private
+
+  def prominence_updates
+    updates = prominence_params
+    if updates[:prominence] == 'hidden'
+      updates.merge(spreadsheet_reviewed_revision: nil)
+    elsif release_reviewed_spreadsheet?(updates)
+      revision = FoiAttachment::SpreadsheetHold.file_revision_key(
+        @foi_attachment
+      )
+      updates.merge(spreadsheet_reviewed_revision: revision)
+    else
+      updates
+    end
+  end
+
+  def release_reviewed_spreadsheet?(updates)
+    return false unless updates[:prominence] == 'requester_only'
+    return false unless FoiAttachment::SpreadsheetHold.held?(@foi_attachment)
+
+    current = FoiAttachment::SpreadsheetHold.file_revision_key(@foi_attachment)
+    current.present? && params[:reviewed_file_revision] == current
+  end
 
   def prominence_params
     { prominence: foi_attachment_params[:prominence],

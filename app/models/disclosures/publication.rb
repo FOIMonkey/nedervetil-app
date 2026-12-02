@@ -202,7 +202,8 @@ module Disclosures
         return _('This file needs a site privacy check before it can be ' \
                  'shared. An admin needs to check it first.')
       end
-      if Array(notes['risky_hidden']).any?
+      if Array(notes['risky_hidden']).any? &&
+         !FoiAttachment::SpreadsheetHold.reviewed?(document.foi_attachment)
         return _('This file has hidden content that needs an admin’s check ' \
                  'before it can go public.')
       end
