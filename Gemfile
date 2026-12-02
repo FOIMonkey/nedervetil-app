@@ -104,7 +104,7 @@ gem 'puma', '~> 8.1.3'
 gem 'rack', '~> 3.2.9'
 gem 'rack-utf8_sanitizer', '~> 1.11.1'
 gem 'matrix', '~> 0.4.3'
-# Pinned so net/http stays on 0.10.x rather than Ruby 3.4's default 0.6.0.
+# Pin net/http for NotifyCacheJob and mail delivery.
 gem 'net-http', '~> 0.10.0'
 gem 'net-protocol', '~> 0.4.0'
 gem 'ostruct', '~> 0.6.3'

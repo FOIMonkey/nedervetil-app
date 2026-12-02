@@ -5,7 +5,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       args:
-        RUBY_VERSION: '${APP_RUBY_VERSION:-3.4.13}'
+        RUBY_VERSION: '${APP_RUBY_VERSION:-4.0.10}'
     tty: true
     stdin_open: true
     environment:
@@ -32,7 +32,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       args:
-        RUBY_VERSION: '${APP_RUBY_VERSION:-3.4.13}'
+        RUBY_VERSION: '${APP_RUBY_VERSION:-4.0.10}'
     # Every queue the app enqueues to (config/sidekiq.yml-example, doc/FORK.md).
     command: bundle exec sidekiq -q default -q low -q documents -q incoming_attention
     tmpfs:
@@ -60,7 +60,7 @@ services:
       context: .
       dockerfile: docker/Dockerfile
       args:
-        RUBY_VERSION: '${APP_RUBY_VERSION:-3.4.13}'
+        RUBY_VERSION: '${APP_RUBY_VERSION:-4.0.10}'
     # bubblewrap mounts /proc for each sandboxed job; without this the
     # sandbox specs skip.
     privileged: true
