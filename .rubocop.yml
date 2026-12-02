@@ -13,7 +13,7 @@ require:
 #################### AllCops ####################
 
 AllCops:
-  TargetRubyVersion: 3.4
+  TargetRubyVersion: 4.0
   RubyInterpreters:
     - ruby
     - rake

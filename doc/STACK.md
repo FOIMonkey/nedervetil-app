@@ -2,7 +2,7 @@
 
 | Layer | Technology |
 | --- | --- |
-| Runtime & framework | Ruby (`.ruby-version`, currently 3.4.13), Rails 8.1, Puma 8 |
+| Runtime & framework | Ruby (`.ruby-version`, currently 4.0.10), Rails 8.1, Puma 8 |
 | Database & search | PostgreSQL 17/18 (`pg`, full-text + `pg_trgm` search; no Xapian) |
 | Background jobs & cache | Sidekiq 8 on Redis (`default`, `low`, `documents`, `incoming_attention`), Memcached for fragment caching and Rails `rate_limit` counters |
 | Authentication | Devise 5 + `devise-two-factor` 6, mandatory TOTP 2FA for admins, Active Record Encryption (`support_unencrypted_data = false`), optional Cloudflare Turnstile |

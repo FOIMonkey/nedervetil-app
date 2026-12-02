@@ -39,8 +39,15 @@ captured mail open the demo), `ENABLE_TWO_FACTOR_AUTH: true`,
 links `config/general.yml` to it. `config/general.yml-example` keeps
 production's defaults.
 
-The image uses the Ruby version in `.ruby-version` (currently 3.4.13). To build
-another, set `APP_RUBY_VERSION`. The app, database, and mail catcher listen on
+The image uses the Ruby version in `.ruby-version` (currently 4.0.10). To build
+another, set `APP_RUBY_VERSION`. For an existing Docker checkout after a Ruby
+upgrade, rebuild the images and reinstall the bundle:
+
+    docker compose --profile specs build app sidekiq specs
+    docker compose run --rm --no-deps app bundle install
+    docker/server -d
+
+The app, database, and mail catcher listen on
 localhost only: http://localhost:3000 and, for mail, http://localhost:1080.
 
 Setup loads invented sample data (`bin/rails sample_data:load`):

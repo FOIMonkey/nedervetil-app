@@ -29,7 +29,6 @@
 #   config/general-yourrighttoknow.yml
 
 require 'tempfile'
-require 'pathname'
 
 NO_THEME_NAME = 'none'.freeze
 theme_directory = ENV.fetch('ALAVETELI_THEMES_DIR', nil)
