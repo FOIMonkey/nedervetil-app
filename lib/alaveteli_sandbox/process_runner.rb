@@ -15,6 +15,11 @@ module AlaveteliSandbox
   # After the run it kills anything still in that namespace, and waits until
   # nothing is, so no process from the step is left by the time it returns.
   # The step's process group isn't enough: a process can leave its group.
+  #
+  # The namespace is known by its number, and the kernel gives a number to a
+  # new namespace as soon as the old one has gone. So the runner holds the
+  # namespace open until its cleanup is over: otherwise another step's sandbox,
+  # starting just as this one ended, could take the number and be killed.
   class ProcessRunner
     READ_SIZE = 64 * 1024
     INFO_FD = 3
@@ -163,6 +168,8 @@ module AlaveteliSandbox
 
       Result.new(status: @status, sandboxed: @sandboxed, **output)
     ensure
+      @held_namespace&.close
+      @held_namespace = nil
       pipes&.each_value { |pair| pair.each { |io| io.close unless io.closed? } }
       extra_ios&.each { |io| io.close unless io.closed? }
       seccomp_w.close unless seccomp_w.nil? || seccomp_w.closed?
@@ -208,12 +215,15 @@ module AlaveteliSandbox
     end
 
     # The PID namespace of the sandbox's first process, which bubblewrap holds
-    # paused before the program runs. nil unless it is a new namespace.
+    # paused before the program runs. nil unless it is a new namespace. It
+    # stays open until #run is over, so that its number can't pass to another
+    # namespace in that time, and the number is read from what was opened.
     def namespace_of(info)
       child = parsed(info)&.fetch('child-pid', nil).to_i
       return nil unless child.positive?
 
-      namespace = File.readlink("/proc/#{child}/ns/pid")
+      @held_namespace = File.open("/proc/#{child}/ns/pid")
+      namespace = File.readlink("/proc/self/fd/#{@held_namespace.fileno}")
       namespace unless namespace == File.readlink('/proc/self/ns/pid')
     rescue SystemCallError
       nil
