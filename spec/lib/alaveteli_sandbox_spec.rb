@@ -689,18 +689,6 @@ RSpec.describe AlaveteliSandbox::Job do
       end
     end
 
-    it 'gives Java (pdftk) explicit memory sizes that fit its limit' do
-      fake_bwrap('echo "{}" >&3; printf "%s\n" "$@"')
-      AlaveteliSandbox.job do |job|
-        args = job.run('pdftk', job.input, 'output', '-').
-               stdout.lines(chomp: true)
-        expect(args.each_cons(3)).to include(
-          ['--setenv', 'JAVA_TOOL_OPTIONS', described_class::JAVA_OPTIONS]
-        )
-        expect(args).to include("--as=#{described_class::JAVA_MEMORY}")
-      end
-    end
-
     it 'gives the sandbox blocking info-write and pause-read descriptors' do
       fake_bwrap(<<~SH)
         exec /usr/bin/python3 -c 'import fcntl,json,os; flags={str(fd): bool(fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_NONBLOCK) for fd in (3,4)}; os.write(3,b"{}"); os.read(4,1); print(json.dumps(flags))'

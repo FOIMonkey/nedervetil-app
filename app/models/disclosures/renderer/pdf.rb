@@ -14,7 +14,7 @@ module Disclosures
       end
 
       def render_pdf(path, dir)
-        total = engine.pdf_info(path)[:pages]
+        total = pdf_info(path)[:pages]
         if total.zero?
           raise AttachmentManagement::Unsupported.new(:unreadable_pdf,
                                                       'no pages')
@@ -27,14 +27,16 @@ module Disclosures
           outcome.findings << "Only the first #{shown} of #{total} pages are " \
                               'shown and checked here.'
         end
+        sizes = page_sizes(path, shown)
         texts = if raster?
                   {}
                 else
-                  PDFText.pages(path, shown, dir, job: job).index_by(&:number)
+                  PDFText.pages(path, shown, dir, job: job, sizes: sizes).
+                    index_by(&:number)
                 end
         @flags = flags(path, total) unless raster?
         (1..shown).each do |number|
-          render_page(path, number, dir, texts)
+          render_page(path, number, dir, texts, sizes[number - 1])
         end
       rescue AttachmentManagement::Unsupported => e
         raise unless e.reason == :too_large
@@ -44,9 +46,10 @@ module Disclosures
                             '(over 500 pages).'
       end
 
-      def render_page(path, number, dir, texts)
+      def render_page(path, number, dir, texts, size)
         png = engine.render_pdf_page(path, number,
-                                     File.join(dir, "page-#{number}.png"))
+                                     File.join(dir, "page-#{number}.png"),
+                                     size: size)
         text, source = page_text(texts[number], path, number, dir)
         add_image_page(number, "Page #{number}", png, text, source)
         thumbnail(png, dir) if number == 1
@@ -145,15 +148,15 @@ module Disclosures
       end
 
       def pdf_findings(path, dir)
-        report = engine.inspect_pdf(path)
+        report = pdf_info(path)
         findings = metadata_findings(report, path)
         findings << 'JavaScript' if report[:javascript]
         if report[:form].present? && report[:form] != 'none'
           findings << "Form fields (#{report[:form]})"
         end
-        if report[:embedded_files].positive?
-          findings << "#{report[:embedded_files]} embedded " \
-                      "#{'file'.pluralize(report[:embedded_files])}"
+        embedded = engine.embedded_files(path)
+        if embedded.positive?
+          findings << "#{embedded} embedded #{'file'.pluralize(embedded)}"
         end
         findings + Inspector.pdf(path, dir, job: job)
       rescue AttachmentManagement::Unsupported
@@ -165,6 +168,20 @@ module Disclosures
 
         outcome.findings.concat(found)
         outcome.hidden_in_file = true
+      end
+
+      # One pdfinfo for the findings and the page count.
+      def pdf_info(path)
+        @pdf_info ||= engine.pdf_info(path)
+      end
+
+      # The sizes of the pages shown, from one pdfinfo. Empty when it gives
+      # none, and each page's render then asks for its own.
+      def page_sizes(path, shown)
+        engine.page_sizes(path, shown)
+      rescue AttachmentManagement::Unsupported,
+             AttachmentManagement::Command::Failed
+        []
       end
 
       def raster?

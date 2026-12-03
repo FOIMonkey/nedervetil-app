@@ -12,7 +12,7 @@ module AttachmentManagement
       MAX_PAGES = 500
       # Fail fast: rebuilt page images hit the 50 MB output cap around 40 pages.
       MAX_REBUILT_PAGES = 40
-      # Per-page PDF wrapper overhead stripped when pdftk concatenates pages.
+      # Per-page PDF wrapper overhead stripped when qpdf joins the pages.
       PAGE_WRAPPER_BYTES = 4096
       # Max pixel brightness (0..1, inset 2px) allowed inside a verified box.
       INK_LIMIT = 0.05
@@ -100,8 +100,10 @@ module AttachmentManagement
             end
             page_pdf
           end
-          Command.run('pdftk', *page_pdfs, 'cat', 'output', output,
-                      job: job, timeout: 300)
+          # No object streams: inspect_pdf counts annotations in the raw bytes.
+          Command.run('qpdf', '--warning-exit-0', '--empty',
+                      '--object-streams=disable', '--pages', *page_pdfs, '--',
+                      output, job: job, timeout: 300)
 
           report = inspect_pdf(output)
           report[:boxes] = boxes.values.sum(&:size)
@@ -122,9 +124,6 @@ module AttachmentManagement
         images = text(Command.run('pdfimages', '-list', path,
                                   job: job, timeout: 60)).
           lines.drop(2).map { |line| line.split.first.to_i }.tally
-        embedded = text(
-          Command.run('pdfdetach', '-list', path, job: job, timeout: 30)
-        )[/(\d+) embedded files?/, 1].to_i
         {
           pages: info[:pages],
           page_sizes: page_sizes(path, info[:pages]),
@@ -132,7 +131,7 @@ module AttachmentManagement
           fonts: fonts,
           images_per_page:
             (1..info[:pages]).map { |page| images.fetch(page, 0) },
-          embedded_files: embedded,
+          embedded_files: embedded_files(path),
           javascript: info[:javascript],
           form: info[:form],
           metadata: info[:metadata],
@@ -140,6 +139,12 @@ module AttachmentManagement
           annotations: AttachmentManagement.read_output(path, job: job).
             scan(%r{/Type\s*/Annot\b}).size
         }
+      end
+
+      def embedded_files(path)
+        text(
+          Command.run('pdfdetach', '-list', path, job: job, timeout: 30)
+        )[/(\d+) embedded files?/, 1].to_i
       end
 
       def text_characters(path)

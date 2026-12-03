@@ -2,6 +2,10 @@ module Disclosures
   class Renderer
     # Base renderer producing page rows and uploaded image references.
     class Kind
+      # A PNG's signature and the start of its first chunk, which holds the
+      # width and height.
+      PNG_START = "\x89PNG\r\n\x1A\n\x00\x00\x00\rIHDR".b.freeze
+
       def initialize(document, attachment, format, outcome)
         @document = document
         @attachment = attachment
@@ -65,9 +69,8 @@ module Disclosures
       end
 
       def add_image_page(number, label, png, text, source)
-        width, height = magick_identify('-format', '%w %h', "png:#{png}").
-          split.map(&:to_i)
         bytes = AttachmentManagement.read_output(png, job: job, max: MAX_PNG)
+        width, height = png_size(bytes)
         blob = outcome.staging.upload(bytes, filename: "page-#{number}.png",
                                              content_type: 'image/png')
         attributes = { number: number, label: label, kind: 'image',
@@ -151,10 +154,20 @@ module Disclosures
                                                    attachment.content_type)
       end
 
-      def magick_identify(*args)
-        AttachmentManagement::Command.run(
-          'magick', 'identify', *MAGICK_LIMITS, *args, job: job, timeout: 60
-        ).to_s.dup.force_encoding('UTF-8').scrub
+      def png_size(bytes)
+        unless bytes.byteslice(0, PNG_START.bytesize).b == PNG_START &&
+               bytes.bytesize >= PNG_START.bytesize + 8
+          raise AttachmentManagement::Command::Failed,
+                'the page image is not a PNG'
+        end
+
+        size = bytes.byteslice(PNG_START.bytesize, 8).unpack('NN')
+        if size.max > AttachmentManagement::Engines::Raster::MAX_SIDE
+          raise AttachmentManagement::Command::Failed,
+                'the page image is too large'
+        end
+
+        size
       end
     end
   end

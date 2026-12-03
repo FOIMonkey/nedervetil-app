@@ -320,11 +320,6 @@ module AlaveteliSandbox
         end
 
         files[ProcessRunner::PROFILE_FD] = Bubblewrap::LIBREOFFICE_SETTINGS
-      elsif Bubblewrap::JAVA_PROGRAMS.include?(program)
-        limits[:env] = limits[:env].merge(
-          'JAVA_TOOL_OPTIONS' => Bubblewrap::JAVA_OPTIONS
-        )
-        limits[:memory] = [limits[:memory], Bubblewrap::JAVA_MEMORY].max
       end
       argv = Bubblewrap.argv(
         bwrap: @bwrap, input_dir: input_dir(request),

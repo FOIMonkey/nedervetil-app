@@ -20,7 +20,6 @@ RUN apt-get update -y && \
     libreoffice-calc-nogui \
     libreoffice-impress-nogui \
     libreoffice-writer-nogui \
-    pdftk-java \
     poppler-utils \
     postgresql-client-18 \
     qpdf \

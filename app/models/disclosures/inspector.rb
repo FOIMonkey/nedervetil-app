@@ -5,17 +5,20 @@ module Disclosures
   module Inspector
     UNLISTED = 'Hidden content in this kind of file (OpenDocument, older ' \
                'Office or RTF) can’t be listed here.'.freeze
-    # Max line length read from uncompressed PDF.
+    # Max line length read from the qpdf copy.
     LINE = 1.megabyte
-    # pdftk's uncompressed copy of a PDF up to Disclosures.max_bytes.
-    MAX_UNCOMPRESSED = 1.gigabyte
+    # qpdf's copy of a PDF up to Disclosures.max_bytes: streams are left as
+    # they are, so it is about the size of the file.
+    MAX_COPY = 1.gigabyte
     ANNOTS = %r{/Annots\s*(?:\[([^\]]*)\]|(\d+)\s+\d+\s+R)}n
     REFERENCE = /\d+\s+\d+\s+R/n
     OBJECT = /\A\s*(\d+)\s+\d+\s+obj\b/n
 
     module_function
 
-    # Uses pdftk uncompress so PDF 1.5 compressed object streams are scanned.
+    # Scans a qpdf copy with no object streams, so annotations kept in PDF 1.5
+    # compressed object streams are counted. Never --qdf: it splits arrays
+    # over several lines.
     def pdf(path, dir, job:)
       count = annotations(path, dir, job: job)
       if count.nil?
@@ -28,13 +31,14 @@ module Disclosures
     end
 
     def annotations(path, dir, job:)
-      out = File.join(dir, 'uncompressed.pdf')
-      AttachmentManagement::Command.run('pdftk', path, 'output', out,
-                                        'uncompress', job: job, timeout: 120)
+      out = File.join(dir, 'unpacked.pdf')
+      AttachmentManagement::Command.run(
+        'qpdf', '--warning-exit-0', '--object-streams=disable',
+        '--stream-data=preserve', path, out, job: job, timeout: 120
+      )
       count = 0
       arrays = Set.new
-      AttachmentManagement.open_output(out, job: job,
-                                            max: MAX_UNCOMPRESSED) do |io|
+      AttachmentManagement.open_output(out, job: job, max: MAX_COPY) do |io|
         io.each_line("\n", LINE) do |line|
           line.scan(ANNOTS) do |list, reference|
             list ? count += list.scan(REFERENCE).size : arrays << reference.to_i
@@ -54,8 +58,7 @@ module Disclosures
 
       count = 0
       current = nil
-      AttachmentManagement.open_output(path, job: job,
-                                             max: MAX_UNCOMPRESSED) do |io|
+      AttachmentManagement.open_output(path, job: job, max: MAX_COPY) do |io|
         io.each_line("\n", LINE) do |line|
           current = Regexp.last_match(1).to_i if line =~ OBJECT
           unless numbers.include?(current) && (list = line[/\[([^\]]*)\]/n, 1])

@@ -37,7 +37,7 @@ module AlaveteliSandbox
   CELL_PROGRAMS = {
     'pdf' => %w[
       pdftotext pdftoppm pdfinfo pdffonts pdfimages pdfdetach
-      pdftk qpdf fix-qdf magick tesseract elinks
+      qpdf fix-qdf magick tesseract elinks
     ].freeze,
     'office' => %w[soffice libreoffice].freeze,
     'mail' => %w[tnef msgconvert].freeze
