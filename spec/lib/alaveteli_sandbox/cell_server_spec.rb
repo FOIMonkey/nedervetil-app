@@ -188,7 +188,6 @@ RSpec.describe AlaveteliSandbox::CellServer do
       expect(most[:stdout]).to be >= AttachmentManagement::Command::MAX_OUTPUT
       expect(most[:memory]).
         to be >= AttachmentManagement::Command::LIBREOFFICE_MEMORY
-      expect(most[:memory]).to be >= AlaveteliSandbox::Job::JAVA_MEMORY
       expect(most[:file_size]).to be >= MailHandler::TNEF_MAX_BYTES
       expect(most[:timeout]).
         to be >= AlaveteliSandbox::RedactorStep::LIMITS[:timeout]
@@ -250,17 +249,6 @@ RSpec.describe AlaveteliSandbox::CellServer do
         expect(refusal(limits: limits.merge(env: { name => 'x' }))).
           to eq("the step may not set #{name}")
       end
-    end
-
-    it 'injects JAVA_TOOL_OPTIONS and Java memory for pdftk itself' do
-      arguments = bubblewrap_arguments(program: 'pdftk', args: %w[a output -])
-      expect(arguments.each_cons(3)).to include(
-        ['--setenv', 'JAVA_TOOL_OPTIONS',
-         AlaveteliSandbox::Bubblewrap::JAVA_OPTIONS]
-      )
-      expect(arguments).to include(
-        "--as=#{AlaveteliSandbox::Bubblewrap::JAVA_MEMORY}"
-      )
     end
 
     it 'injects LibreOffice’s seeded /tmp profile and rejects -env: flags' do

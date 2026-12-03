@@ -223,7 +223,7 @@ RSpec.describe AttachmentManagement::Engines::Raster do
         to raise_error(AttachmentManagement::Command::Failed,
                        /rebuilt PDF would be over .*\(1 of 3 pages\)/)
       expect(ran('pdftoppm').size).to eq(1)
-      expect(ran('pdftk')).to be_empty
+      expect(ran('qpdf')).to be_empty
     end
 
     it 'keeps no page image once its page is built, and sizes pages from one pdfinfo' do
@@ -236,8 +236,9 @@ RSpec.describe AttachmentManagement::Engines::Raster do
       allow(AttachmentManagement::Command).
         to receive(:run).
         and_wrap_original do |original, program, *args, **options|
-          if program == 'pdftk'
-            images_at_join = Dir[File.join(File.dirname(args.first),
+          if program == 'qpdf'
+            first_page = args[args.index('--pages') + 1]
+            images_at_join = Dir[File.join(File.dirname(first_page),
                                            'page-*.png')]
           end
           runs << [program, *args]

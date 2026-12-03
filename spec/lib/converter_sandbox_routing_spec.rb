@@ -62,7 +62,7 @@ RSpec.describe 'Converters routed through AlaveteliSandbox' do
       programs
     end
 
-    it 'redacts a PDF: pdfinfo, pdftoppm, ImageMagick and pdftk as steps' do
+    it 'redacts a PDF: pdfinfo, pdftoppm, ImageMagick and qpdf as steps' do
       programs = sandboxed_programs
       pdf = AttachmentFixtures.pdf(
         pages: [
@@ -83,7 +83,7 @@ RSpec.describe 'Converters routed through AlaveteliSandbox' do
       expect(out).to start_with('%PDF')
       expect(report[:boxes_verified]).to eq(1)
       expect(report[:text_characters]).to eq(0)
-      expect(programs.uniq).to include('pdfinfo', 'pdftoppm', 'magick', 'pdftk',
+      expect(programs.uniq).to include('pdfinfo', 'pdftoppm', 'magick', 'qpdf',
                                        'pdffonts', 'pdfimages', 'pdftotext')
     end
 

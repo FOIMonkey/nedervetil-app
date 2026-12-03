@@ -31,10 +31,6 @@ module AlaveteliSandbox
       tmp_size: 512 * 1024 * 1024
     }.freeze
 
-    JAVA_PROGRAMS = Bubblewrap::JAVA_PROGRAMS
-    JAVA_OPTIONS = Bubblewrap::JAVA_OPTIONS
-    JAVA_MEMORY = Bubblewrap::JAVA_MEMORY
-
     # Ruby has no O_DIRECTORY (and its value differs by architecture), so
     # directories are opened like files and checked with fstat.
     FILE_FLAGS = File::RDONLY | File::NOFOLLOW | File::NONBLOCK
@@ -90,7 +86,6 @@ module AlaveteliSandbox
 
       profile = false
       if sandboxed?
-        options = java_options(options) if JAVA_PROGRAMS.include?(program)
         if Bubblewrap::LIBREOFFICE_PROGRAMS.include?(program)
           args = Bubblewrap.libreoffice_args(args)
           profile = true
@@ -104,9 +99,6 @@ module AlaveteliSandbox
     end
 
     def run_in_cell(program, args, options)
-      if JAVA_PROGRAMS.include?(program)
-        options = options.merge(memory: [options[:memory], JAVA_MEMORY].max)
-      end
       if Bubblewrap::LIBREOFFICE_PROGRAMS.include?(program)
         args = args.reject { |arg| arg.start_with?('-env:UserInstallation=') }
       end
@@ -448,11 +440,6 @@ module AlaveteliSandbox
         end
       end
       File.chmod(0o400, path)
-    end
-
-    def java_options(options)
-      env = { 'JAVA_TOOL_OPTIONS' => JAVA_OPTIONS }.merge(options[:env])
-      options.merge(memory: [options[:memory], JAVA_MEMORY].max, env: env)
     end
 
     def allowed!(program)

@@ -19,15 +19,6 @@ module AlaveteliSandbox
       'libreoffice-registrymodifications.xcu', __dir__
     )
 
-    # pdftk is Java. Left alone, the JVM sizes its reservations from the
-    # machine's memory, which can pass a step's address-space limit and fail
-    # it without a word. Inside the sandbox it gets explicit sizes that fit.
-    JAVA_PROGRAMS = %w[pdftk].freeze
-    JAVA_OPTIONS = '-Xmx1536m -Xss1m -XX:ReservedCodeCacheSize=64m ' \
-                   '-XX:CompressedClassSpaceSize=64m ' \
-                   '-XX:MaxMetaspaceSize=192m -XX:+UseSerialGC'.freeze
-    JAVA_MEMORY = 3 * 1024 * 1024 * 1024
-
     # Non-secret files programs need, bound read-only when they exist. Add to
     # this only after tracing a failure, one path at a time. Never add /etc as a
     # whole, /run, /srv, home directories, or D-Bus or X11 sockets.
@@ -39,8 +30,6 @@ module AlaveteliSandbox
       /etc/libreoffice
       /etc/ImageMagick-6
       /etc/ImageMagick-7
-      /etc/java-17-openjdk
-      /etc/java-21-openjdk
       /etc/localtime
     ].freeze
 

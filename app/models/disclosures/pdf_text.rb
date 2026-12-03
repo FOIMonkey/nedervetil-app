@@ -13,8 +13,9 @@ module Disclosures
 
     module_function
 
-    # job: AlaveteliSandbox job holding path and dir, or nil.
-    def pages(path, last, dir, job:)
+    # job: AlaveteliSandbox job holding path and dir, or nil. sizes: the
+    # pages' sizes in points when the caller has them, saving a pdfinfo each.
+    def pages(path, last, dir, job:, sizes: [])
       document = bbox_layout(path, last, '-cropbox', job: job)
       # Words outside cropbox (present in mediabox) count as hidden.
       whole = bbox_layout(path, last, job: job).xpath('//page').
@@ -24,7 +25,8 @@ module Disclosures
         words = page.xpath('.//line/word').map { |word| word_of(word) }
         result = if words.empty?
                    Page.new(number: number, text: '', hidden: 0)
-                 elsif (grey = render_grey(path, number, dir, job: job))
+                 elsif (grey = render_grey(path, number, dir,
+                                           job: job, size: sizes[index]))
                    width, height = page_size(page, grey)
                    visible(number, width, height, words, grey)
                  else
@@ -186,9 +188,14 @@ module Disclosures
       false
     end
 
-    def render_grey(path, number, dir, job:)
+    def render_grey(path, number, dir, job:, size: nil)
       prefix = File.join(dir, "grey-#{number}")
-      dpi = Disclosures.engine(job: job).capped_dpi(path, number, DPI)
+      engine = Disclosures.engine(job: job)
+      dpi = if size
+              engine.dpi_for(size, DPI)
+            else
+              engine.capped_dpi(path, number, DPI)
+            end
       AttachmentManagement::Command.run(
         'pdftoppm', '-cropbox', '-gray', '-r', dpi, '-f', number, '-l', number,
         '-singlefile', path, prefix, job: job, timeout: 60

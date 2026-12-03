@@ -454,7 +454,7 @@ TURNSTILE_SECRET_KEY: ''
 # ---
 DEBUG_RECORD_MEMORY: false
 
-# Run the programs that read attachments (LibreOffice, poppler, pdftk, qpdf,
+# Run the programs that read attachments (LibreOffice, poppler, qpdf,
 # ImageMagick, tesseract, elinks, tnef) inside a bubblewrap sandbox: no
 # network, no environment, read-only system files and only the conversion's
 # own files.
@@ -484,7 +484,7 @@ SANDBOX_VOLUME: '/run/alaveteli-convert'
 # The UNIX sockets of the three converter cells: separate services, each
 # running as a user of its own, that run the sandboxed conversions in place of
 # this app (script/sandbox_cell.rb starts one). The PDF cell runs poppler,
-# qpdf, pdftk, ImageMagick, tesseract, elinks and PDF masking; the Office
+# qpdf, ImageMagick, tesseract, elinks and PDF masking; the Office
 # cell runs LibreOffice and the Office worker; the mail cell runs tnef and
 # msgconvert, which only the reading of incoming mail uses. A cell has no
 # network and nothing of the app's but the conversion volume. The PDF cell
@@ -747,7 +747,7 @@ INCOMING_OUTCOME_MODE: 'off'
 INCOMING_OUTCOME_STRICT_DOCUMENTS: false
 INCOMING_OUTCOME_OCR: false
 
-# Search path for external commandline utilities (such as pdftk, qpdf).
+# Search path for external commandline utilities (such as qpdf, pdfinfo).
 # When set to an empty array the the standard environment PATH will be used to
 # search for external commandline utilities.
 #

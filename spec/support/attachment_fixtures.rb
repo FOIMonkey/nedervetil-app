@@ -349,9 +349,9 @@ module AttachmentFixtures
   def encrypted_pdf(pdf)
     Dir.mktmpdir do |dir|
       File.binwrite("#{dir}/in.pdf", pdf)
-      system('pdftk', "#{dir}/in.pdf",
-             'output', "#{dir}/out.pdf",
-             'user_pw', 'synthetic-secret',
+      system('qpdf', '--encrypt', '--user-password=synthetic-secret',
+             '--owner-password=synthetic-owner', '--bits=128', '--use-aes=y',
+             '--', "#{dir}/in.pdf", "#{dir}/out.pdf",
              exception: true)
       File.binread("#{dir}/out.pdf")
     end

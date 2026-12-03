@@ -108,15 +108,6 @@ RSpec.describe AlaveteliSandbox::Job, 'with converter cells' do
       end
     end
 
-    it 'sends pdftk’s Java memory limit without sending JAVA_TOOL_OPTIONS' do
-      AlaveteliSandbox.job { |job| job.run('pdftk', job.input, 'output', '-') }
-
-      expect(steps[0][2][:limits]).to include(
-        memory: described_class::JAVA_MEMORY,
-        env: {}
-      )
-    end
-
     it 'sends PDFRedactor’s worker to the PDF cell, with the worker’s limits' do
       AlaveteliSandbox.job(input: 'x', input_name: 'input.pdf') do |job|
         job.run_pdf_redactor(
