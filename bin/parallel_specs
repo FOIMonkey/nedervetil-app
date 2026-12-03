@@ -18,7 +18,8 @@
 # Files are shared out by the time each took last time
 # (spec/parallel_runtime.json), so the processes finish together. A file
 # that fails is run once more, alone: an example that passes then is
-# reported as unsteady, and the run still passes.
+# reported as unsteady, and the run still passes. Any other example that
+# failed still fails the run (lib/parallel_specs/rerun.rb).
 #
 # Coverage (COVERAGE=local or CI set) is merged across the processes by
 # SimpleCov, which reads TEST_ENV_NUMBER and PARALLEL_TEST_GROUPS.
@@ -28,6 +29,7 @@ require 'json'
 require 'open3'
 require 'optparse'
 require 'uri'
+require_relative '../lib/parallel_specs/rerun'
 
 ROOT = File.expand_path('..', __dir__)
 RUNTIME_LOG = File.join(ROOT, 'spec/parallel_runtime.json')
@@ -206,7 +208,7 @@ pending = examples.count { |example| example['status'] == 'pending' }
 
 if options[:record]
   recorded = examples.
-    group_by { |example| example['file_path'].delete_prefix('./') }.
+    group_by { |example| ParallelSpecs::Rerun.spec_file(example) }.
     transform_values { |list| list.sum { |one| one['run_time'] }.round(2) }
   log = JSON.pretty_generate(times.merge(recorded).sort.to_h)
   File.write(RUNTIME_LOG, "#{log}\n")
@@ -215,7 +217,7 @@ end
 still_failing = failed
 unsteady = []
 unless failed.empty?
-  again = failed.map { |example| example['file_path'] }.uniq
+  again = ParallelSpecs::Rerun.files(failed)
   puts "\n#{failed.size} failed. " \
        "Running #{again.size} file(s) once more, alone."
   alone = environment(config, 0, 1).except('PARALLEL_TEST_GROUPS')
@@ -223,9 +225,8 @@ unless failed.empty?
   Process.wait(pid)
   rerun = read_result(result)
   loaded = rerun && rerun['summary']['errors_outside_of_examples_count'].zero?
-  still_failing = loaded ? failures(rerun) : failed
-  still = still_failing.map { |example| example['id'] }
-  unsteady = failed.reject { |example| still.include?(example['id']) }
+  still_failing, unsteady =
+    ParallelSpecs::Rerun.sort(failed, loaded ? rerun['examples'] : nil)
 end
 
 seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round

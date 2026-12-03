@@ -139,5 +139,7 @@ untouched:
     docker/specs spec/models     # specific files or folders
     docker/specs --record        # record file timings
 
-Set `COVERAGE=local` for a coverage report in `coverage/`. Stop the spec
-services afterwards with `docker compose --profile specs down`.
+A failed spec file is rerun once alone; an example is reported as unsteady only
+when the isolated rerun runs it and it passes. Set `COVERAGE=local` for a
+coverage report in `coverage/`. Stop the spec services afterwards with
+`docker compose --profile specs down`.
