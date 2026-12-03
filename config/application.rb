@@ -28,6 +28,7 @@ module Alaveteli
         core_ext
         custom_cops
         has_tag_string
+        parallel_specs
         tasks
         themes
       )
