@@ -54,4 +54,43 @@ RSpec.describe AttachmentManagement::Replacement::PublicationState do
     settle(document_at_apply: nil)
     expect(attachment.reload.prominence).to eq('requester_only')
   end
+
+  context 'with a requester edit and no review required' do
+    let(:revision) do
+      instance_double(AttachmentManagement::Revision,
+                      instructions: { 'by_requester' => true })
+    end
+
+    let(:state) do
+      described_class.new(attachment, revision: revision, editor: request.user)
+    end
+
+    before do
+      allow(Disclosures).
+        to receive(:review_requester_redactions?).and_return(false)
+    end
+
+    it 'demotes a public document when the edit is saved without publishing' do
+      expect(state.demote_on_apply?(was_public: true)).to be true
+      settle
+      expect(state).to be_demoted_from_public
+      expect(attachment.reload.prominence).to eq('requester_only')
+      expect(document.reload).to be_draft
+      expect(document.pages).to be_empty
+    end
+
+    it 'keeps a later admin hide while removing the public pages' do
+      applied_revision = attachment.file_revision
+      FoiAttachment.find(attachment.id).update!(
+        prominence: 'hidden', prominence_reason: 'Admin hold'
+      )
+
+      settle(applied_revision: applied_revision)
+
+      expect(attachment.reload.prominence).to eq('hidden')
+      expect(attachment.prominence_reason).to eq('Admin hold')
+      expect(document.reload).to be_draft
+      expect(document.pages).to be_empty
+    end
+  end
 end

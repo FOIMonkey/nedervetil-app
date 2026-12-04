@@ -18,10 +18,6 @@ class Users::EmailChangesController < ApplicationController
     @new_email = data[:new_email] # the form keeps it when it is shown again
     address = data[:new_email].to_s.strip.downcase
     unless MySociety::Validate.is_valid_email(address)
-      unless current_user.valid_password?(data[:password].to_s)
-        return refuse(:new)
-      end
-
       flash.now[:error] = _('Please enter a valid email address.')
       return render :new, status: :unprocessable_content
     end

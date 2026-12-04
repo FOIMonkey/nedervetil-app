@@ -520,7 +520,11 @@ class InfoRequest < ApplicationRecord
   # Called when outgoing_messages are sent to ensure that the request
   # is not closed during an active discussion or an internal review
   def reopen_to_new_responses
-    update(allow_new_responses_from: 'anybody', reject_incoming_at_mta: false)
+    attrs = { reject_incoming_at_mta: false }
+    if allow_new_responses_from == 'nobody'
+      attrs[:allow_new_responses_from] = 'anybody'
+    end
+    update(attrs)
   end
 
   def requires_admin?

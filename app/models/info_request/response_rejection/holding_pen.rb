@@ -14,7 +14,8 @@ class InfoRequest
       def reject(reason = nil) # rubocop:disable Naming/PredicateMethod -- an action, not a question
         return false if info_request == holding_pen
 
-        holding_pen.receive(mail, rejected_reason: reason, **inbound_ids)
+        holding_pen.receive(mail, override_stop_new_responses: true,
+                                  rejected_reason: reason, **inbound_ids)
         true
       end
     end

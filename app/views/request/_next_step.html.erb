@@ -148,7 +148,7 @@
     <h2 id="next-step-title"><%= _('Waiting for {{public_body_name}}', public_body_name: request.public_body.name) %></h2>
     <p><%= case action.kind
       when :response then _('Reply due {{date}}.', date: step.short_date(action.date))
-      when :review then _('Internal review due {{date}}.', date: step.short_date(action.date))
+      when :review then action.date ? _('Internal review due {{date}}.', date: step.short_date(action.date)) : _('Internal review requested.')
       when :post then _('Reply by post expected.')
       when :follow_up then _('Follow-up sent {{date}}.', date: step.short_date(action.date))
       end %></p>

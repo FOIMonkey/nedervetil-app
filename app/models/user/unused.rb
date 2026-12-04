@@ -30,6 +30,7 @@ module User::Unused
         exists
 
       User.
+        not_banned.
         where.not(email: internal_admin_user.email).
         where(info_requests_count: 0).
         where(info_request_batches_count: 0).

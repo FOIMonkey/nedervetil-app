@@ -470,4 +470,69 @@ RSpec.describe 'Authentication policy regressions', type: :request do
     end.not_to change(PendingEmailChange, :count)
     expect(response.status).to be_in([403, 422])
   end
+
+  it 'rejects a malformed email uniformly and preserves unused recovery codes' do
+    codes = enrol
+    login(code: codes.first)
+    available_codes = user.reload.otp_backup_codes
+
+    [
+      [password, 'not-a-code'],
+      ['wrong-password', 'not-a-code'],
+      [password, codes.second]
+    ].each do |submitted_password, code|
+      post signchangeemail_path,
+        params: { signchangeemail: { new_email: 'not-an-email',
+                                     password: submitted_password,
+                                     otp_attempt: code } }, headers: origin
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).to include('Please enter a valid email address.')
+      expect(response.body).not_to include(
+        'The password or code was not recognised.'
+      )
+    end
+
+    expect(user.reload.otp_backup_codes).to eq(available_codes)
+    expect(PendingEmailChange.count).to eq(0)
+  end
+
+  it 'blocks banned users from completing two-factor enrolment' do
+    login
+    AuthenticationEnrolment.start(session, user)
+    challenge = AuthenticationEnrolment.last
+    user.update!(ban_text: 'Spam account')
+
+    expect(challenge.reload.usable?).to be false
+    expect(challenge.complete(ROTP::TOTP.new(challenge.secret).now)).to be_nil
+    expect(user.reload.totp?).to be false
+  end
+
+  it 'lets already-enrolled non-admins disable 2FA and rotate backup codes when 2FA config is off' do
+    user.update!(otp_secret: User.generate_otp_secret,
+                 otp_required_for_login: true)
+    codes = user.generate_otp_backup_codes!
+    user.save!
+    login(code: user.current_otp)
+    allow(AlaveteliConfiguration).
+      to receive(:enable_two_factor_auth).and_return(false)
+
+    get show_user_profile_path(user.url_name)
+    link = Nokogiri::HTML(response.body).
+      at_css('a[aria-label="Change two-factor authentication"]')
+    expect(link['href']).to eq(one_time_password_path)
+
+    get link['href']
+    expect(response).to have_http_status(:ok)
+
+    post one_time_password_backup_codes_path,
+      params: { password: password, otp_code: codes.first }, headers: origin
+    expect(response).to have_http_status(:ok)
+
+    new_codes = user.reload.generate_otp_backup_codes!
+    user.save!
+    delete one_time_password_path,
+      params: { password: password, otp_code: new_codes.first }, headers: origin
+    expect(response).to redirect_to(signin_path)
+    expect(user.reload.totp?).to be false
+  end
 end

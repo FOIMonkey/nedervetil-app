@@ -58,7 +58,7 @@
     <% elsif action.kind == :response %>
       <%= _('Response due {{date}}', date: fmt.(action.date)) %>
     <% elsif action.kind == :review %>
-      <%= _('Internal review due {{date}}', date: fmt.(action.date)) %>
+      <%= action.date ? _('Internal review due {{date}}', date: fmt.(action.date)) : action.label %>
     <% elsif action.kind == :clarify %>
       <%= _('Asked {{date}}', date: fmt.(action.date)) %>
     <% elsif action.kind == :read_reply && action.date %>

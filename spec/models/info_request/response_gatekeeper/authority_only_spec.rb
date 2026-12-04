@@ -132,5 +132,20 @@ RSpec.describe InfoRequest::ResponseGatekeeper::AuthorityOnly do
         expect(gatekeeper.reason).to be_nil
       end
     end
+
+    context 'if both sender and authority have no domain' do
+      it 'does not allow a local-only From address when authority email is blank' do
+        body = FactoryBot.create(:public_body, request_email: '')
+        info_request = FactoryBot.create(:info_request, public_body: body)
+        mail = Mail.from_source(
+          "From: localuser\nTo: request-123@example.com\n\nHi\n"
+        )
+        allow(MailHandler).to receive(:get_from_address).with(mail).
+          and_return('localuser')
+
+        gatekeeper = described_class.new(info_request)
+        expect(gatekeeper.allow?(mail)).to eq(false)
+      end
+    end
   end
 end

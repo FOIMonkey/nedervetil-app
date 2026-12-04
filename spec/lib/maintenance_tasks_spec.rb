@@ -36,6 +36,26 @@ RSpec.describe 'Maintenance tasks' do
     run('stats:update_overdue_info_request_events')
   end
 
+  it 'preserves an account banned after the unused-user batch was selected' do
+    first, second = FactoryBot.create_list(:user, 2, :unused,
+                                           created_at: 3.years.ago)
+    allow(User).to receive(:unused).and_wrap_original do |original|
+      original.call.where(id: [first.id, second.id])
+    end
+    allow_any_instance_of(User).to receive(:destroy).
+      and_wrap_original do |original|
+        if original.receiver.id == first.id
+          second.update!(ban_text: 'Suspended')
+        end
+        original.call
+      end
+
+    run('users:destroy_unused')
+
+    expect(User.exists?(first.id)).to be false
+    expect(second.reload).to be_banned
+  end
+
   it 'reports eligible MTA rejections without applying them by default' do
     env = ENV.to_h.except('DRYRUN').
       merge('REJECTED_THRESHOLD' => '3', 'AGE_IN_MONTHS' => '5')

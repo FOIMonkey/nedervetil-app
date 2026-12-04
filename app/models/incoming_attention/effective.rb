@@ -104,6 +104,11 @@ module IncomingAttention
       return true if event.last_described_at.present?
 
       request.info_request_events.where.not(described_state: nil).
+        where(
+          'NOT EXISTS (SELECT 1 FROM incoming_attention_predictions iap ' \
+          'WHERE iap.response_event_id = info_request_events.id ' \
+          'AND iap.auto_classified = TRUE)'
+        ).
         exists?(['created_at > ? OR (created_at = ? AND id >= ?)',
                  event.created_at, event.created_at, event.id])
     rescue StandardError => e

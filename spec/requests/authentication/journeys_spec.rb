@@ -468,6 +468,19 @@ RSpec.describe 'Authentication journeys', type: :request do
     expect { login }.not_to change(DraftInfoRequest, :count)
   end
 
+  it 'keeps the draft claimable when a banned account cannot enrol' do
+    pending = capture_letter
+    banned = FactoryBot.create(:user, :banned, password: password,
+                                               otp_required_for_login: true)
+
+    expect { login(banned) }.not_to change(AuthenticationEnrolment, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(pending.reload.intended_user_id).to be_nil
+
+    expect { login }.to change(user.draft_info_requests, :count).by(1)
+    expect(pending.reload.draft_info_request.user).to eq(user)
+  end
+
   it 'binds a pending body to the password-proved account even when OTP is incomplete' do
     pending = capture_letter
     user.update!(otp_secret: User.generate_otp_secret,

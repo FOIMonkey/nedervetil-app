@@ -35,9 +35,8 @@ class OneTimePasswords::BackupCodesController < ApplicationController
 
   def require_account
     return ask_to_login unless current_user
-    unless current_user.active? && current_user.totp? &&
-           AlaveteliConfiguration.enable_two_factor_auth
-      raise ActiveRecord::RecordNotFound
-    end
+    return if current_user.active? && current_user.totp?
+
+    raise ActiveRecord::RecordNotFound
   end
 end

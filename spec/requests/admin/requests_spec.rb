@@ -192,6 +192,28 @@ RSpec.describe 'Admin requests', type: :request do
       expect(info_request.title).to eq("Renamed")
     end
 
+    it 'lapses a deadlines closure when the admin changes the status' do
+      Deadlines::Closure.close!(
+        info_request,
+        user: admin_user,
+        final_state: 'successful',
+        last_event_id: info_request.info_request_events.maximum(:id)
+      )
+
+      put admin_request_path(info_request),
+          params: { info_request: edit_params.merge(
+            described_state: 'successful'
+          ) }
+      expect(response).to redirect_to(admin_request_url(info_request))
+      expect(Deadlines::Closure.current(info_request.reload)).to be_present
+
+      put admin_request_path(info_request),
+          params: { info_request: edit_params }
+      expect(response).to redirect_to(admin_request_url(info_request))
+      expect(info_request.reload.described_state).to eq('waiting_response')
+      expect(Deadlines::Closure.current(info_request)).to be_nil
+    end
+
     it 'expires the request cache when saving edits to it' do
       allow(InfoRequest).to receive(:find).and_call_original
       allow(InfoRequest).to receive(:find).

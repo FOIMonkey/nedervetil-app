@@ -57,7 +57,7 @@ module AttachmentManagement
           check_draft_unchanged!(prepared)
           was_public = attachment.is_public?
           demote = publication_state(attachment).
-            demote_on_apply?(was_public: was_public, publish: publish)
+            demote_on_apply?(was_public: was_public)
           apply_bytes!(attachment, prepared, demote_to_requester_only: demote)
           event = record_applied!(attachment)
           Applied.new(document, was_public, attachment.file_revision, event)

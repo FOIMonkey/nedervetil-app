@@ -140,6 +140,13 @@ RSpec.describe Deadlines::NextStep do
         expect(step.review_coming_up?).to be(false)
       end
     end
+
+    it 'returns nil safely when there is no reply yet' do
+      request = request_sent
+      travel_to(soon) do
+        expect(step_for(request).review_by).to be_nil
+      end
+    end
   end
 
   describe '#completable?' do

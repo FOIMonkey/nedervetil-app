@@ -24,8 +24,9 @@ module Deadlines
     def find_request
       @info_request = find_info_request!(:send_reminder,
                                          id: params[:request_id])
-      closed = @info_request.allow_new_responses_from == 'nobody'
-      raise ActiveRecord::RecordNotFound if closed
+      return if Reminder.eligible_for?(@info_request)
+
+      raise ActiveRecord::RecordNotFound
     end
 
     # Fixed destinations only to prevent open redirects.

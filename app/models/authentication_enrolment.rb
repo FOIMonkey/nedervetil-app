@@ -21,6 +21,7 @@ class AuthenticationEnrolment < ApplicationRecord
   def usable?
     live? &&
       user.credential_state == credential_state &&
+      user.active? &&
       user.active_for_authentication? &&
       !user.totp? && AlaveteliConfiguration.enable_two_factor_auth
   end

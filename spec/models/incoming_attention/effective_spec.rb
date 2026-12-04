@@ -304,4 +304,20 @@ RSpec.describe IncomingAttention::Effective do
       'ActiveRecord::StatementInvalid'
     )
   end
+
+  it 'does not treat a later auto-classified reply as a human review of an earlier reply' do
+    first_reply = lean_response(request)
+    second_reply = lean_response(request, 'SKIP')
+    second_event = request.info_request_events.find_by!(
+      event_type: 'response', incoming_message_id: second_reply.id
+    )
+    second_event.update_columns(described_state: 'waiting_response')
+    IncomingAttention::Prediction.for_message(second_reply).update!(
+      auto_classified: true, response_event_id: second_event.id
+    )
+
+    scope = IncomingMessage.where(id: first_reply.id)
+    expect(described_class.unresolved(scope)).to exist
+    expect(described_class.reviewed?(first_reply)).to be false
+  end
 end

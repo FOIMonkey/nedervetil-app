@@ -24,8 +24,11 @@ class Users::SessionsController < Devise::SessionsController
       return failed_sign_in
     end
 
+    needs_enrolment = user.requires_two_factor_enrolment?
+    return failed_sign_in if needs_enrolment && !user.active?
+
     PendingRequestDraft.for_browser(session)&.bind_to(user)
-    if user.requires_two_factor_enrolment?
+    if needs_enrolment
       remember_destination(user)
       AuthenticationEnrolment.start(session, user)
       return redirect_to new_one_time_password_path
