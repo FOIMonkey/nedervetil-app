@@ -100,6 +100,32 @@ RSpec.describe 'Pro requests', type: :request do
         expect(heading).to eq('Banned from this site')
       end
     end
+
+    context 'when FOI does not apply to the public body' do
+      let(:public_body) { FactoryBot.create(:public_body, :not_apply) }
+
+      before { sign_in pro_user }
+
+      it 'tells the user and includes any authority notes' do
+        FactoryBot.create(
+          :note, :for_public_body,
+          notable: public_body,
+          rich_body: 'Contact the regulator instead.'
+        )
+
+        get new_alaveteli_pro_info_request_path(
+          public_body: public_body.url_name
+        )
+
+        expect(response).to have_http_status(:ok)
+        expect(heading).to eq(
+          "Freedom of Information law does not apply to '#{public_body.name}'"
+        )
+        expect(page.text).to include('cannot make a request to them')
+        expect(page.at_css('#notes').text).
+          to include('Contact the regulator instead.')
+      end
+    end
   end
 
   describe 'GET preview' do
@@ -127,6 +153,18 @@ RSpec.describe 'Pro requests', type: :request do
       it 'tells the user' do
         get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
         expect(heading).to eq("'#{public_body.name}' is defunct")
+      end
+
+      context 'when FOI does not apply to the public body' do
+        let(:public_body) { FactoryBot.create(:public_body, :not_apply) }
+
+        it 'tells the user' do
+          get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
+          expect(response).to have_http_status(:ok)
+          expect(heading).to eq(
+            "Freedom of Information law does not apply to '#{public_body.name}'"
+          )
+        end
       end
     end
 
@@ -167,6 +205,25 @@ RSpec.describe 'Pro requests', type: :request do
         sign_in pro_user
         post alaveteli_pro_info_requests_path
         expect(response).to redirect_to(new_alaveteli_pro_info_request_url)
+      end
+    end
+
+    context 'when FOI does not apply to the public body' do
+      let(:public_body) { FactoryBot.create(:public_body, :not_apply) }
+      let(:draft) do
+        FactoryBot.create(:draft_info_request, public_body: public_body,
+                                               user: pro_user)
+      end
+
+      it 'refuses the submission and explains why' do
+        sign_in pro_user
+        expect {
+          post alaveteli_pro_info_requests_path, params: review_params(draft)
+        }.not_to change(InfoRequest, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(heading).to eq(
+          "Freedom of Information law does not apply to '#{public_body.name}'"
+        )
       end
     end
 
