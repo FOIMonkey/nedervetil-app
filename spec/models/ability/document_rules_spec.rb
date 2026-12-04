@@ -47,13 +47,33 @@ RSpec.describe Ability::DocumentRules do
   end
 
   it 'answers for a document kept after its request was deleted' do
+    document
+    attachment.update_columns(prominence: 'public', incoming_message_id: nil)
     document.update_columns(request_deleted_at: Time.current,
                             owner_id: owner.id,
                             info_request_id: nil,
-                            incoming_message_id: nil,
-                            foi_attachment_id: nil)
+                            incoming_message_id: nil)
     expect(answers(document.reload)).to eq(
       visitor: [false, false], requester: [false, true], other: [false, false],
+      admin: [true, true]
+    )
+  end
+
+  it 'keeps the requester out of a request-deleted document once its file is hidden or erased' do
+    document
+    attachment.update_columns(prominence: 'hidden', incoming_message_id: nil)
+    document.update_columns(request_deleted_at: Time.current,
+                            owner_id: owner.id,
+                            info_request_id: nil,
+                            incoming_message_id: nil)
+    expect(answers(document.reload)).to eq(
+      visitor: [false, false], requester: [false, false], other: [false, false],
+      admin: [true, true]
+    )
+
+    attachment.update_columns(prominence: 'public', erased_at: Time.current)
+    expect(answers(document.reload)).to eq(
+      visitor: [false, false], requester: [false, false], other: [false, false],
       admin: [true, true]
     )
   end

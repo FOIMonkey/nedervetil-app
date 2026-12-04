@@ -67,7 +67,7 @@ class Ability
     end
 
     can :report, InfoRequest do |request|
-      may_act? && can?(:read, request)
+      may_act? && can?(:read, request) && (admin? || !request.admin_classified?)
     end
 
     can :delete_request, InfoRequest do |request|
@@ -130,8 +130,10 @@ class Ability
 
   def own_document?(document)
     return false unless user
-    # RequestDeletion refuses while anything is hidden from the requester.
-    return document.owner_id == user.id if document.request_deleted?
+    if document.request_deleted?
+      return document.owner_id == user.id &&
+             RequesterVisible.requester?(document)
+    end
 
     request = document.info_request
     request.present? && requester_of?(request) &&
@@ -146,7 +148,8 @@ class Ability
   end
 
   def can_update_request_state?(request)
-    may_act? && (requester_of?(request) || admin?) && can?(:read, request)
+    may_act? && can?(:read, request) &&
+      (admin? || (requester_of?(request) && !request.admin_classified?))
   end
 
   def requester_or_admin?(request)

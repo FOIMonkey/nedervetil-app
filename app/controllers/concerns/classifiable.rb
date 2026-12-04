@@ -4,8 +4,12 @@
 module Classifiable
   extend ActiveSupport::Concern
 
+  ADMIN_ONLY_STATES = [*InfoRequest::State::ADMIN_DECISIONS,
+                       'attention_requested'].freeze
+
   included do
     before_action :authorise_info_request, only: [:create, :message]
+    before_action :forbid_admin_only_state, only: :create
     before_action :ensure_message, if: :message_required_for_state?,
                                    only: :create
 
@@ -46,6 +50,15 @@ module Classifiable
     authorize! :update_request_state, info_request
   end
 
+  def forbid_admin_only_state
+    return unless ADMIN_ONLY_STATES.include?(
+      classification_params[:described_state]
+    )
+    return if can?(:admin, info_request)
+
+    raise CanCan::AccessDenied
+  end
+
   def classification_params
     params.require(:classification).permit(:described_state, :message)
   end
@@ -79,7 +92,17 @@ module Classifiable
     )
   end
 
-  def set_described_state
+  def set_described_state(only_when_given: false)
+    info_request.with_lock do
+      authorise_info_request
+      turn_back_stale_answer(only_when_given: only_when_given)
+      next if performed?
+
+      record_classification
+    end
+  end
+
+  def record_classification
     described_state = classification_params[:described_state]
     message = classification_params[:message]
 

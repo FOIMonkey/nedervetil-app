@@ -35,9 +35,7 @@ class InfoRequestBatchController < ApplicationController
   end
 
   def load_info_requests
-    readable = @info_request_batch.readable_info_requests(current_ability)
-    @info_request_batch.info_requests.visible_to_requester.
-      where(id: readable.select(:id))
+    @info_request_batch.readable_info_requests(current_ability)
   end
 
   # Batch-load sending events and attach loaded requests to avoid N+1 queries.

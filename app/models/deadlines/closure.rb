@@ -69,6 +69,7 @@ module Deadlines
       end
 
       request.with_lock do
+        Ability.new(user).authorize!(:update_request_state, request)
         unless request.info_request_events.maximum(:id) == last_event_id.to_i
           raise Stale
         end

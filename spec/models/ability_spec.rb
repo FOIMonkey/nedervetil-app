@@ -314,6 +314,20 @@ RSpec.describe Ability do
         end
       end
     end
+
+    InfoRequest::State::ADMIN_DECISIONS.each do |state|
+      it "allows only admins to change a request classified as #{state}" do
+        request = FactoryBot.create(:info_request)
+        request.set_described_state(state)
+        owner = Ability.new(request.user)
+        admin = Ability.new(FactoryBot.create(:admin_user))
+
+        expect(owner).to be_able_to(:read, request)
+        expect(owner).not_to be_able_to(:update_request_state, request)
+        expect(owner).not_to be_able_to(:report, request)
+        expect(admin).to be_able_to(:update_request_state, request)
+      end
+    end
   end
 
   describe "reading InfoRequestBatches" do

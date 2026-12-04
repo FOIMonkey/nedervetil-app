@@ -11,10 +11,8 @@ class AlaveteliPro::ClassificationsController < AlaveteliPro::BaseController
   def create
     # Reply forms pass an event ID to catch stale replies; the sidebar status
     # picker omits it intentionally and updates regardless.
-    turn_back_stale_answer(only_when_given: true)
+    set_described_state(only_when_given: true)
     return if performed?
-
-    set_described_state
 
     answer = Deadlines::Reply::ANSWERS.key(classification_params[:described_state])
     # The page says what they answered, and focus lands on that line.

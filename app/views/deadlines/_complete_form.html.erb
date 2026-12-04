@@ -1,4 +1,5 @@
 <%# It comes back to the request page, which refreshes in place and lands on the deadlines panel (doc/FORK.md). %>
+<% return unless can?(:update_request_state, request) %>
 <% if local_assigns[:unread] %>
 <p class="deadlines-complete deadlines-complete__unread"><%= _('A reply hasn’t been read yet. Read it before marking the request complete.') %></p>
 <% else %>

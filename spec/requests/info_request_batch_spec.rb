@@ -109,6 +109,27 @@ RSpec.describe 'Batch request page', type: :request do
           it 'leaves out requests hidden from the requester' do
             expect(request_titles).not_to include('Hidden request')
           end
+
+          it 'counts only the requests visible to the requester' do
+            expect(response.body).to include('Sent to 3 authorities')
+          end
+        end
+
+        context 'when viewed by an admin' do
+          let(:admin) { FactoryBot.create(:admin_user) }
+
+          before do
+            sign_in admin
+            get info_request_batch_path(info_request_batch)
+          end
+
+          it 'includes hidden requests and counts all readable children' do
+            expect(request_titles).to match_array(
+              ['First request', 'Second request', 'Hidden request',
+               'Requester only request']
+            )
+            expect(response.body).to include('to 4 authorities')
+          end
         end
       end
     end

@@ -186,6 +186,12 @@ RSpec.describe RequestLimits do
       expect(RequestLimits::Send.where(user_id: user.id).count).to eq(0)
     end
 
+    it 'has no per-window rules for :batch and rejects unknown kinds' do
+      expect(described_class.refusal(user, :batch)).to be_nil
+      expect { described_class.refusal(user, :unknown) }.
+        to raise_error(ArgumentError, /unknown request limit kind/)
+    end
+
     it 'leaves a batch unsent once its account is no longer trusted' do
       allowed = FactoryBot.create(:user, trusted: true)
       kept = make_batch(allowed)

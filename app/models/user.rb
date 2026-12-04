@@ -362,7 +362,7 @@ class User < ApplicationRecord
   # Exempt from sending limits and allowed to send batches. Prefer this over
   # the :trusted column, which stores only the admin tick.
   def trusted?
-    self[:trusted] || active_admin? || internal_admin_user?
+    active? && (self[:trusted] || is_admin? || internal_admin_user?)
   end
 
   # Legacy writer alias used by theme specs; intentionally no reader.

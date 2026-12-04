@@ -1289,6 +1289,19 @@ RSpec.describe User do
       it { is_expected.to eq(true) }
     end
 
+    context 'when a trusted user is banned' do
+      let(:user) { FactoryBot.build(:user, trusted: true, ban_text: 'Spam') }
+      it { is_expected.to eq(false) }
+    end
+
+    context 'when a trusted user is closed' do
+      let(:user) do
+        FactoryBot.build(:user, trusted: true, closed_at: Time.current)
+      end
+
+      it { is_expected.to eq(false) }
+    end
+
     context 'when the user is an admin' do
       let(:user) { FactoryBot.create(:admin_user) }
       it { is_expected.to eq(true) }
