@@ -188,7 +188,7 @@ summary.triage-btn:hover {
   font-size: var(--text-lg);
 }
 
-// As the topics list: a heavy rule, then rows. The whole row lights up.
+// Stacked topic rows; entire row is clickable.
 .triage-replies {
   margin-top: var(--space-3);
   border-top: var(--border-rule) solid var(--color-rule);
@@ -198,18 +198,19 @@ a.triage-reply,
 a.triage-reply:link,
 a.triage-reply:visited {
   display: block;
-  margin: 0 calc(-1 * var(--space-2));
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-3) 0;
   border-bottom: var(--border-hair) solid var(--color-line);
   color: var(--color-text);
   font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
   text-decoration: none;
 
-  &:hover,
+  // Highlight row on keyboard focus with slight horizontal inset.
   &:focus-visible {
     @include highlighted;
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
     color: var(--ink);
   }
 
@@ -220,17 +221,17 @@ a.triage-reply:visited {
 
 .triage-reply__label {
   text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
+}
+
+a.triage-reply:hover .triage-reply__label {
   text-decoration-thickness: 2px;
-  text-underline-offset: 0.15em;
 }
 
 // Questions read as questions, as they do on the home page.
 .triage-replies--questions a.triage-reply {
   font-weight: 300;
-
-  .triage-reply__label {
-    text-decoration-thickness: 1px;
-  }
 }
 
 a.triage-reply--quiet,
@@ -249,7 +250,6 @@ a.triage-reply--quiet:visited {
   line-height: var(--leading-snug);
 }
 
-a.triage-reply:hover .triage-reply__topic,
 a.triage-reply:focus-visible .triage-reply__topic {
   color: var(--ink);
 }
@@ -322,24 +322,13 @@ a.triage-reply:focus-visible .triage-reply__topic {
 }
 
 .topic-group-head {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
   padding-bottom: var(--space-2);
-  border-bottom: calc(2 * var(--border-band)) solid var(--color-rule);
+  border-bottom: var(--border-rule) solid var(--color-rule);
 
   h2 {
-    flex: 1;
-    min-width: 0;
     margin: 0;
     font-size: var(--text-2xl);
     line-height: var(--leading-tight);
-  }
-
-  .topic-sign {
-    width: 3.25rem;
-    height: 3.25rem;
-    padding: 0.3rem;
   }
 }
 
@@ -347,11 +336,6 @@ a.triage-reply:focus-visible .triage-reply__topic {
 .topic-rows {
   margin-top: 0;
   border-top: 0;
-}
-
-.topic-rows a.triage-reply {
-  margin: 0;
-  padding-inline: 0;
 }
 
 .topic-sorted .topic-rows a.triage-reply {
@@ -401,12 +385,13 @@ a.triage-reply:focus-visible .triage-reply__topic {
   color: var(--color-header-soft);
   font-weight: var(--weight-medium);
   text-decoration: underline;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 }
 
 .nation-pick__summary:hover .nation-pick__change {
   color: var(--color-header-text);
-  text-decoration-thickness: 3px;
+  text-decoration-thickness: 2px;
 }
 
 .nation-pick[open] .nation-pick__change {
@@ -553,12 +538,6 @@ a.triage-reply:focus-visible .triage-reply__topic {
 
   .topic-group-head h2 {
     font-size: var(--text-3xl);
-  }
-
-  .topic-group-head .topic-sign {
-    width: 4rem;
-    height: 4rem;
-    padding: 0.4rem;
   }
 
   // The side's first heading reads on the answer's first line.

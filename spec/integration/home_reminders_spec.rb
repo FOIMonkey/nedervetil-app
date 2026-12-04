@@ -34,7 +34,8 @@ RSpec.describe 'Home and reminders', feature: :alaveteli_pro do
     home = Nokogiri::HTML(response.body)
     expect(home.at_css('#content h1').text).to eq('Home')
     row = home.at_css("[data-pile='needs'] [data-request-id='#{request.id}']")
-    expect(row.at_css('.pile__reason').text.squish).to eq('Late · due 5 Oct')
+    expect(row.at_css('.pile__reason').text.strip).
+      to eq("Late#{MetaLine::GAP}due 5 Oct")
     expect(row.at_css('.pile__remind button').text.squish).
       to start_with('Remind them')
     expect(home.css('.home-spots li').map { |tile| tile.text.squish }).
@@ -59,8 +60,8 @@ RSpec.describe 'Home and reminders', feature: :alaveteli_pro do
     travel_to(late_day + 1.hour) { get alaveteli_pro_dashboard_path }
     row = Nokogiri::HTML(response.body).
       at_css("[data-request-id='#{request.id}']")
-    expect(row.at_css('.pile__reason').text.squish).
-      to eq('Late · due 5 Oct · reminded 9 Oct')
+    expect(row.at_css('.pile__reason').text.strip).
+      to eq(['Late', 'due 5 Oct', 'reminded 9 Oct'].join(MetaLine::GAP))
     expect(row.at_css('.pile__remind')).to be_nil
 
     expect { remind(request, on: late_day + 2.hours) }.

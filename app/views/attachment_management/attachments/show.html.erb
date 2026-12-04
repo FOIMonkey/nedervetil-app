@@ -32,10 +32,8 @@
         <p><code><%= fault %></code></p>
       <% end %>
       <p>
-        <%= link_to _('Manage visibility in admin'), edit_admin_foi_attachment_path(@attachment) %>
-        <% if !@attachment.erased? && @attachment.raw_email&.kept? && !@attachment.raw_email_erased? %>
-          · <%= link_to _('Download original from email'), download_unmasked_admin_foi_attachment_path(@attachment) %>
-        <% end %>
+        <%= meta_join([link_to(_('Manage visibility in admin'), edit_admin_foi_attachment_path(@attachment)),
+                       (link_to(_('Download original from email'), download_unmasked_admin_foi_attachment_path(@attachment)) if !@attachment.erased? && @attachment.raw_email&.kept? && !@attachment.raw_email_erased?)]) %>
       </p>
     </div>
   <% elsif !redact_only? && @attachment.unmasked_parts.any? %>

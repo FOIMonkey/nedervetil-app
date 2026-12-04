@@ -31,18 +31,16 @@
   display: none;
 }
 
-// Full width without overflow: the band and its highlight rule are one border
-// image drawn out to the window edges, and a border image never makes the page
-// scroll sideways. It overlaps the masthead's hidden rule, so no gap shows
-// between the two at fractional pixel heights.
+// Full-bleed band using border-image to avoid horizontal overflow.
+// Overlaps the masthead edge to prevent subpixel gaps; falls back to header bg if --color-band-edge is unset.
 .page-band {
   position: relative;
   // Inside one of the older pages' nested rows, which pull their sides out
   // by half a gutter, the band steps back in to the page's edge.
-  margin: -4px var(--nested-row-gutter, 0) var(--space-6);
+  margin: calc(-1 * var(--border-band)) var(--nested-row-gutter, 0) var(--space-6);
   padding: var(--space-5) 0 var(--space-6);
   border: 0 solid transparent;
-  border-image-source: linear-gradient(to top, var(--color-highlight) var(--border-band), var(--color-header-bg) var(--border-band));
+  border-image-source: linear-gradient(to top, var(--color-band-edge, var(--color-header-bg)) 1px, var(--color-header-bg) 1px);
   border-image-slice: 0 fill;
   border-image-width: 0;
   border-image-outset: 0 100vmax;
@@ -56,7 +54,6 @@
     color: var(--color-header-text);
   }
 
-  a:hover,
   a:focus-visible {
     color: var(--color-on-highlight);
   }
@@ -65,8 +62,15 @@
     color: var(--color-header-text);
   }
 
+  // Invert primary button hover on dark band background.
+  :is(button.button, input[type="submit"]):not(.button--secondary):hover {
+    border-color: var(--color-header-text);
+    background: var(--color-header-text);
+    color: var(--ink);
+  }
+
   @include respond-min($main_menu-mobile_menu_cutoff) {
-    padding: var(--space-6) 0 var(--space-7);
+    padding: var(--space-6) 0;
   }
 }
 
@@ -190,7 +194,7 @@
   letter-spacing: -0.02em;
 
   @include respond-min($main_menu-mobile_menu_cutoff) {
-    font-size: 3.5rem;
+    font-size: 2.5rem;
   }
 }
 
@@ -235,7 +239,7 @@
   margin: var(--space-4) 0;
   --color-highlight-edge: var(--ink);
 
-  // White in both colour schemes, focused or not (see .request-flow-find).
+  // Force light palette so search input stays white in dark mode and on focus.
   input[type=search] {
     @include meta.apply($light-palette);
     flex: 1;
@@ -255,5 +259,10 @@
     @include button-size-large;
     margin: 0;
   }
+}
+
+// Wider search bar for front page and request flow.
+.band-search--wide {
+  max-width: 46rem;
 }
 }

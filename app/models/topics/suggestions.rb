@@ -184,7 +184,7 @@ module Topics
               question.published_url(nation)
             end
       note = if dataset
-               "#{dataset.title} · #{dataset.publisher}"
+               "#{dataset.title}#{MetaLine::GAP}#{dataset.publisher}"
              else
                URI(url).host.to_s.delete_prefix('www.')
              end

@@ -30,14 +30,14 @@ a:link,
 a:visited {
   color: var(--color-link);
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 }
 
+// Hover thickens underline; yellow highlight is reserved for keyboard focus.
 a:hover,
 a:active {
-  color: var(--color-on-highlight);
-  background-color: var(--color-highlight);
+  text-decoration-thickness: 2px;
 }
 
 // A black outline with a yellow halo: visible on white, on yellow and on the
@@ -51,7 +51,7 @@ a:active {
 a:focus-visible {
   color: var(--color-on-highlight);
   background-color: var(--color-highlight);
-  text-decoration-thickness: 3px;
+  text-decoration-thickness: 2px;
 }
 
 .skip-to-link:focus {
@@ -101,6 +101,16 @@ hr {
 ::selection {
   background: var(--color-highlight);
   color: var(--color-on-highlight);
+}
+
+// Invert text selection on highlighted controls.
+:is(input[type="submit"], button.button, a.button, .receipt__act--primary, .document-download, .triage-btn, .flow-rail__step--now)::selection {
+  background: var(--color-on-highlight);
+  color: var(--color-highlight);
+}
+
+p, li, dd, blockquote, a.triage-reply {
+  text-wrap: pretty;
 }
 
 label,

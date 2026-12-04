@@ -383,8 +383,10 @@ RSpec.describe 'Authority pages fed by data' do
          "Kirkhaven decision #{n}"]
       end)
       get '/groups/scotland'
-      expect(texts('.foi-decisions li .foi-decisions__ref').first(2)).
-        to eq(['Glenmoor Council · 010/2026', 'Glenmoor Council · 011/2026'])
+      expect(page.css('.foi-decisions li .foi-decisions__ref').first(2).
+               map { |node| node.text.strip }).
+        to eq(["Glenmoor Council#{MetaLine::GAP}010/2026",
+               "Glenmoor Council#{MetaLine::GAP}011/2026"])
       expect(texts('.foi-decisions li .foi-decisions__what')[1]).
         to eq('011/2026 (another site)')
       expect(page.at_css('section[aria-labelledby="body-decisions"] ' \

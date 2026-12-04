@@ -19,7 +19,7 @@
         <% likely.each do |row| %>
           <li>
             <span class="publish-card__sheet<%= ' publish-card__sheet--grid' if sheet.(row) %>" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            <span class="publish-files__text"><b><%= name_of.(row) %></b> <span><%= [Disclosures::Document::KIND_LABELS[row.document&.kind || row.suggestion.suggestion]&.then { |label| _(label) }, (document_extent(row.document) if row.document)].compact.join(' · ') %></span></span>
+            <span class="publish-files__text"><b><%= name_of.(row) %></b> <span><%= meta_join([Disclosures::Document::KIND_LABELS[row.document&.kind || row.suggestion.suggestion]&.then { |label| _(label) }, (document_extent(row.document) if row.document)]) %></span></span>
           </li>
         <% end %>
       </ul>

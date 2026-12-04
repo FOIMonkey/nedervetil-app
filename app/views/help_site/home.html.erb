@@ -29,7 +29,6 @@
           <ul class="help-panels">
             <% group[:sections].each do |section| %>
               <li class="help-panel">
-                <%= help_sign(section.sign) %>
                 <h3><%= link_to section.title, section.path %></h3>
                 <p><%= section.description %></p>
               </li>

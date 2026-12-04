@@ -113,10 +113,7 @@ RSpec.describe 'Reading a document' do
       expect(html.at_css('title').text).to include(
         'Decision letter: pothole repairs · Northmoor County Council'
       )
-      expect(html.css('.document-band__page').map { |img| img['src'] }).
-        to eq(["/documents/#{document.public_id}/pages/2",
-               "/documents/#{document.public_id}/pages/1"])
-      expect(html.at_css('.document-band__read').text).to eq('Read the 2 pages')
+      expect(html.at_css('.document-band img')).to be_nil
       byline = html.at_css('.document-band__byline').text.squish
       expect(byline).to start_with('Northmoor County Council')
       expect(byline).to end_with('Decision letter')
@@ -148,8 +145,8 @@ RSpec.describe 'Reading a document' do
       expect(html.at_css('#document-text-view')['hidden']).to be_nil
       expect(html.css('#document-text-view mark').map(&:text)).
         to eq(%w[Contractors Zebracorn])
-      expect(html.at_css('.document-find__count').text.squish).
-        to eq('2 matches · p. 1, 2')
+      expect(html.at_css('.document-find__count').text.strip).
+        to eq("2 matches#{MetaLine::GAP}p. 1, 2")
       expect(html.at_css('#text-1 #document-find-first')).to be_present
 
       get "/documents/#{document.public_id}",

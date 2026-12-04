@@ -41,7 +41,7 @@
         <% unshared = row && !about && can?(:publish_from_reply, message) && reply_to_share?(row) %>
         <% if entry.line %><span class="feed__line" id="<%= key %>-line"><%= entry.line %></span><% described_by << "#{key}-line" %><% end %>
         <% meta = [(_('Shown above') if about), (entry.timing if about), entry.meta, (n_('{{count}} file', '{{count}} files', files, count: files) if files.positive?), (_('Ready to share') if unshared)].compact %>
-        <% if meta.any? %><span class="feed__meta" id="<%= key %>-meta"><%= meta.join(' · ') %></span><% described_by << "#{key}-meta" %><% end %>
+        <% if meta.any? %><span class="feed__meta" id="<%= key %>-meta"><%= meta_join(meta) %></span><% described_by << "#{key}-meta" %><% end %>
       </span>
     <% end %>
     <% if entry.kind == :hidden %>

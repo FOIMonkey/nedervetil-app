@@ -81,7 +81,7 @@
         <h2 id="group-figures"><%= _('Area statistics') %></h2>
         <ul>
           <% datasets.each do |dataset| %>
-            <li><%= link_to dataset.url, class: 'body-figures__what topic-out' do %><%= dataset.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %> <%= [dataset.publisher, dataset.frequency].compact.join(' · ') %></li>
+            <li><%= link_to dataset.url, class: 'body-figures__what topic-out' do %><%= dataset.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %> <%= meta_join([dataset.publisher, dataset.frequency]) %></li>
           <% end %>
         </ul>
         <p class="group-page__source"><%= _('Figures for every council in {{nation}}.', nation: _(Topics::Topic::NATIONS.fetch(nation))) %></p>

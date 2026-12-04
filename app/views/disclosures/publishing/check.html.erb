@@ -16,7 +16,7 @@
         <%= render partial: 'disclosures/publishing/thumb', locals: { document: document, eager: index < 3, link: (publish_reply_read_path(**args, id: document) if readable) } %>
         <div class="publish-doc__text">
           <h2 class="publish-doc__name" id="doc-<%= document.public_id %>"><%= publish_file_name(document) %></h2>
-          <p class="publish-doc__kind"><%= [document.kind_label, document_extent(document)].compact.join(' · ') %></p>
+          <p class="publish-doc__kind"><%= meta_join([document.kind_label, document_extent(document)]) %></p>
           <% if document.foi_attachment && Disclosures::Formats.legacy_doc?(document.foi_attachment.content_type, document.foi_attachment.filename) %>
             <p class="publish-doc__line"><%= _('This Word (.doc) file will be converted to a PDF when you share it, and the public page will note the original file type.') %></p>
           <% end %>

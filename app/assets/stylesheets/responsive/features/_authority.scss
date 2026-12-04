@@ -36,23 +36,22 @@
 }
 
 .page-band .body-tabs a:hover {
-  background: none;
-  color: var(--color-header-text);
   text-decoration: underline;
-  text-decoration-thickness: 3px;
-  text-underline-offset: 0.2em;
+  text-decoration-thickness: 2px;
 }
 
+// Active tab indicator: bottom underline plus bold weight for forced-colors mode.
 .page-band .body-tabs a[aria-current] {
-  border-color: var(--color-highlight);
-  background: var(--color-highlight);
-  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--color-header-text);
   font-weight: var(--weight-bold);
   text-decoration: none;
 }
 
 .page-band .body-tabs a:focus-visible {
   outline-offset: -4px;
+  border-color: var(--color-highlight);
+  background: var(--color-highlight);
+  box-shadow: none;
   color: var(--color-on-highlight);
 }
 
@@ -102,7 +101,7 @@
 }
 
 .spotlights a:hover .spotlight__label {
-  text-decoration-thickness: 3px;
+  text-decoration-thickness: 2px;
 }
 
 .spotlight__figure {
@@ -120,7 +119,7 @@
   line-height: var(--leading-snug);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
+  text-underline-offset: 0.25em;
 }
 
 .spotlight__extra {
@@ -202,7 +201,7 @@
 
 .body-more {
   margin: var(--space-3) 0 0;
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
 }
 
 .body-none {
@@ -465,7 +464,7 @@
   }
 
   .page-band .body-tabs a[aria-current] {
-    border-color: var(--color-highlight);
+    border-color: var(--color-header-text);
   }
 
   .spotlights {

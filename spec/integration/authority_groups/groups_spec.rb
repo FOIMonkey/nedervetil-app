@@ -249,7 +249,7 @@ RSpec.describe 'Authority groups' do
                map(&statements)).to eq(few)
       expect(page.css('.group-page__list li').size).to eq(25)
       expect(page.css('.group-page__meta').
-               map { |meta| meta.text.split(' · ').first }).
+               map { |meta| meta.text.split(MetaLine::GAP).first }).
         to include('Synthetic member 24-0')
     end
 

@@ -236,11 +236,18 @@ h1:has(+ .sign-page) {
   input[type="password"],
   input[type="email"] {
     width: 100%;
+    min-height: var(--action-row);
     margin: var(--space-1) 0 var(--space-4);
   }
 
   p {
     margin: 0 0 var(--space-3);
+  }
+
+  #signin_form .form_note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
   }
 
   .sign-page__other {
@@ -280,16 +287,15 @@ input#reedit_button {
   color: var(--color-link);
   font-weight: var(--weight-regular);
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
 
   &:hover,
   &:active {
-    background: var(--color-highlight);
-    color: var(--color-on-highlight);
+    text-decoration-thickness: 2px;
   }
 
-  &:focus {
+  &:focus-visible {
     background: var(--color-highlight);
     color: var(--color-on-highlight);
   }

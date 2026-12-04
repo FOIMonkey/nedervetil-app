@@ -39,7 +39,7 @@
         <h2 id="body-figures"><%= _('Area statistics') %></h2>
         <ul>
           <% figures.each do |dataset, url| %>
-            <li><%= link_to url, class: 'body-figures__what topic-out' do %><%= dataset.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %> <%= [dataset.publisher, dataset.frequency].compact.join(' · ') %></li>
+            <li><%= link_to url, class: 'body-figures__what topic-out' do %><%= dataset.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %> <%= meta_join([dataset.publisher, dataset.frequency]) %></li>
           <% end %>
         </ul>
       </section>

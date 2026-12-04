@@ -87,7 +87,8 @@ export default class extends Controller {
       label.textContent = type
       meta.append(label, " ")
     }
-    meta.append([size, time ? time.textContent.trim() : ""].filter(Boolean).join(" · "))
+    // The gap between facts on one line: em space + four-per-em space (MetaLine::GAP).
+    meta.append([size, time ? time.textContent.trim() : ""].filter(Boolean).join("\u2003\u2005"))
 
     const item = document.createElement("li")
     item.append(link, meta)

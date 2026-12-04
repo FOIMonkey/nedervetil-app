@@ -69,6 +69,11 @@ module ApplicationHelper
     link_to _('Account'), show_user_path(url_name: current_user.url_name)
   end
 
+  # Join non-blank inline metadata items using MetaLine::GAP.
+  def meta_join(parts)
+    safe_join(Array(parts).compact_blank, MetaLine::GAP)
+  end
+
   # URL generating functions are needed by all controllers (for redirects),
   # views (for links) and mailers (for use in emails), so include them into
   # all of all.

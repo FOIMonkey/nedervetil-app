@@ -2,8 +2,6 @@
 <% reader = @reader %>
 <% authority = document.authority %>
 <% image_pages = @pages.select { |page| page.kind == 'image' } %>
-<% stack = image_pages.first(2) %>
-<% sheet = @pages.first if stack.empty? && @pages.first&.kind == 'sheet' %>
 <% attribution = @attribution %>
 <% format = document_format_tag(document) %>
 <% page_path = ->(page) { disclosure_document_page_path(document, page: page.number) } %>
@@ -11,38 +9,18 @@
 <% notes = document.render_notes || {} %>
 <% content_for :body_class, 'band-view document-view' %>
 <article class="document" aria-labelledby="document-title">
-  <header class="page-band document-band<%= ' document-band--lit' if stack.any? || sheet %>">
+  <header class="page-band document-band">
     <div class="document-band__text">
       <h1 id="document-title" class="document-band__title"><%= document.title %></h1>
       <p class="document-band__byline">
         <% if authority %><%= link_to authority.name, request_journey_link_path(public_body_path(authority), public_body: authority) %><% end %>
-        <% if (date = document.document_date || document.released_on) %><span><%= document_date(date) %></span><% end %>
+        <% if (date = document.document_date || document.released_on) %><span><%= document_short_date(date) %></span><% end %>
         <span><%= document.kind_label %></span>
       </p>
       <% if document.description.present? %>
         <p class="document-band__answer"><%= document.description %></p>
       <% end %>
     </div>
-    <% if stack.any? || sheet %>
-      <span class="document-band__beam" aria-hidden="true"></span>
-      <% first = stack.first %>
-      <% paper = first&.width.to_i.positive? && first.height.to_i.positive? ? first.height.to_f / first.width : 340.0 / 240 %>
-      <a class="document-band__stack" href="#document-pages" style="--paper: <%= (15.625 * paper).round(3) %>rem">
-        <% if sheet %>
-          <span class="document-band__page document-band__page--1 document-band__sheet" aria-hidden="true">
-            <table><% sheet_preview(sheet.text, rows: 14, columns: 4).each do |row| %><tr><% row.each do |cell| %><td<% if numeric_cell?(cell) %> class="is-number"<% end %>><%= cell %></td><% end %></tr><% end %></table>
-          </span>
-          <span class="document-band__read"><%= document.format == 'csv' || document.page_count.to_i <= 1 ? _('See the table') : _('See the {{count}} sheets', count: document.page_count) %></span>
-        <% else %>
-          <% stack.each_with_index.reverse_each do |page, index| %>
-            <img class="document-band__page document-band__page--<%= index + 1 %>" src="<%= page_path.(page) %>" alt=""
-                 width="<%= page.width %>" height="<%= page.height %>">
-          <% end %>
-          <% count = [document.page_count.to_i, image_pages.size].max %>
-          <span class="document-band__read"><%= n_('Read the page', 'Read the {{count}} pages', count, count: count) %></span>
-        <% end %>
-      </a>
-    <% end %>
   </header>
   <%= band_notice %>
 
@@ -70,7 +48,7 @@
       <% links << link_to(_('Redact'), @yours[:redact]) if @yours[:redact] %>
       <% links << link_to(_('Withdraw'), "#{@yours[:manage]}#document-remove-title") if @yours[:withdraw] && @yours[:mine] %>
       <% links << link_to(_('Manage'), @yours[:manage]) %>
-      <% if @yours[:mine] %><b><%= _('Yours') %></b> · <% end %><%= safe_join(links, ' · ') %>
+      <% if @yours[:mine] %><b><%= _('Yours') %></b><%= MetaLine::GAP %><% end %><%= meta_join(links) %>
     </p>
   <% end %>
 
@@ -94,7 +72,7 @@
                  placeholder="<%= _('Find in this document') %>" autocomplete="off">
           <% if reader.find? %>
             <span class="document-find__count">
-              <% if reader.matches.zero? %><%= _('No matches') %><% else %><%= n_('{{count}} match', '{{count}} matches', reader.matches, count: reader.matches) %> · <%= _('p. {{pages}}', pages: reader.matched_pages.join(', ')) %><% end %>
+              <% if reader.matches.zero? %><%= _('No matches') %><% else %><%= n_('{{count}} match', '{{count}} matches', reader.matches, count: reader.matches) %><%= MetaLine::GAP %><%= _('p. {{pages}}', pages: reader.matched_pages.join(', ')) %><% end %>
             </span>
           <% end %>
         <% end %>
@@ -219,9 +197,9 @@
               <% end %>
             </span>
             <span class="document-card__body">
-              <span class="document-card__kind"><%= other.kind_label %> · <%= document_format_tag(other) %></span>
+              <span class="document-card__kind"><%= other.kind_label %><%= MetaLine::GAP %><%= document_format_tag(other) %></span>
               <%= link_to document_display_title(other), disclosure_document_path(other), class: 'document-card__title' %>
-              <span class="document-card__meta"><%= [document_extent(other), (_('dated {{date}}', date: document_date(other.document_date)) if other.document_date)].compact.join(' · ').upcase_first %></span>
+              <span class="document-card__meta"><%= [document_extent(other), (_('dated {{date}}', date: document_short_date(other.document_date)) if other.document_date)].compact.join(MetaLine::GAP).upcase_first %></span>
             </span>
           </li>
         <% end %>
