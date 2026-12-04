@@ -10,7 +10,8 @@ class RegulatorPacksController < ApplicationController
     end
 
     @info_request = InfoRequest.find_by(id: payload[:info_request_id])
-    unless @info_request && can?(:read, @info_request)
+    unless @info_request && can?(:read, @info_request) &&
+           (!payload[:admin] || @user.active_admin?)
       raise ActiveRecord::RecordNotFound
     end
 

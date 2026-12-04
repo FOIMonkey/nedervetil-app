@@ -14,11 +14,11 @@ class AlaveteliPro::InfoRequestsController < AlaveteliPro::BaseController
   # Full load preserves typed text on Back (see doc/FORK.md).
   turbo_drive false, only: %i[new preview create]
 
-  before_action :set_draft
+  before_action :check_banned, only: [:new, :preview, :create]
+  before_action :set_draft, only: [:new, :preview, :create]
   before_action :set_public_body, only: [:new]
   before_action :load_data_from_draft, only: [:preview, :create]
   before_action :check_public_body_is_requestable, only: [:preview, :create]
-  before_action :check_banned, only: [:new, :preview, :create]
   # Share AI reading decisions across sidebar counts, filter and groups.
   around_action :memoise_page, only: :index
 

@@ -201,5 +201,71 @@ RSpec.describe SearchDocument do
         expect(results).to match_array([a])
       end
     end
+
+    it 'does not starve filtered matches behind higher-ranked out-of-scope rows' do
+      with_default_locale(:en) do
+        FactoryBot.create(:user, name: 'Badger Badger Badger')
+        FactoryBot.create(:user, name: 'Badger Badger')
+        target = FactoryBot.create(:user, name: 'Badger', ban_text: 'Banned')
+
+        results = SearchDocument.hybrid_search(
+          'Badger',
+          relation: User.banned,
+          admin_mode: true,
+          language: 'english',
+          limit: 1
+        )
+
+        expect(results.to_a).to eq([target])
+      end
+    end
+
+    it 'preserves association filters backed by includes or eager_load' do
+      with_default_locale(:en) do
+        other_user = FactoryBot.create(:user, name: 'North Requester')
+        target_user = FactoryBot.create(:user, name: 'West Requester')
+        FactoryBot.create(:info_request, title: 'Harbour Harbour Harbour',
+                                         user: other_user)
+        FactoryBot.create(:info_request, title: 'Harbour Harbour',
+                                         user: other_user)
+        target = FactoryBot.create(:info_request, title: 'Harbour',
+                                                  user: target_user)
+
+        %i[includes eager_load].each do |loader|
+          relation = InfoRequest.public_send(loader, :user).
+                     where(users: { name: target_user.name })
+
+          results = SearchDocument.hybrid_search(
+            'Harbour',
+            relation: relation,
+            admin_mode: true,
+            language: 'english',
+            limit: 1
+          )
+
+          expect(results.to_a).to eq([target])
+          expect(results.count).to eq(1)
+        end
+      end
+    end
+
+    it 'preserves literal filter values containing colons' do
+      with_default_locale(:en) do
+        FactoryBot.create(:user, name: 'Kestrel Kestrel',
+                                 ban_text: 'team:east')
+        target = FactoryBot.create(:user, name: 'Kestrel',
+                                          ban_text: 'team:west')
+
+        results = SearchDocument.hybrid_search(
+          'Kestrel',
+          relation: User.where(ban_text: 'team:west'),
+          admin_mode: true,
+          language: 'english',
+          limit: 1
+        )
+
+        expect(results.to_a).to eq([target])
+      end
+    end
   end
 end

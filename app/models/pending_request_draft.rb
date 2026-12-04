@@ -74,11 +74,7 @@ class PendingRequestDraft < ApplicationRecord
   end
 
   def self.claim(session, user)
-    record = for_browser(session)
-    if !record && session[:pending_draft_transfer].is_a?(String)
-      record = find_signed(session[:pending_draft_transfer],
-        purpose: "draft-claim:#{user.id}")
-    end
+    record = claim_candidate(session, user)
     session.delete(:pending_request_draft)
     session.delete(:pending_draft_transfer)
     return unless record
@@ -102,4 +98,15 @@ class PendingRequestDraft < ApplicationRecord
       draft
     end
   end
+
+  def self.claim_candidate(session, user)
+    record = for_browser(session)
+    return record if record && record.intended_user_id == user.id
+
+    token = session[:pending_draft_transfer]
+    return unless token.is_a?(String)
+
+    find_signed(token, purpose: "draft-claim:#{user.id}")
+  end
+  private_class_method :claim_candidate
 end

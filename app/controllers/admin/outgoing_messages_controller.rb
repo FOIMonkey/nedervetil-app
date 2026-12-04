@@ -61,19 +61,25 @@ class Admin::OutgoingMessagesController < AdminController
     # Raises for any message type but the two sent below.
     @outgoing_message.prepare_message_for_resend
 
-    mail_message = case @outgoing_message.message_type
-                   when 'initial_request'
-                     OutgoingMailer.initial_request(
-                       @outgoing_message.info_request,
-                       @outgoing_message
-                     ).deliver_now
-                   when 'followup'
-                     OutgoingMailer.followup(
-                       @outgoing_message.info_request,
-                       @outgoing_message,
-                       @outgoing_message.incoming_message_followup
-                     ).deliver_now
-                   end
+    begin
+      mail_message = case @outgoing_message.message_type
+                     when 'initial_request'
+                       OutgoingMailer.initial_request(
+                         @outgoing_message.info_request,
+                         @outgoing_message
+                       ).deliver_now
+                     when 'followup'
+                       OutgoingMailer.followup(
+                         @outgoing_message.info_request,
+                         @outgoing_message,
+                         @outgoing_message.incoming_message_followup
+                       ).deliver_now
+                     end
+    rescue *OutgoingMessage.expected_send_errors => e
+      @outgoing_message.record_email_failure(e.message)
+      flash[:error] = "Could not resend outgoing message: #{e.message}"
+      return redirect_to admin_request_url(@outgoing_message.info_request)
+    end
 
     @outgoing_message.record_email_delivery(
       mail_message.to_addrs.join(', '),

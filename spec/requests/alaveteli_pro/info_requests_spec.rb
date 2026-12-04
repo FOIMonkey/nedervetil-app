@@ -184,6 +184,37 @@ RSpec.describe 'Pro requests', type: :request do
         expect(response).to have_http_status(:unprocessable_content)
         expect(heading).to eq('Banned from this site')
       end
+
+      it 'does not create a new draft when posting letter params' do
+        body = FactoryBot.create(:public_body)
+        expect {
+          post alaveteli_pro_info_requests_path, params: {
+            save_draft: 1,
+            info_request: { title: 'Banned draft', public_body_id: body.id },
+            outgoing_message: { body: 'Banned text' }
+          }
+        }.not_to change(DraftInfoRequest, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(heading).to eq('Banned from this site')
+      end
+
+      it 'leaves an existing draft untouched when posting edits while banned' do
+        original_title = draft.title
+        original_body = draft.body
+
+        post alaveteli_pro_info_requests_path, params: {
+          draft_id: draft.id,
+          save_draft: 1,
+          info_request: { title: 'Overwritten title',
+                          public_body_id: draft.public_body_id },
+          outgoing_message: { body: 'Overwritten text' }
+        }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(heading).to eq('Banned from this site')
+        expect(draft.reload.title).to eq(original_title)
+        expect(draft.body).to eq(original_body)
+      end
     end
 
     context 'a network error occurs while sending the request' do

@@ -54,6 +54,10 @@ module Disclosures
       AND listed_attachments.prominence = 'public'
       AND listed_attachments.erased_at IS NULL
       AND listed_attachments.masking_failed_at IS NULL
+      AND EXISTS (SELECT 1 FROM active_storage_attachments listed_files
+                  WHERE listed_files.record_type = 'FoiAttachment'
+                    AND listed_files.record_id = listed_attachments.id
+                    AND listed_files.name = 'file')
       AND ((disclosure_documents.request_deleted_at IS NOT NULL
             AND disclosure_documents.owner_id IS NOT NULL
             AND listed_attachments.incoming_message_id IS NULL)

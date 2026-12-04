@@ -25,24 +25,18 @@ class RegulatorPack
     Rails.application.message_verifier(VERIFIER_PURPOSE)
   end
 
-  def self.generate_token(pack_id:, user_id:, info_request_id:)
-    verifier.generate(
-      { 'pack_id' => pack_id,
-        'user_id' => user_id,
-        'info_request_id' => info_request_id },
-      purpose: VERIFIER_PURPOSE,
-      expires_in: EXPIRES_IN
-    )
+  def self.generate_token(pack_id:, user_id:, info_request_id:, admin: false)
+    data = { 'pack_id' => pack_id, 'user_id' => user_id,
+             'info_request_id' => info_request_id, 'admin' => admin == true }
+    verifier.generate(data, purpose: VERIFIER_PURPOSE, expires_in: EXPIRES_IN)
   end
 
   def self.verify_token(token)
     data = verifier.verified(token.to_s, purpose: VERIFIER_PURPOSE)
-    return nil unless data.is_a?(Hash) &&
-                      data['pack_id'].to_s.match?(PACK_ID) &&
-                      data['user_id'].is_a?(Integer) &&
-                      data['info_request_id'].is_a?(Integer)
-
-    data.symbolize_keys
+    valid = data.is_a?(Hash) && data['pack_id'].to_s.match?(PACK_ID) &&
+            data.values_at('user_id', 'info_request_id').all?(Integer) &&
+            [true, false].include?(data['admin'])
+    data.symbolize_keys if valid
   rescue ActiveSupport::MessageVerifier::InvalidSignature
     nil
   end

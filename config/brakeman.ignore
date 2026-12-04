@@ -187,13 +187,13 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "652725ed55d1ff03fac2b92185d12b62f334f0ed64eb9d92b2459d4eb729d690",
+      "fingerprint": "7e3921aa57b99b76af79f0341b857c70194a3b560d977787a049406f97924d1c",
       "check_name": "SQL",
       "message": "Possible SQL injection",
       "file": "app/models/disclosures/document.rb",
-      "line": 99,
+      "line": 105,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "joins(\"INNER JOIN foi_attachments listed_attachments\\n  ON listed_attachments.id = disclosure_documents.foi_attachment_id\\nLEFT OUTER JOIN incoming_messages listed_messages\\n  ON listed_messages.id = listed_attachments.incoming_message_id\\nLEFT OUTER JOIN info_requests listed_requests\\n  ON listed_requests.id = listed_messages.info_request_id\\n\".squish).where(\"disclosure_documents.state = 'published'\\nAND disclosure_documents.erased_at IS NULL\\nAND listed_attachments.prominence = 'public'\\nAND listed_attachments.erased_at IS NULL\\nAND listed_attachments.masking_failed_at IS NULL\\nAND ((disclosure_documents.request_deleted_at IS NOT NULL\\n      AND disclosure_documents.owner_id IS NOT NULL\\n      AND listed_attachments.incoming_message_id IS NULL)\\n     OR (disclosure_documents.request_deleted_at IS NULL\\n         AND listed_messages.id IS NOT NULL\\n         AND listed_requests.id IS NOT NULL\\n         AND #{Ability::RequesterVisible.sql(:request => \"listed_requests\", :message => \"listed_messages\")}))\\n\".squish)",
+      "code": "joins(\"INNER JOIN foi_attachments listed_attachments\\n  ON listed_attachments.id = disclosure_documents.foi_attachment_id\\nLEFT OUTER JOIN incoming_messages listed_messages\\n  ON listed_messages.id = listed_attachments.incoming_message_id\\nLEFT OUTER JOIN info_requests listed_requests\\n  ON listed_requests.id = listed_messages.info_request_id\\n\".squish).where(\"disclosure_documents.state = 'published'\\nAND disclosure_documents.erased_at IS NULL\\nAND listed_attachments.prominence = 'public'\\nAND listed_attachments.erased_at IS NULL\\nAND listed_attachments.masking_failed_at IS NULL\\nAND EXISTS (SELECT 1 FROM active_storage_attachments listed_files\\n            WHERE listed_files.record_type = 'FoiAttachment'\\n              AND listed_files.record_id = listed_attachments.id\\n              AND listed_files.name = 'file')\\nAND ((disclosure_documents.request_deleted_at IS NOT NULL\\n      AND disclosure_documents.owner_id IS NOT NULL\\n      AND listed_attachments.incoming_message_id IS NULL)\\n     OR (disclosure_documents.request_deleted_at IS NULL\\n         AND listed_messages.id IS NOT NULL\\n         AND listed_requests.id IS NOT NULL\\n         AND #{Ability::RequesterVisible.sql(:request => \"listed_requests\", :message => \"listed_messages\")}))\\n\".squish)",
       "render_path": null,
       "location": {
         "type": "method",
@@ -210,13 +210,13 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
-      "fingerprint": "9be40d30455afdfa114998c361d6dd202f974be24122698c66ed9b56597d9aa5",
+      "fingerprint": "d8221c3811c7d89628b5bb4dff396ee4d48906f73c7d405af3d323c3bcef38b0",
       "check_name": "SQL",
       "message": "Possible SQL injection",
       "file": "app/models/disclosures/document.rb",
-      "line": 99,
+      "line": 105,
       "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
-      "code": "joins(\"INNER JOIN foi_attachments listed_attachments\\n  ON listed_attachments.id = disclosure_documents.foi_attachment_id\\nLEFT OUTER JOIN incoming_messages listed_messages\\n  ON listed_messages.id = listed_attachments.incoming_message_id\\nLEFT OUTER JOIN info_requests listed_requests\\n  ON listed_requests.id = listed_messages.info_request_id\\n\".squish).where(\"disclosure_documents.state = 'published'\\nAND disclosure_documents.erased_at IS NULL\\nAND listed_attachments.prominence = 'public'\\nAND listed_attachments.erased_at IS NULL\\nAND listed_attachments.masking_failed_at IS NULL\\nAND ((disclosure_documents.request_deleted_at IS NOT NULL\\n      AND disclosure_documents.owner_id IS NOT NULL\\n      AND listed_attachments.incoming_message_id IS NULL)\\n     OR (disclosure_documents.request_deleted_at IS NULL\\n         AND listed_messages.id IS NOT NULL\\n         AND listed_requests.id IS NOT NULL\\n         AND #{Ability::RequesterVisible.sql(:request => \"listed_requests\", :message => \"listed_messages\")}))\\n\".squish)",
+      "code": "joins(\"INNER JOIN foi_attachments listed_attachments\\n  ON listed_attachments.id = disclosure_documents.foi_attachment_id\\nLEFT OUTER JOIN incoming_messages listed_messages\\n  ON listed_messages.id = listed_attachments.incoming_message_id\\nLEFT OUTER JOIN info_requests listed_requests\\n  ON listed_requests.id = listed_messages.info_request_id\\n\".squish).where(\"disclosure_documents.state = 'published'\\nAND disclosure_documents.erased_at IS NULL\\nAND listed_attachments.prominence = 'public'\\nAND listed_attachments.erased_at IS NULL\\nAND listed_attachments.masking_failed_at IS NULL\\nAND EXISTS (SELECT 1 FROM active_storage_attachments listed_files\\n            WHERE listed_files.record_type = 'FoiAttachment'\\n              AND listed_files.record_id = listed_attachments.id\\n              AND listed_files.name = 'file')\\nAND ((disclosure_documents.request_deleted_at IS NOT NULL\\n      AND disclosure_documents.owner_id IS NOT NULL\\n      AND listed_attachments.incoming_message_id IS NULL)\\n     OR (disclosure_documents.request_deleted_at IS NULL\\n         AND listed_messages.id IS NOT NULL\\n         AND listed_requests.id IS NOT NULL\\n         AND #{Ability::RequesterVisible.sql(:request => \"listed_requests\", :message => \"listed_messages\")}))\\n\".squish)",
       "render_path": null,
       "location": {
         "type": "method",

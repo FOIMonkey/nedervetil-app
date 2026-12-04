@@ -58,7 +58,7 @@ module Disclosures
     end
 
     def convert_word_to_pdf!(revision)
-      revision.save!
+      revision.save_with_input!
       AttachmentManagement::Processor.new(revision).run
       revision.reload
       if revision.failed?
@@ -66,17 +66,13 @@ module Disclosures
       end
 
       Result.new(notice: nil, continue_from: revision)
+    rescue FoiAttachment::ErasedError
+      raise Error::Refused, _('This file is no longer there.')
     end
 
     def process!(attachment, revision, input)
       source_bytes = public_masked_pdf_source(attachment, revision)
-      revision.save!
-      if input
-        revision.output.attach(io: StringIO.new(input.b),
-                               filename: 'input',
-                               content_type: 'application/octet-stream',
-                               identify: false)
-      end
+      revision.save_with_input!(input)
 
       AttachmentManagement::Processor.new(revision,
                                           source_bytes: source_bytes).run
@@ -84,6 +80,8 @@ module Disclosures
       return unless revision.failed?
 
       raise Error::Refused, revision.error.presence || _('Redaction failed.')
+    rescue FoiAttachment::ErasedError
+      raise Error::Refused, _('This file is no longer there.')
     end
 
     # Boxes flatten a PDF's pages to pictures, which no rule can mask

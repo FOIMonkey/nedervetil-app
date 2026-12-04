@@ -52,7 +52,8 @@ class RegulatorPack::Build
       end
     end
     RegulatorPack.generate_token(pack_id: id, user_id: user.id,
-                                 info_request_id: request.id)
+                                 info_request_id: request.id,
+                                 admin: user.active_admin?)
   end
 
   def with_partial(target)

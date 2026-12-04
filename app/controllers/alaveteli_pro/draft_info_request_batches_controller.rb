@@ -40,6 +40,7 @@ class AlaveteliPro::DraftInfoRequestBatchesController < AlaveteliPro::BaseContro
     when 'add-all' then add_all_draft_bodies
     when 'add' then add_draft_body
     when 'remove' then remove_draft_body
+    else raise ActiveRecord::RecordNotFound
     end
     respond_or_redirect(@draft)
   end
