@@ -100,6 +100,10 @@ module RequestLimits
         FOLLOWUPS_PER_REQUEST.map do |window, limit|
           [mine.where(info_request_id: info_request_id), window, limit, true]
         end
+    when :batch
+      []
+    else
+      raise ArgumentError, "unknown request limit kind: #{kind.inspect}"
     end
   end
   private_class_method :rules

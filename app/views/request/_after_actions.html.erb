@@ -34,8 +34,7 @@
         <li class="action-menu__menu__item">
           <ul class="action-menu__menu__submenu anyone_actions">
 
-            <% if info_request.attention_requested %>
-              <%# The request has already been reported %>
+            <% if info_request.attention_requested || (info_request.admin_classified? && !is_admin?) %>
               <li>
                 <%=  _("Report this request") %>
                 <span class="action-menu__info-link">

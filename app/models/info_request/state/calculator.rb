@@ -43,7 +43,7 @@ class InfoRequest
       def transitions(opts = {})
         cached_value_ok = opts.fetch(:cached_value_ok, false)
         state = @info_request.calculate_status(cached_value_ok)
-        if admin_states.include?(state)
+        if @info_request.admin_classified?
           return {
             pending: {},
             complete: {},
@@ -100,7 +100,8 @@ class InfoRequest
             waiting_clarification
             gone_postal
           ]
-          if opts.fetch(:user_asked_to_update_status, false)
+          if opts.fetch(:user_asked_to_update_status, false) &&
+             opts.fetch(:is_owning_user, false)
             states += ['internal_review']
           end
         end
@@ -117,12 +118,6 @@ class InfoRequest
           successful
           rejected
         ]
-      end
-
-      def admin_states(_opts = {})
-        # States which only an admin can put a request into, and from which
-        # a normal user can't get the request out again
-        %w[not_foi vexatious]
       end
 
       def other_states(opts = {})

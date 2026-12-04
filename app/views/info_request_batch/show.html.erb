@@ -11,17 +11,17 @@
     <% if is_admin? %>
       <%= n_('Sent batch ({{batch_admin_link}}) to one authority by {{info_request_user}} ({{user_admin_link}}) on {{date}}.',
              'Sent batch ({{batch_admin_link}}) to {{authority_count}} authorities by {{info_request_user}} ({{user_admin_link}}) on {{date}}.',
-             @info_request_batch.info_requests.size,
+             @info_requests.total_entries,
              batch_admin_link: link_to(_('admin'), admin_info_request_batch_path(@info_request_batch)),
-             authority_count: @info_request_batch.info_requests.size,
+             authority_count: @info_requests.total_entries,
              info_request_user: user_link(@info_request_batch.user),
              user_admin_link: link_to(_('admin'), admin_user_path(@info_request_batch.user)),
              date: simple_date(@info_request_batch.sent_at)) %>
     <% else %>
       <%= n_('Sent to one authority by {{info_request_user}} on {{date}}.',
              'Sent to {{authority_count}} authorities by {{info_request_user}} on {{date}}.',
-             @info_request_batch.info_requests.size,
-             authority_count: @info_request_batch.info_requests.size,
+             @info_requests.total_entries,
+             authority_count: @info_requests.total_entries,
              info_request_user: user_link(@info_request_batch.user),
              date: simple_date(@info_request_batch.sent_at)) %>
     <% end %>

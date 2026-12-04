@@ -3003,6 +3003,17 @@ RSpec.describe InfoRequest do
   end
 
   describe "#set_described_state and #log_event" do
+    it 'preserves an admin decision during automatic classification' do
+      request = FactoryBot.create(:info_request)
+      request.set_described_state('vexatious')
+
+      IncomingAttention::Classification.automatically do
+        request.set_described_state('internal_review')
+      end
+
+      expect(request.reload.described_state).to eq('vexatious')
+    end
+
     context "a request" do
       let(:request) {
   InfoRequest.create!(title: "My request",

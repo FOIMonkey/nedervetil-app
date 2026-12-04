@@ -2,6 +2,8 @@ class InfoRequest
   # Defines valid InfoRequest states, short display descriptions and inbox
   # phase metadata shared by models, filters and views.
   module State
+    ADMIN_DECISIONS = %w[not_foi vexatious].freeze
+
     def self.all
       states = [
         'waiting_response',
