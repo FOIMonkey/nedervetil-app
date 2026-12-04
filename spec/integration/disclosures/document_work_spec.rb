@@ -97,4 +97,25 @@ RSpec.describe 'Background disclosure work', type: :request do
     perform_enqueued_jobs(only: Disclosures::PublishJob)
     expect(document.reload).to be_listed
   end
+
+  it 'refuses a queued redaction without altering bytes when the document is taken down' do
+    original_bytes = document.foi_attachment.file.download
+    work = Disclosures::DocumentWork.enqueue!(
+      'redact',
+      [document],
+      user: owner,
+      input: {
+        kind: 'pdf_redaction',
+        boxes: [{ 'page' => 1, 'x' => 0.1, 'y' => 0.1,
+                  'width' => 0.2, 'height' => 0.1 }]
+      }
+    )
+    admin = FactoryBot.create(:admin_user)
+    document.withdraw!(by: admin, kind: 'manual', reason: 'Admin takedown')
+
+    perform_enqueued_jobs(only: Disclosures::PublishJob)
+
+    expect(work.reload.status).to eq('failed')
+    expect(document.foi_attachment.reload.file.download).to eq(original_bytes)
+  end
 end

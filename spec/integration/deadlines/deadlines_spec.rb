@@ -255,5 +255,23 @@ RSpec.describe 'Request deadlines' do
 
       expect(response.body).to include('id="deadlines"')
     end
+
+    it 'rejects reminders when the authority cannot receive follow-ups' do
+      request = travel_to(start) do
+        FactoryBot.create(:info_request, user: user)
+      end
+      request.public_body.update!(request_email: '')
+      travel_to(request.date_response_required_by + 2.days) do
+        sign_in!(user)
+        get show_request_path(request.url_title)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('Remind them')
+
+        post "/deadlines/#{request.id}/remind"
+      end
+
+      expect(response).to have_http_status(:not_found)
+      expect(Deadlines::Reminder.count).to eq(0)
+    end
   end
 end

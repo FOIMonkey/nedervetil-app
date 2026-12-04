@@ -358,6 +358,28 @@ RSpec.describe 'Request deadlines' do
       expect(next_action.kind).to eq(:read_reply)
     end
 
+    it 'is reopened by a later status_update to an open state' do
+      request = request_sent
+      reply(request, at: start + 7.days, state: 'rejected')
+      Deadlines::Closure.close!(
+        request.reload,
+        user: user,
+        final_state: 'rejected',
+        last_event_id: request.info_request_events.maximum(:id)
+      )
+      travel_to(start + 9.days) do
+        request.log_event('status_update',
+                          user_id: user.id,
+                          old_described_state: 'rejected',
+                          described_state: 'waiting_response')
+        request.set_described_state('waiting_response', user)
+      end
+
+      next_action = action(request, on: start + 10.days)
+      expect(next_action).not_to be_closed
+      expect(next_action.kind).to eq(:response)
+    end
+
     it 'refuses a status that is not final' do
       request = request_sent
       expect {
@@ -368,6 +390,20 @@ RSpec.describe 'Request deadlines' do
           last_event_id: request.info_request_events.maximum(:id)
         )
       }.to raise_error(ArgumentError)
+    end
+  end
+
+  describe 'manual internal_review' do
+    it 'keeps a manually classified internal_review waiting instead of finished' do
+      request = request_sent
+      request.set_described_state('internal_review', user)
+
+      next_action = action(request, on: start + 5.days)
+      expect(next_action.kind).to eq(:review)
+      expect(next_action.group).to eq(:awaiting_authority)
+      expect(next_action.date).to be_nil
+      expect(next_action.adjustable_stage).to be_nil
+      expect(Deadlines::Piles.pile(next_action, [])).to eq(:waiting)
     end
   end
 

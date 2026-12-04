@@ -91,6 +91,41 @@ RSpec.describe Deadlines::Overview do
       expect(page.at_css('[data-pile="needs"]')).to be_nil
     end
 
+    it 'lists a manually classified review without a due date' do
+      request = request_sent
+      travel_to(today.in_time_zone + 12.hours) do
+        request.set_described_state('internal_review', user)
+        sign_in(user)
+
+        [alaveteli_pro_dashboard_path, alaveteli_pro_info_requests_path].
+          each do |path|
+            get path
+
+            expect(response).to have_http_status(:ok)
+            row = Nokogiri::HTML(response.body).at_css(
+              %([data-pile="waiting"] [data-request-id="#{request.id}"])
+            )
+            expect(row.at_css('.pile__when').text).
+              to include('Internal review requested')
+          end
+      end
+    end
+
+    it 'does not offer a reminder when the authority cannot receive follow-ups' do
+      request = request_sent(date_response_required_by: today - 1)
+      request.public_body.update!(request_email: '')
+
+      travel_to(today.in_time_zone + 12.hours) do
+        sign_in(user)
+        get alaveteli_pro_dashboard_path
+      end
+
+      expect(response).to have_http_status(:ok)
+      row = Nokogiri::HTML(response.body).
+        at_css(%([data-request-id="#{request.id}"]))
+      expect(row.at_css('.pile__remind')).to be_nil
+    end
+
     context 'with replies to read' do
       include_context 'with lean attention predictions'
 

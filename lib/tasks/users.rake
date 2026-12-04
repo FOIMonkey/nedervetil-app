@@ -87,10 +87,11 @@ namespace :users do
     ) if Rake.verbose
 
     ActiveRecord::Base.logger.silence do
-      users.preload(
-        User.reflect_on_all_associations.map(&:name)
-      ).in_batches.each_record do |user|
-        user.destroy
+      users.select(:id).find_each do |candidate|
+        # A ban or sign-in can change eligibility after the batch is read.
+        User.transaction do
+          users.lock.find_by(id: candidate.id)&.destroy
+        end
         progressbar&.increment
       end
     end

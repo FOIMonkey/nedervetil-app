@@ -96,9 +96,23 @@ module Deadlines
     def in_force?
       active? &&
         Stage.events(info_request).none? do |event|
-          event.id > basis_event_id &&
-            REOPENING_EVENTS.include?(event.event_type)
+          event.id > basis_event_id && reopening_event?(event)
         end
+    end
+
+    private
+
+    def reopening_event?(event)
+      return true if REOPENING_EVENTS.include?(event.event_type)
+
+      return false unless %w[status_update edit].include?(event.event_type)
+
+      state = event.described_state || event.params&.dig(:described_state)
+      if event.event_type == 'edit'
+        return false if state == event.params&.dig(:old_described_state)
+      end
+
+      state.present? && state != final_state
     end
   end
 end

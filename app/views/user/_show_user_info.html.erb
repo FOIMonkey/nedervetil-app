@@ -25,7 +25,7 @@
       <span class="account-settings__value"><%= IncomingAttention::OptOut.opted_out?(@display_user) ? _('Off') : _('On') %></span>
       <%= link_to _('Change'), profile_ai_reading_path, class: 'account-settings__change', 'aria-label': _('Change automatic reading of replies') %>
     </li>
-    <% if AlaveteliConfiguration.enable_two_factor_auth %>
+    <% if AlaveteliConfiguration.enable_two_factor_auth || @display_user.totp? %>
       <li>
         <span class="account-settings__name"><%= _('Two-factor authentication') %></span>
         <span class="account-settings__value"><%= @display_user.otp_enabled? ? _('On') : _('Off') %></span>

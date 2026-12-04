@@ -65,5 +65,48 @@ RSpec.describe InfoRequest::ResponseRejection::HoldingPen do
       expect(raw_email[:message_id]).to eq('abc@host.mail')
       expect(raw_email[:message_checksum]).to eq('abc')
     end
+
+    it 'keeps routed mail in the holding pen whatever its spam score' do
+      stub_const(
+        'InfoRequest::ResponseGatekeeper::SpamChecker::DEFAULT_CONFIGURATION',
+        spam_action: 'discard', spam_header: 'X-Spam-Score', spam_threshold: 5
+      )
+      request = FactoryBot.create(:info_request,
+                                  allow_new_responses_from: 'nobody',
+                                  handle_rejected_responses: 'holding_pen')
+      pen = InfoRequest.holding_pen_request
+      mail = ->(score) {
+        Mail.from_source("From: sender@example.com\nX-Spam-Score: #{score}\n" \
+                         "Message-ID: <score-#{score}@example.com>\n\nHello")
+      }
+
+      expect { request.receive(mail.call(7)) }.
+        to change { pen.incoming_messages.count }.by(1)
+      expect { request.receive(mail.call(2)) }.
+        to change { pen.incoming_messages.count }.by(1)
+      expect(request.reload.rejected_incoming_count).to eq(2)
+    end
+
+    it 'keeps rejected spam in the holding pen instead of bouncing from it' do
+      stub_const(
+        'InfoRequest::ResponseGatekeeper::SpamChecker::DEFAULT_CONFIGURATION',
+        spam_action: 'bounce',
+        spam_header: 'X-Spam-Score',
+        spam_threshold: 5.0
+      )
+      info_request = FactoryBot.create(:info_request)
+      mail = Mail.from_source(<<~EML)
+        From: sender@example.com
+        X-Spam-Score: 9.9
+        Subject: Spam
+
+        Hello
+      EML
+
+      expect(RequestMailer).not_to receive(:stopped_responses)
+      expect(described_class.new(info_request, mail).reject('closed')).
+        to eq(true)
+      expect(InfoRequest.holding_pen_request.incoming_messages.count).to eq(1)
+    end
   end
 end
