@@ -129,8 +129,10 @@ module IncomingAttention
       elsif notifications.
               any? { |row| LATE.include?(row.info_request_event.event_type) } &&
             request.date_response_required_by
-        _('Late · due {{date}}',
-          date: request.date_response_required_by.strftime('%-d %b'))
+        [_('Late'),
+         _('due {{date}}',
+           date: request.date_response_required_by.strftime('%-d %b'))].
+          join(' · ')
       else
         _('Update')
       end

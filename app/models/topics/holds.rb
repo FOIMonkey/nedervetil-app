@@ -133,7 +133,7 @@ module Topics
        holds && PlainTextTranslation._(
          'usually holds {{things}}', things: holds
        )].
-        compact.join(' · ').presence
+        compact.join(MetaLine::GAP).presence
     end
   end
 end

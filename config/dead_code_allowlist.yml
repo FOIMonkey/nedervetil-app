@@ -36,6 +36,7 @@ methods:
   "app/models/user/authentication.rb#authenticatable_salt": Devise session hook (serialize_into_session)
   "app/models/topic_change.rb#readonly\\?": Active Record persistence hook
   "app/models/info_request_event.rb#initialize_copy": Ruby dup/clone hook
+  "app/helpers/help_site_helper.rb#help_sign": optional theme helper for printable help guides
   "app/helpers/pagination_helper.rb#rel_value": will_paginate LinkRenderer hook
   "app/models/incoming_message/parsing_lock.rb#.+": Active Record transaction callback hooks
   "app/models/user/slug.rb#.+": friendly_id hooks

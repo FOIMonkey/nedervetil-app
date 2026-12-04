@@ -60,10 +60,9 @@ $document-width: 60rem;
   a:link,
   a:visited {
     color: var(--color-header-soft);
-    text-decoration-thickness: 1px;
   }
 
-  a:hover {
+  a:focus-visible {
     color: var(--color-on-highlight);
   }
 }
@@ -96,13 +95,19 @@ $document-width: 60rem;
     white-space: nowrap;
   }
 
-  a[aria-current],
+  // Subtle hover tint matching .button--secondary.
   a:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  a[aria-current],
+  a:focus-visible {
     border-color: var(--color-highlight-edge);
     background: var(--color-highlight);
     color: var(--color-on-highlight);
   }
 
+  // Bold active state so selection is not indicated by colour alone.
   a[aria-current] {
     font-weight: var(--weight-bold);
   }
@@ -316,6 +321,7 @@ $document-width: 60rem;
 .document-result__title {
   margin: 0;
   font-size: 1.25rem;
+  font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
 
   // The whole row is the link.
@@ -334,8 +340,9 @@ $document-width: 60rem;
   font-size: var(--text-sm);
   color: var(--color-text-soft);
 
+  // Matches MetaLine::GAP (1.25em) alongside the inter-span space.
   > span + span::before {
-    content: " · ";
+    content: "\2003";
   }
 }
 
@@ -855,12 +862,15 @@ $document-width: 60rem;
   color: var(--color-link);
   font: inherit;
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.25em;
   cursor: pointer;
 
   &:hover,
-  &:active,
+  &:active {
+    text-decoration-thickness: 2px;
+  }
+
   &:focus-visible {
     color: var(--color-on-highlight);
     background-color: var(--color-highlight);
@@ -1390,7 +1400,7 @@ body:has([data-documents-panel]) .sidebar__documents {
 }
 
 .document-band__title {
-  max-width: 19ch;
+  max-width: 24ch;
   margin: 0 0 var(--space-3);
   font-size: 2.25rem;
   font-weight: var(--weight-bold);
@@ -1410,149 +1420,9 @@ body:has([data-documents-panel]) .sidebar__documents {
   line-height: var(--leading-body);
 }
 
-.document-band__beam,
-.document-band__stack {
-  display: none;
-}
-
 @include respond-min($main_menu-mobile_menu_cutoff) {
   .document-band__title {
-    font-size: 3.5rem;
-  }
-
-  .page-band.document-band--lit {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 23.75rem;
-    gap: var(--space-7);
-  }
-
-  // The torch from the topics page, in the same highlight as the lamp there.
-  .document-band__beam {
-    display: block;
-    position: absolute;
-    top: var(--space-4);
-    right: 0;
-    bottom: 0;
-    width: 26.25rem;
-    background: #ffe500;
-    clip-path: polygon(0 100%, 30% 6%, 100% 0, 100% 100%);
-  }
-
-  // The beam carries on to the window's edge. A shadow never makes the page
-  // scroll sideways, so it draws that part.
-  .document-band--lit::after {
-    content: "";
-    position: absolute;
-    top: var(--space-4);
-    right: 0;
-    bottom: 0;
-    width: 100vmax;
-    box-shadow: 100vmax 0 0 #ffe500;
-    pointer-events: none;
-  }
-
-  // --paper is the first page's height at this width, set from its image.
-  .document-band__stack {
-    display: block;
-    position: relative;
-    min-height: calc(var(--paper) + 8.5rem);
-    text-decoration: none;
-
-    &:hover,
-    &:focus-visible {
-      background: none;
-    }
-
-    &:focus-visible {
-      outline-offset: var(--space-2);
-    }
-  }
-}
-
-.document-band__page {
-  position: absolute;
-  width: 15.625rem;
-  height: auto;
-  border: var(--border-hair) solid var(--ink);
-  background: var(--white); // white in both colour schemes
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.document-band__page--1 {
-  top: 1.375rem;
-  left: 2.5rem;
-  z-index: 1;
-  transform: rotate(-3deg);
-}
-
-.document-band__page--2 {
-  top: 2.25rem;
-  left: 8rem;
-  transform: rotate(5deg);
-}
-
-.document-band__stack:hover .document-band__page--1,
-.document-band__stack:focus-visible .document-band__page--1 {
-  transform: rotate(-1deg) translateY(-0.375rem);
-}
-
-.document-band__sheet {
-  aspect-ratio: 240 / 340;
-  padding: var(--space-3) var(--space-2);
-  overflow: hidden;
-  color: var(--ink);
-
-  table {
-    width: 100%;
-    margin: 0;
-    border-collapse: collapse;
-    background: none;
-    font-size: 0.5625rem;
-    line-height: 1.6;
-  }
-
-  td {
-    max-width: 4.5rem;
-    padding: 0 0.2rem;
-    overflow: hidden;
-    border: 0;
-    border-bottom: var(--border-hair) solid var(--grey-400);
-    color: var(--ink);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  tr:first-child td {
-    border-bottom-color: var(--ink);
-    font-weight: var(--weight-bold);
-  }
-}
-
-.document-band__read {
-  position: absolute;
-  top: calc(var(--paper) + 4.5rem);
-  left: 2.5rem;
-  z-index: 2;
-  padding: var(--space-2) var(--space-3);
-  background: var(--ink);
-  color: var(--white);
-  font-weight: var(--weight-bold);
-
-  &::after {
-    content: " \2193";
-  }
-
-  .document-band__stack:hover &,
-  .document-band__stack:focus-visible & {
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.15em;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .document-band__page {
-    transition: none;
+    font-size: 2.5rem;
   }
 }
 
@@ -2037,13 +1907,12 @@ button.document-use__copy {
   border-radius: 0;
   background: var(--color-page);
   color: var(--color-text);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
   cursor: pointer;
 
+  // Secondary hover tint.
   &:hover {
-    background: var(--color-highlight);
-    border-color: var(--color-highlight-edge);
-    color: var(--color-on-highlight);
+    background: color-mix(in srgb, var(--color-text) 8%, var(--color-page));
   }
 }
 
@@ -2160,9 +2029,9 @@ a.document-card__title:visited {
   }
 }
 
-a.document-card__title:hover {
-  background: none;
-  color: var(--color-text);
+// Restore focus text colour (higher specificity than base link rule).
+a.document-card__title:focus-visible {
+  color: var(--color-on-highlight);
 }
 
 .document-card:hover,
@@ -2172,7 +2041,6 @@ a.document-card__title:hover {
   .document-card__title {
     text-decoration: underline;
     text-decoration-thickness: 2px;
-    text-underline-offset: 0.15em;
   }
 }
 
@@ -2208,6 +2076,10 @@ a.document-card__title:hover {
   a:hover {
     background: none;
     color: var(--color-page);
+  }
+
+  a:focus-visible {
+    color: var(--color-on-highlight);
   }
 }
 
@@ -2268,6 +2140,11 @@ a.document-card__title:hover {
     color: var(--color-text);
     font-weight: var(--weight-bold);
     text-decoration: none;
+
+    // Subtle hover tint matching .button--secondary.
+    &:hover {
+      background: color-mix(in srgb, currentColor 8%, transparent);
+    }
   }
 }
 
@@ -2335,8 +2212,6 @@ a.document-card__title:hover {
   .documents__bar,
   .document-actionbar,
   .document-toolbar,
-  .document-band__stack,
-  .document-band__beam,
   .document-manage,
   .documents-panel,
   .documents__filters,
@@ -2408,7 +2283,6 @@ a.document-card__title:hover {
     }
   }
 
-  .page-band & a:hover b,
   .page-band & a:focus-visible b {
     color: var(--color-on-highlight);
   }
@@ -2613,8 +2487,18 @@ button.button.button--secondary {
   color: var(--color-text);
   font-size: var(--text-sm);
 
-  &:hover,
+  &:hover {
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+    color: var(--color-text);
+  }
+
+  // Apply highlight only on keyboard focus, not pointer click.
   &:focus {
+    background: transparent;
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
     border-color: var(--color-highlight-edge);
     background: var(--color-highlight);
     color: var(--color-on-highlight);

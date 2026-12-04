@@ -14,7 +14,7 @@
     <p class="document-result__meta">
       <% if first.released_on %><span><%= _('Released {{date}}', date: document_short_date(first.released_on)) %></span><% end %>
       <% if extents.size == 1 && extents.first && extents.first != 'Table' %><span><%= _('{{extent}} each', extent: extents.first) %></span><% end %>
-      <span class="document-result__kind"><%= first.kind_label %></span>
+      <% if result_kind_shown?(first, released: first.released_on) %><span class="document-result__kind"><%= first.kind_label %></span><% end %>
       <span><%= _('{{count}} authorities', count: documents.size) %></span>
     </p>
     <% if first.description.present? && documents.map(&:description).uniq.size == 1 %>

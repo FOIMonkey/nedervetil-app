@@ -336,7 +336,7 @@ form input[type="submit"].attachment-management__secondary {
   }
 
   .redaction-page__clear:hover:not(:disabled) {
-    text-decoration-thickness: var(--border);
+    text-decoration-thickness: 2px;
   }
 }
 
@@ -391,10 +391,10 @@ form input[type="submit"].attachment-management__secondary {
   cursor: move;
   touch-action: none;
 
-  // The chosen box is the one "Remove this box" removes.
+  // Keep 2px outline on the selected box for visibility against 1px borders.
   &:focus,
   &.is-chosen {
-    outline: var(--border) solid var(--color-focus);
+    outline: 2px solid var(--color-focus);
     outline-offset: 1px;
   }
 

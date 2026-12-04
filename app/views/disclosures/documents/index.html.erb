@@ -45,9 +45,9 @@
       <p class="documents-sort">
         <%= _('Sort:') %>
         <% if search.sort == 'date' %>
-          <%= link_to _('Newest released'), disclosure_documents_path(filter_params(search, :sort, nil)) %> · <strong aria-current="true"><%= _('Date of the document') %></strong>
+          <%= link_to _('Newest released'), disclosure_documents_path(filter_params(search, :sort, nil)) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Date of the document') %></strong>
         <% else %>
-          <strong aria-current="true"><%= _('Newest released') %></strong> · <%= link_to _('Date of the document'), disclosure_documents_path(filter_params(search, :sort, 'date')) %>
+          <strong aria-current="true"><%= _('Newest released') %></strong><%= MetaLine::GAP %><%= link_to _('Date of the document'), disclosure_documents_path(filter_params(search, :sort, 'date')) %>
         <% end %>
       </p>
     <% end %>
@@ -91,7 +91,7 @@
         <section class="guide-card documents__empty">
           <h2><%= _('Shared replies appear here') %></h2>
           <p><%= _('When people share the replies they get, you’ll find them here. Until then, see who holds what.') %></p>
-          <p><%= link_to _('Browse topics'), request_journey_destination('topics') %> · <%= link_to _('Find an authority'), request_journey_destination('authorities') %></p>
+          <p><%= link_to _('Browse topics'), request_journey_destination('topics') %><%= MetaLine::GAP %><%= link_to _('Find an authority'), request_journey_destination('authorities') %></p>
         </section>
       <% elsif search.results.empty? %>
         <p class="documents__empty">

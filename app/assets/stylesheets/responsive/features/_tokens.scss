@@ -67,6 +67,7 @@ $paper: #f4f4f4;
   --color-header-bg: var(--grey-900);
   --color-header-text: var(--white);
   --color-header-soft: var(--grey-300);
+  --color-band-edge: var(--color-header-bg);
 
   --status-done-bg: var(--color-page);      --status-done-fg: var(--color-text);
   --status-none-bg: var(--color-page);      --status-none-fg: var(--color-text);
@@ -107,9 +108,9 @@ $paper: #f4f4f4;
 
   --radius: 0.25rem;
   --border-hair: 1px;
-  --border: 2px;
-  --border-rule: 3px;
-  --border-band: 4px;
+  --border: 1px;
+  --border-rule: 2px;
+  --border-band: 2px;
 
   --page-width: 70rem;    // $row-width in _settings.scss
   --gutter: 0.9375rem;    // Foundation's column padding

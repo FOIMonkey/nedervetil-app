@@ -23,9 +23,7 @@ module HelpSiteHelper
   # capitals it was listed with.
   def help_word_title(word) = word == word.downcase ? word.capitalize : word
 
-  # A help page's title is in the page band, with the section's sign beside
-  # it, so the page is a band view and its notice goes straight after the
-  # band (ApplicationHelper#band_notice). Call this after the band.
+  # Mark help pages as band views and render notices right after the band.
   def help_after_band
     content_for :body_class, ' band-view '
     band_notice

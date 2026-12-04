@@ -15,13 +15,13 @@
   <header class="page-band request-flow-band">
     <h1 class="page-band__title"><%= @title %></h1>
     <% if step == :who %>
-      <%= form_tag new_alaveteli_pro_info_request_path, method: :get, id: 'authority_form', class: 'request-flow-find', role: 'search' do %>
+      <%= form_tag new_alaveteli_pro_info_request_path, method: :get, id: 'authority_form', class: 'band-search band-search--wide request-flow-find', role: 'search' do %>
         <% carry.except(:journey).each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
         <% context.each do |name, value| %><%= hidden_field_tag "journey[#{name}]", value, id: nil %><% end %>
         <%= hidden_field_tag :step, 'who', id: nil %>
         <label class="visually-hidden" for="authority_query"><%= _('Authority') %></label>
         <input type="search" id="authority_query" name="query" value="<%= @authority_query %>" placeholder="<%= _('A council, police force, NHS trust or department') %>">
-        <button type="submit"><%= _('Find') %></button>
+        <button type="submit" class="button"><%= _('Find') %></button>
       <% end %>
     <% end %>
     <%= render partial: 'alaveteli_pro/info_requests/steps', locals: {
@@ -39,7 +39,7 @@
     <div class="request-flow">
       <% if subject.present? %><p class="request-flow__quiet"><%= _('About <b>{{subject}}</b>', subject: subject) %></p><% end %>
       <% if context['nation'] || context['holder'] %>
-        <p><%= [Topics::Topic::NATIONS[context['nation']], Topics::Suggestions::HOLDERS[context['holder']]].compact.map { |label| _(label) }.join(' · ') %></p>
+        <p><%= meta_join([Topics::Topic::NATIONS[context['nation']], Topics::Suggestions::HOLDERS[context['holder']]].compact.map { |label| _(label) }) %></p>
       <% end %>
       <% if @authority_results %>
         <ul class="authority-results" aria-label="<%= _('Authorities') %>">

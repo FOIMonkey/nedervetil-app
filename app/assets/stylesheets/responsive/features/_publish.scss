@@ -726,6 +726,10 @@ a.publish-thumb:visited {
     list-style: none;
     cursor: pointer;
 
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+
     &::-webkit-details-marker {
       display: none;
     }
@@ -1492,6 +1496,11 @@ button.publish-tool {
   background: var(--color-text);
   color: var(--color-page);
   box-shadow: none;
+
+  &:hover {
+    background: var(--color-page);
+    color: var(--color-text);
+  }
 }
 
 // In forced colours fills go, and with them what they said: what's on.
@@ -1528,6 +1537,17 @@ button.publish-tool {
   border-color: var(--color-text);
   background: var(--color-text);
   color: var(--color-page);
+}
+
+@property --nav-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes nav-fade {
+  from { --nav-fade: 2.5rem; }
+  to { --nav-fade: 0px; }
 }
 
 // On a phone the band folds, so what the page is about starts on the first
@@ -1619,11 +1639,19 @@ button.publish-tool {
     }
   }
 
+  // Fade trailing edge while scrollable; clear mask at end or on focus.
   #topnav .navigation {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - var(--nav-fade)), transparent);
+    animation: nav-fade linear both;
+    animation-timeline: scroll(self inline);
+
+    &:focus-within {
+      mask-image: none;
+    }
 
     li {
       flex: none;

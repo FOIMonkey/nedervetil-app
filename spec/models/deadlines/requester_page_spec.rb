@@ -46,7 +46,7 @@ RSpec.describe 'The requester’s own request page' do
                             decision: IncomingAttention::Effective::Decision.new(
                               bucket: 'routine_updates'
                             ))
-      { 'Acknowledgement' => 'Reply · Acknowledgement',
+      { 'Acknowledgement' => "Reply#{MetaLine::GAP}Acknowledgement",
         'Routine update' => 'Reply',
         'Other reply to review' => 'Reply',
         'Likely decision or review response' => 'Reply' }.each do |label, title|

@@ -254,7 +254,7 @@ module Deadlines
       if kind == :clarify && reply_by
         parts << _('reply by {{date}}', date: reply_by.strftime('%-d %b'))
       end
-      parts.join(' · ').presence
+      parts.join(MetaLine::GAP).presence
     end
 
     def adjustable_stage

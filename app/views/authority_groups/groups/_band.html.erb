@@ -3,7 +3,7 @@
              'documents' => authority_group_section_path(group.tag, here ? 'documents' : 'releases'),
              'foi_record' => authority_group_section_path(group.tag, 'foi_record') } %>
 <header class="page-band page-band--tabs">
-  <p class="page-band__back"><%= link_to _('Authorities'), request_journey_destination('authorities') %> · <%= link_to group.heading_label, request_journey_link_path(authority_groups_path(by: group.heading_key)) %></p>
+  <p class="page-band__back"><%= link_to _('Authorities'), request_journey_destination('authorities') %><%= MetaLine::GAP %><%= link_to group.heading_label, request_journey_link_path(authority_groups_path(by: group.heading_key)) %></p>
   <% if admin? && group.hidden? %>
     <p class="group-page__hidden page-band__label"><%= _('Hidden from visitors.') %></p>
   <% end %>

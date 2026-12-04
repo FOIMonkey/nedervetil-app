@@ -93,6 +93,14 @@ RSpec.describe ApplicationHelper do
     end
   end
 
+  describe '#meta_join' do
+    it 'spaces the facts by the gap, drops blanks and escapes plain text' do
+      line = helper.meta_join(['A & B', nil, '', helper.tag.b('3 pages')])
+      expect(line).to eq("A &amp; B#{MetaLine::GAP}<b>3 pages</b>")
+      expect(line).to be_html_safe
+    end
+  end
+
   describe '#render_flash' do
     it 'returns a string when given a string' do
       expect(render_flash('some text')).to eq('some text')
