@@ -1,0 +1,11 @@
+<ul class="site-search__list">
+  <% group.items.each do |body| %>
+    <li class="site-search__item">
+      <%= link_to body.name, request_journey_link_path(public_body_path(body), public_body: body), class: 'site-search__title' %>
+      <% if (line = Topics::Holds.kind(body)) %><span class="site-search__line"><%= line %></span><% end %>
+    </li>
+  <% end %>
+</ul>
+<% if group.more? %>
+  <p class="site-search__all"><%= link_to _('See all {{count}} authorities', count: group.total), request_journey_link_path(list_public_bodies_default_path(public_body_query: search.query)) %></p>
+<% end %>

@@ -27,7 +27,7 @@ Request correspondence (outgoing letters, authority replies, attachments, and ac
   * `PrivateArchive::StoragePolicy` (`config/initializers/private_archive.rb`) denies direct `ActiveStorage::BaseController` signed blob and disk URLs with `404`.
 * **CanCanCan abilities:** `Ability` splits read rules across `VisitorRules`, `RequesterRules`, and `AdminRules`, backed by `Ability::RequesterVisible` (allow-list prominence evaluation in both Ruby and SQL). Suspended or closed administrators lose all admin powers (`User#active_admin?`).
 * **Unified account experience:** Every signed-in account uses the unified inbox under `/pro/*`. Pro roles (`pro`, `pro_admin`), Stripe billing, and `rolify` are removed. `User#trusted?` (replacing `no_limit` and `can_make_batch_requests`) governs sending-limit exemptions and batch requests, with admin permission changes logged in `User::PermissionChange`.
-* **Closed public surfaces:** Public sharing tokens (`/r/*`), legacy feeds and tracking (`/feed/*`, `/track/*`), user walls and contact pages, `/api/v2/*`, and private counts in `/version.json` are closed. Legacy `/search` routes redirect to `/documents`, and public pages avoid setting a default locale cookie.
+* **Closed public surfaces:** Public sharing tokens (`/r/*`), legacy feeds and tracking (`/feed/*`, `/track/*`), user walls and contact pages, `/api/v2/*`, and private counts in `/version.json` are closed. `/search` provides a basic public search across authorities, topics, help answers, and published documents (legacy `/search/...` and `/advancedsearch` routes redirect there), and public pages avoid setting a default locale cookie.
 
 ---
 

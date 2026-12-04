@@ -1,0 +1,9 @@
+<%# The same rows as the Documents page, with their page lines. %>
+<ol class="documents__list">
+  <% group.items.each do |document| %>
+    <%= render partial: 'disclosures/documents/result', locals: { document: document, search: search.documents_search, in_batch: false } %>
+  <% end %>
+</ol>
+<% if group.more? %>
+  <p class="site-search__all"><%= link_to _('See all {{count}} documents', count: group.total), request_journey_link_path(disclosure_documents_path(q: search.query)) %></p>
+<% end %>

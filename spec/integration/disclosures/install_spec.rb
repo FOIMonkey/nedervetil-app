@@ -95,13 +95,13 @@ RSpec.describe 'Disclosures installation' do
       expect(response).to have_http_status(:not_found)
     end
 
-    it 'leaves core’s request and attachment routes and Manage’s alone, and sends the old search to the documents' do
+    it 'leaves core’s request and attachment routes and Manage’s alone, and sends the old search to the whole-site search' do
       expect(route('/request/pothole_repairs')).
         to include(controller: 'request', action: 'show')
       expect(route('/request/pothole_repairs/response/7/attach/2/letter.pdf')).
         to include(controller: 'attachments', action: 'show', part: '2')
       get '/search/pothole'
-      expect(response).to redirect_to('/documents?q=pothole')
+      expect(response).to redirect_to('/search?q=pothole')
       expect(route('/manage/attachments/1')).
         to include(controller: 'attachment_management/attachments',
                    action: 'show')

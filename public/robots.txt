@@ -32,6 +32,7 @@ Disallow: /documents.
 Disallow: /documents/*?
 Disallow: /documents/*/thumbnail
 Disallow: /documents/*/pages/
+Disallow: /search?
 Disallow: /topics?*step=
 Disallow: /topics/*step=
 Disallow: /topics/*view=

@@ -1,0 +1,41 @@
+<%# A GET form and plain links: works without JavaScript, sets no visitor cookies. %>
+<% search = @search %>
+<% content_for :body_class, 'band-view has-page-search' %>
+<% titles = { authorities: _('Authorities'), topics: _('Topics'), help: _('Help'), documents: _('Documents') } %>
+<div class="site-search">
+  <header class="page-band">
+    <h1 class="page-band__title"><%= search.query? ? _('Search results') : _('Search') %></h1>
+    <%= form_tag site_search_path, method: :get, role: 'search', enforce_utf8: false, class: 'band-search site-search__form' do %>
+      <label for="site-search-q" class="visually-hidden"><%= _('Search authorities, topics, help and documents') %></label>
+      <input type="search" id="site-search-q" name="q" value="<%= search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Bin collections') %>">
+      <%= request_journey_hidden_fields %>
+      <button type="submit" class="button"><%= _('Search') %></button>
+    <% end %>
+  </header>
+  <%= band_notice %>
+
+  <% found = search.found %>
+  <% if !search.query? %>
+    <p class="site-search__intro"><%= _('Search the authorities you can ask, our topics and help, and every published document.') %></p>
+  <% elsif found.empty? %>
+    <div class="site-search__none">
+      <h2><%= _('Nothing matches “{{query}}”', query: search.query) %></h2>
+      <p><%= _('Try fewer or different words, a {{topic}}, or {{find}}.', topic: link_to(_('topic'), request_journey_destination('topics')), find: link_to(_('find who holds it'), request_journey_destination('authorities'))) %></p>
+    </div>
+  <% else %>
+    <% if found.size > 1 %>
+      <ul class="site-search__jump" aria-label="<%= _('Results') %>">
+        <% found.each do |group| %>
+          <li><a href="#found-<%= group.kind %>"><%= titles[group.kind] %> <span class="site-search__count">(<%= group.total %>)</span></a></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <% found.each do |group| %>
+      <section class="site-search__group" id="found-<%= group.kind %>" aria-labelledby="found-<%= group.kind %>-title">
+        <h2 id="found-<%= group.kind %>-title" class="site-search__heading"><%= titles[group.kind] %></h2>
+        <%= render "site_search/#{group.kind}", group: group, search: search %>
+      </section>
+    <% end %>
+  <% end %>
+</div>

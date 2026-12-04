@@ -69,7 +69,7 @@
     <% end %>
   </summary>
   <div class="admin-drawer__body">
-    <%= topic_lines_field f, :keywords, 'Keywords', 'Phrases that suggest this question when a letter uses one, one per line.' %>
+    <%= topic_lines_field f, :keywords, 'Keywords', 'Phrases that suggest this question when a letter uses one, and find its topic on the Search page, one per line.' %>
     <%= topic_control(f, :warning, 'Warning', 'A refused line from the topic that applies to this question.') { f.select :warning, warnings, { include_blank: 'None' } } %>
     <%= topic_text_field f, :warning_title, 'Warning title', 'Puts the warning in the question’s own words.' %>
     <%= topic_text_field f, :warning_text, 'Warning text', nil, area: true, rows: 3 %>

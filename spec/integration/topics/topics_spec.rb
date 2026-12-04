@@ -109,10 +109,10 @@ RSpec.describe 'Topics' do
   end
 
   describe 'the home page' do
-    it 'searches the documents, then shows the first six topics and a row for all of them' do
+    it 'searches the site, then shows the first six topics and a row for all of them' do
       get '/'
       expect(response).to have_http_status(:ok)
-      expect(page.at('form.band-search')['action']).to eq('/documents')
+      expect(page.at('form.band-search')['action']).to eq('/search')
       shown = topics.sort_by(&:order).first(Topics::Topic::HOME)
       links = page.css('.home-topics__row a').map { |a| a['href'] }
       expect(links).to eq(shown.map { |t| "/topics/#{t.slug}" } + ['/topics'])

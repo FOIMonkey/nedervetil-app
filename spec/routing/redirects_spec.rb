@@ -103,20 +103,21 @@ RSpec.describe 'routing redirects', type: :request do
     expect(response).to redirect_to('/help/about')
   end
 
-  it 'sends the old search URLs to the documents with their words encoded' do
+  it 'sends the old search URLs to the whole-site search with their words encoded' do
     get('/search/%22fancy%20dog%22%20potholes/requests/newest')
     expect(response).
-      to redirect_to('/documents?q=%22fancy%20dog%22%20potholes')
+      to redirect_to('/search?q=%22fancy%20dog%22%20potholes')
     # The pages are gone for good, so the redirect is permanent; Rails marks a
     # route redirect no-cache, so no edge keeps it.
     expect(response).to have_http_status(:moved_permanently)
     expect(response.headers['Cache-Control']).to eq('no-cache')
 
     get('/search?query=%22fancy+dog%22')
-    expect(response).to redirect_to('/documents?q=%22fancy%20dog%22')
+    expect(response).to redirect_to('/search?q=%22fancy+dog%22')
+    expect(response).to have_http_status(:moved_permanently)
 
-    get('/search/')
-    expect(response).to redirect_to('/documents')
+    get('/advancedsearch')
+    expect(response).to redirect_to('/search')
   end
 
   it 'redirects old pro request routes', feature: :alaveteli_pro do

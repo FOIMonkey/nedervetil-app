@@ -1,0 +1,11 @@
+<ul class="site-search__list">
+  <% group.items.each do |topic| %>
+    <li class="site-search__item">
+      <%= link_to topic.title, request_journey_link_path(topic_path(topic.slug)), class: 'site-search__title' %>
+      <span class="site-search__line"><%= topic.summary %></span>
+    </li>
+  <% end %>
+</ul>
+<% if group.more? %>
+  <p class="site-search__all"><%= link_to _('See all topics'), request_journey_destination('topics') %></p>
+<% end %>

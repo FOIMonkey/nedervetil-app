@@ -12,6 +12,7 @@ class HelpSiteController < ApplicationController
     raise ActiveRecord::RecordNotFound unless @page
 
     @title = @page.title
+    set_no_crawl_headers if params[:q].present?
     render @page.view, locals: { section: @page.section, answer: @page.answer }
   end
 
