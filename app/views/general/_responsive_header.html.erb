@@ -16,7 +16,7 @@
       <%= render :partial => 'general/locale_switcher' %>
       <%= render partial: 'general/log_in_bar' %>
       <div id="navigation_search" class="navigation_search">
-        <form id="navigation_search_form" class="navigation_search_form" method="get" action="<%= disclosure_documents_path %>" role="search" data-controller="header-search" data-action="submit->header-search#open">
+        <form id="navigation_search_form" class="navigation_search_form" method="get" action="<%= site_search_path %>" role="search" data-controller="header-search" data-action="submit->header-search#open">
           <label class="visually-hidden" for="navigation_search_button">
             <%= _("Search") %>
           </label>

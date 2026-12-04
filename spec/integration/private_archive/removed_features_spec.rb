@@ -132,7 +132,7 @@ RSpec.describe 'URLs of removed inherited features' do
       end
   end
 
-  it 'sends the request listings and the request search to the documents' do
+  it 'sends the request listings to the documents, and the request search to the whole-site search' do
     %w[/browse /list /list/successful /list/climate/awaiting /list/all
        /list/recent].each do |old|
       viewers.each do |name, viewer|
@@ -142,16 +142,15 @@ RSpec.describe 'URLs of removed inherited features' do
       end
     end
 
-    { '/search' => '/documents',
-      '/search?query=bob' => '/documents?q=bob',
-      '/search/bob' => '/documents?q=bob',
-      '/search/bob/all' => '/documents?q=bob',
-      '/search/bob/requests' => '/documents?q=bob',
-      '/search/bob/users/newest' => '/documents?q=bob',
-      '/search/bob/bodies/relevant/advanced' => '/documents?q=bob',
-      '/search/tag:climate/requests' => '/documents?q=tag%3Aclimate',
-      '/advancedsearch' => '/documents',
-      '/advancedsearch?query=bob' => '/documents?q=bob' }.each do |old, new|
+    { '/search?query=bob' => '/search?q=bob',
+      '/search/bob' => '/search?q=bob',
+      '/search/bob/all' => '/search?q=bob',
+      '/search/bob/requests' => '/search?q=bob',
+      '/search/bob/users/newest' => '/search?q=bob',
+      '/search/bob/bodies/relevant/advanced' => '/search?q=bob',
+      '/search/tag:climate/requests' => '/search?q=tag%3Aclimate',
+      '/advancedsearch' => '/search',
+      '/advancedsearch?query=bob' => '/search?q=bob' }.each do |old, new|
       viewers.each do |name, viewer|
         visit_as(viewer, :get, old)
         expect(response).to redirect_to(new), "#{old} as #{name}"

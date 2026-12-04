@@ -45,9 +45,11 @@ module Disclosures
       end
     end
 
-    attr_reader :query, :filters, :page, :sort
+    attr_reader :query, :filters, :page, :sort, :per_page
 
-    def initialize(params)
+    # Optional per_page override for callers showing a subset (e.g. SiteSearch).
+    def initialize(params, per_page = PER_PAGE)
+      @per_page = per_page
       params = params.to_h.with_indifferent_access
       @query = params[:q].to_s.strip.first(200)
       @filters = FILTERS.
@@ -128,7 +130,7 @@ module Disclosures
     end
 
     def pages
-      (total.to_f / PER_PAGE).ceil
+      (total.to_f / per_page).ceil
     end
 
     def hits
@@ -240,7 +242,7 @@ module Disclosures
     private
 
     def entries
-      @entries ||= ordered(scope).limit(PER_PAGE).offset((page - 1) * PER_PAGE).
+      @entries ||= ordered(scope).limit(per_page).offset((page - 1) * per_page).
         pluck('disclosure_documents.id').map { |id| [[id, nil]] }
     end
 

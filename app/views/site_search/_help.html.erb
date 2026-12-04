@@ -1,0 +1,13 @@
+<ul class="site-search__list">
+  <% group.items.each do |answer| %>
+    <li class="site-search__item">
+      <%= link_to answer[:question], request_journey_link_path(answer[:url]), class: 'site-search__title' %>
+      <% if answer[:short].present? %><span class="site-search__line"><%= answer[:short] %></span><% end %>
+      <span class="site-search__from"><%= answer[:section] %></span>
+    </li>
+  <% end %>
+</ul>
+<% if group.more? %>
+  <%# The help page's filter starts from ?q=. %>
+  <p class="site-search__all"><%= link_to _('See all {{count}} answers', count: group.total), request_journey_link_path(help_home_path(q: search.query)) %></p>
+<% end %>

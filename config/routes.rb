@@ -31,19 +31,20 @@ Rails.application.routes.draw do
   root :to => 'general#frontpage',
        :as => :frontpage,
        :via => :get
-  # Requests are private, so the published documents are the only search.
-  # The old search URLs put their words in the path, with the kind of result
-  # and the sort order as trailing segments, or in ?query=.
-  documents_search = redirect do |params, request|
+  # Authorities, topics, help answers and published documents; never requests
+  # or people, which are private. The old search URLs put their words in the
+  # path, with the kind of result and the sort order as trailing segments, or
+  # in ?query= (SiteSearchController redirects /search?query=).
+  get '/search' => 'site_search#index', as: :site_search
+  old_search = redirect do |params, request|
     words = request.params['query'].presence || params[:combined].to_s.
       # rubocop:disable Layout/LineLength -- a regex
       sub(%r{(/(all|requests|users|bodies))?(/(newest|described|relevant))?(/advanced)?\z}, '')
     # rubocop:enable Layout/LineLength
-    path = '/documents'
-    words.present? ? "#{path}?q=#{ERB::Util.url_encode(words)}" : path
+    words.present? ? "/search?q=#{ERB::Util.url_encode(words)}" : '/search'
   end
-  get '/search(/*combined)', to: documents_search, format: false
-  get '/advancedsearch', to: documents_search
+  get '/search/*combined', to: old_search, format: false
+  get '/advancedsearch', to: old_search
   match '/version.:format' => 'general#version',
         :as => :version,
         :via => :get

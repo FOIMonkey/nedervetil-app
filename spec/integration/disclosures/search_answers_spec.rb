@@ -15,9 +15,7 @@ RSpec.describe 'Search answers' do
     )
   end
 
-  it 'keeps the masthead search going to the document results, titled with the words' do
-    get '/search', params: { query: 'potholes' }
-    expect(response).to redirect_to('/documents?q=potholes')
+  it 'titles the document results with the words' do
     get '/documents', params: { q: 'potholes' }
     expect(page.at_css('#content h1').text).to eq('Search results')
   end

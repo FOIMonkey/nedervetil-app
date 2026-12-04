@@ -4,8 +4,8 @@
     <h1 id="topics-title" class="page-band__title page-band__title--huge"><%= _('What do you want to know?') %></h1>
     <p class="page-band__summary topics__pitch"><%= current_user ? _('Find who holds it, see what’s already released, and ask in private.') : _('Find who holds it and see what’s already released.') %></p>
     <% more = @topic_count.to_i > @topics.size %>
-    <%= form_tag disclosure_documents_path, method: :get, role: 'search', enforce_utf8: false, class: 'band-search band-search--wide' do %>
-      <label for="topics-q" class="visually-hidden"><%= _('Search the documents') %></label>
+    <%= form_tag site_search_path, method: :get, role: 'search', enforce_utf8: false, class: 'band-search band-search--wide' do %>
+      <label for="topics-q" class="visually-hidden"><%= _('Search authorities, topics, help and documents') %></label>
       <input type="search" id="topics-q" name="q" placeholder="<%= _('Bin collections') %>" maxlength="200" autocomplete="off">
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
