@@ -132,17 +132,46 @@ module AttachmentManagement
       processing? && updated_at < 10.minutes.ago
     end
 
+    # Serialize creation + input attachment against FoiAttachment erasure so an
+    # in-flight save cannot attach private bytes onto a discarded revision.
+    def save_with_input!(input = nil)
+      Disclosures::Blobs::Staging.open(nil) do |staging|
+        blob = if input
+                 staging.upload(input.b,
+                                filename: 'input',
+                                content_type: 'application/octet-stream')
+               end
+        foi_attachment.with_lock do
+          foi_attachment.ensure_not_erased!
+          save!
+          output.attach(blob) if blob
+        end
+      end
+      self
+    end
+
     def discard!
       leave!('discarded', from: %w[processing ready failed])
     end
 
     def leave!(new_status, from: %w[processing ready])
+      blob = nil
       moved = with_status_lock(from) do
         update!(status: new_status)
-        output.purge if output.attached?
+        if output.attached?
+          blob = output.blob
+          output.detach
+        end
       end
-      Previews.clear(foi_attachment_id, output_sha256) if moved && output_sha256
-      moved
+      return false unless moved
+
+      sha = output_sha256
+      attachment_id = foi_attachment_id
+      ActiveRecord.after_all_transactions_commit do
+        blob&.purge_later
+        Previews.clear(attachment_id, sha) if sha
+      end
+      true
     end
 
     def with_status_lock(statuses)

@@ -328,7 +328,7 @@ class OutgoingMessage < ApplicationRecord
       if status == 'failed'
         record_failure_status
       elsif message_type == 'initial_request'
-        info_request.set_described_state('waiting_response')
+        record_initial_status
       elsif message_type == 'followup'
         record_followup_status
       end

@@ -34,4 +34,24 @@ RSpec.describe Disclosures::Document do
       expect(stale.pages).to be_empty
     end
   end
+
+  describe '.listed' do
+    let(:request) { FactoryBot.create(:info_request) }
+    let(:admin) { FactoryBot.create(:admin_user) }
+
+    it 'agrees with #listed? and public catalogue queries when no file is attached' do
+      draft = delivered_document(request, 'budget.txt', 'text/plain', 'Budget')
+      published = publish(draft, by: admin)
+      expect(published).to be_listed
+      expect(described_class.listed).to include(published)
+      expect(Disclosures::Search.new({}).total).to eq(1)
+      expect(Disclosures::Search.new({}).results).to eq([published])
+
+      published.foi_attachment.file.detach
+      expect(published.reload).not_to be_listed
+      expect(described_class.listed).not_to include(published)
+      expect(Disclosures::Search.new({}).total).to eq(0)
+      expect(Disclosures::Search.new({}).results).to be_empty
+    end
+  end
 end

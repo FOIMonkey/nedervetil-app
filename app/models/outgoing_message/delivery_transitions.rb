@@ -17,6 +17,15 @@ module OutgoingMessage::DeliveryTransitions
     end
   end
 
+  def record_initial_status
+    request = info_request
+    request.with_lock do
+      return if Deadlines::Closure.unread_replies?(request)
+
+      automatic { request.set_described_state('waiting_response') }
+    end
+  end
+
   # Guards with awaiting_description? instead of unread_replies? so an
   # auto-read reply being answered doesn't block clearing waiting_clarification.
   def record_followup_status
@@ -93,8 +102,18 @@ module OutgoingMessage::DeliveryTransitions
 
   def state_before(events, failure)
     events.select { |event| event.id < failure.id }.reverse.
-      filter_map(&:described_state).
+      filter_map { |event| classification_of(event) }.
       find { |state| state != 'error_message' } || 'waiting_response'
+  end
+
+  def classification_of(event)
+    return event.described_state if event.described_state
+    return unless event.event_type == 'edit'
+
+    state = event.params&.dig(:described_state).presence
+    return unless state
+
+    state unless state == event.params[:old_described_state]
   end
 
   def automatic(&block)

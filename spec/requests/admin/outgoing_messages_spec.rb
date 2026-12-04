@@ -306,5 +306,25 @@ RSpec.describe 'Admin outgoing messages', type: :request do
         to eq('anybody')
       expect(info_request.reload.reject_incoming_at_mta).to eq(false)
     end
+
+    [
+      ['a timeout', Errno::ETIMEDOUT, 'smtp timed out'],
+      ['an SMTP 550 recipient rejection', Net::SMTPFatalError,
+       '550 5.1.1 User unknown']
+    ].each do |label, error_class, error_message|
+      it "records a failure and alerts the admin on #{label}" do
+        allow_any_instance_of(ActionMailer::MessageDelivery).
+          to receive(:deliver_now).and_raise(error_class.new(error_message))
+
+        post resend_admin_outgoing_message_path(outgoing)
+
+        expect(response).to redirect_to(admin_request_path(info_request))
+        expect(outgoing.reload.status).to eq('failed')
+        expect(info_request.reload.last_event.event_type).to eq('send_error')
+        expect(info_request.last_event.params[:reason]).
+          to include(error_message)
+        expect(flash[:error]).to include('Could not resend outgoing message')
+      end
+    end
   end
 end

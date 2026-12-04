@@ -117,6 +117,30 @@ RSpec.describe 'Attachment management draft lifecycle' do
     end
   end
 
+  describe 'preview cleanup' do
+    let(:cache_dir) { File.join(AttachmentManagement.workspace, pdf.id.to_s) }
+
+    it 'keeps the cache empty when the attachment is erased during a render' do
+      previews = previews_for(pdf)
+      allow_any_instance_of(AttachmentManagement::Engines::Raster).
+        to receive(:render_pdf_page).and_wrap_original do |render, *args|
+          render.call(*args)
+          pdf.erase_own_copy!(editor: owner, reason: 'Synthetic erasure')
+        end
+
+      expect { previews.png(1) }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(File.exist?(cache_dir)).to be(false)
+    end
+
+    it 'cannot cache previously loaded bytes after attachment destruction' do
+      previews = previews_for(pdf)
+      pdf.destroy!
+
+      expect { previews.file }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(File.exist?(cache_dir)).to be(false)
+    end
+  end
+
   describe 'retention [P2]' do
     # The source is read on the real clock: travel_to freezes time, and
     # FoiAttachment#masked? needs masked_at in the past, so a read inside it

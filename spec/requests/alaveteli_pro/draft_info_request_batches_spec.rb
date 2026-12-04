@@ -400,6 +400,16 @@ RSpec.describe 'Pro batch request drafts', type: :request do
           expect(response).to redirect_to(expected_path)
         end
       end
+
+      context 'when update_bodies receives an unknown action with no draft' do
+        it 'returns not found instead of crashing' do
+          put update_bodies_alaveteli_pro_draft_info_request_batches_path,
+              params: {
+                alaveteli_pro_draft_info_request_batch: { action: 'unknown' }
+              }
+          expect(response).to have_http_status(:not_found)
+        end
+      end
     end
   end
 

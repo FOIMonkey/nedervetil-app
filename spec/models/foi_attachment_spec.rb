@@ -1441,4 +1441,120 @@ RSpec.describe FoiAttachment do
       expect(sanitised).not_to include('ping=')
     end
   end
+
+  describe 'revision and preview cleanup on erase and destroy' do
+    include ActiveJob::TestHelper
+
+    let(:incoming_message) { FactoryBot.create(:incoming_message) }
+    let(:attachment) { incoming_message.foi_attachments.first }
+    let(:admin) { FactoryBot.create(:admin_user) }
+
+    def create_revision_with_output(part, bytes: 'draft copy')
+      rev = AttachmentManagement::Revision.create!(
+        foi_attachment: part,
+        user: admin,
+        kind: 'text_edit',
+        status: 'ready',
+        source_sha256: Digest::SHA256.hexdigest('orig'),
+        source_content_type: part.content_type,
+        source_filename: part.filename,
+        instructions: {}
+      )
+      rev.output.attach(io: StringIO.new(bytes),
+                        filename: 'draft.txt',
+                        content_type: 'text/plain',
+                        identify: false)
+      rev
+    end
+
+    it 'discards revisions, purges their stored files, and clears previews on erase' do
+      rev = create_revision_with_output(attachment)
+      blob = rev.output.blob
+      expect(blob.service.exist?(blob.key)).to be(true)
+      expect(AttachmentManagement::Previews).
+        to receive(:clear).with(attachment.id)
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) do
+        attachment.erase_own_copy!(editor: admin, reason: 'GDPR erasure')
+      end
+
+      expect(rev.reload.status).to eq('discarded')
+      expect(rev.output).not_to be_attached
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(blob.service.exist?(blob.key)).to be(false)
+    end
+
+    it 'keeps a ready revision’s original bytes downloadable if erasure rolls back' do
+      rev = create_revision_with_output(attachment, bytes: 'keep these bytes')
+      blob = rev.output.blob
+      allow(AttachmentManagement::Previews).to receive(:clear)
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) do
+        ActiveRecord::Base.transaction do
+          attachment.erase_own_copy!(editor: admin, reason: 'Refused erasure')
+          raise ActiveRecord::Rollback
+        end
+      end
+
+      expect(rev.reload.status).to eq('ready')
+      expect(rev.output).to be_attached
+      expect(blob.service.exist?(blob.key)).to be(true)
+      expect(rev.output_bytes).to eq('keep these bytes')
+      expect(AttachmentManagement::Previews).not_to have_received(:clear)
+    end
+
+    it 'refuses saving a revision with input once the attachment is erased' do
+      attachment.erase_own_copy!(editor: admin, reason: 'GDPR erasure')
+      rev = AttachmentManagement::Revision.new(
+        foi_attachment: attachment,
+        user: admin,
+        kind: 'text_edit',
+        status: 'processing',
+        source_sha256: Digest::SHA256.hexdigest('orig'),
+        source_content_type: attachment.content_type,
+        source_filename: attachment.filename,
+        instructions: {}
+      )
+
+      expect {
+        rev.save_with_input!('private draft bytes')
+      }.to raise_error(FoiAttachment::ErasedError)
+      expect(rev).not_to be_persisted
+      expect(
+        ActiveStorage::Blob.where(filename: 'input').count
+      ).to eq(0)
+    end
+
+    it 'destroys revisions, removes stored files, and clears previews on destroy' do
+      rev = create_revision_with_output(attachment)
+      blob = rev.output.blob
+      expect(blob.service.exist?(blob.key)).to be(true)
+      expect(AttachmentManagement::Previews).
+        to receive(:clear).with(attachment.id)
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) do
+        attachment.destroy!
+      end
+
+      expect(AttachmentManagement::Revision.exists?(rev.id)).to be(false)
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(blob.service.exist?(blob.key)).to be(false)
+    end
+
+    it 'removes revision rows, stored files, and previews when deleting the request' do
+      rev = create_revision_with_output(attachment)
+      blob = rev.output.blob
+      expect(blob.service.exist?(blob.key)).to be(true)
+      expect(AttachmentManagement::Previews).
+        to receive(:clear).with(attachment.id)
+
+      perform_enqueued_jobs(only: ActiveStorage::PurgeJob) do
+        incoming_message.info_request.destroy!
+      end
+
+      expect(AttachmentManagement::Revision.exists?(rev.id)).to be(false)
+      expect(ActiveStorage::Blob.exists?(blob.id)).to be(false)
+      expect(blob.service.exist?(blob.key)).to be(false)
+    end
+  end
 end

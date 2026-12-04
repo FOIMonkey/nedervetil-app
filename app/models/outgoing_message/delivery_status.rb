@@ -20,6 +20,7 @@ module OutgoingMessage::DeliveryStatus
        Errno::EPIPE,
        Errno::ETIMEDOUT,
        Net::SMTPAuthenticationError,
+       Net::SMTPFatalError,
        Net::SMTPServerBusy,
        Net::SMTPSyntaxError,
        Net::SMTPUnknownError,

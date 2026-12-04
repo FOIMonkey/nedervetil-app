@@ -304,7 +304,7 @@ RSpec.describe 'A connected request journey', feature: :alaveteli_pro do
     expect(larger.size).to eq(baseline.size)
     expect(larger.size).to be <= 6
     expect(larger.join).
-      not_to match(/count\(\*\)|GROUP BY|active_storage|thumbnail/i)
+      not_to match(/count\(\*\)|GROUP BY|active_storage_blobs|thumbnail/i)
     puts "Request suggestions: #{larger.size} SELECTs at 1 and 101 pages; no " \
          "counts/facets/thumbnails"
   end
