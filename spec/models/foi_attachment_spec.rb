@@ -1440,6 +1440,42 @@ RSpec.describe FoiAttachment do
       expect(sanitised).not_to include('srcset')
       expect(sanitised).not_to include('ping=')
     end
+
+    it 'keeps readable body text wrapped inside broken or unknown tags' do
+      html = '<html><body>This email has also been sent to: ' \
+             '<span, class=label, label-info=>recipient</span>' \
+             '<p>Here is the FOI response.</p><o:p>Signed, FOI Team</o:p>' \
+             '</body></html>'
+      sanitised = attachment.sanitise_html(html)
+
+      expect(sanitised).to include('This email has also been sent to:')
+      expect(sanitised).to include('Here is the FOI response.')
+      expect(sanitised).to include('Signed, FOI Team')
+      expect(sanitised).not_to include('<span,')
+      expect(sanitised).not_to include('<o:p')
+    end
+
+    it 'prunes non-text elements and scrubs dangerous attributes inside broken tags' do
+      html = '<html><head><style>body { color: red; }</style></head><body>' \
+             '<span, class=x>' \
+             '<script>alert(1)</script>' \
+             '<style>.hidden { display: none; }</style>' \
+             '<iframe src="https://evil.test">frame fallback</iframe>' \
+             '<noscript>nojs</noscript>' \
+             '<template><p>tpl</p></template>' \
+             '<object data="x">obj fallback</object>' \
+             '<xmp>raw xmp</xmp>' \
+             '<p onclick="evil()">Keep ' \
+             '<a href="javascript:alert(1)">this</a></p>' \
+             '</span></body></html>'
+      sanitised = attachment.sanitise_html(html)
+
+      expect(sanitised).to include('<p>Keep <a>this</a></p>')
+      expect(sanitised).not_to include(
+        'alert(1)', 'color: red', 'display: none', 'frame fallback',
+        'nojs', 'tpl', 'obj fallback', 'raw xmp', 'onclick', 'javascript:'
+      )
+    end
   end
 
   describe 'revision and preview cleanup on erase and destroy' do

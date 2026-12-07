@@ -20,7 +20,7 @@
 
   <div class="controls">
     <%= text_area_tag 'response',
-      (params[:response] || h(@change_request_user_response)),
+      (params[:response] || @change_request_user_response&.to_str),
       id: 'change_request_user_response_field',
       rows: 10,
       class: 'span6' %>

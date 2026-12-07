@@ -103,7 +103,8 @@ class OutgoingMessage < ApplicationRecord
   )
 
   def self.default_salutation(public_body)
-    _("Dear {{public_body_name}},", public_body_name: public_body.name)
+    PlainTextTranslation._("Dear {{public_body_name}},",
+                           public_body_name: public_body.name)
   end
 
   def self.fill_in_salutation(text, public_body)

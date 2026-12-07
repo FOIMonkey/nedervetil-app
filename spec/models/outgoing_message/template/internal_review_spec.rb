@@ -93,6 +93,19 @@ RSpec.describe OutgoingMessage::Template::InternalReview do
     it 'returns a custom letter' do
       expect(subject.letter(letter: 'custom')).to eq("\n\ncustom")
     end
+
+    it 'leaves ampersands and apostrophes unescaped in plain text' do
+      attrs = { public_body_name: "Children's & Health",
+                info_request_title: "Costs & '24 figures",
+                url: 'http://test.host/request/costs' }
+      body = subject.body(attrs)
+
+      expect(body).to include("Dear Children's & Health,")
+      expect(body).to include("Children's & Health's handling")
+      expect(body).to include("'Costs & '24 figures'")
+      expect(body).not_to include('&amp;', '&#39;')
+      expect(body).not_to be_html_safe
+    end
   end
 
   describe '#signoff' do

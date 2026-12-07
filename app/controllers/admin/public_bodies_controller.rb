@@ -46,7 +46,7 @@ class Admin::PublicBodiesController < AdminController
       @change_request_user_response = render_to_string(
         template: "admin/public_body_change_requests/add_accepted",
         formats: [:text]
-      )
+      ).to_str
       @public_body.name = @change_request.public_body_name
       @public_body.request_email = @change_request.public_body_email
       @public_body.last_edit_comment = @change_request.comment_for_public_body
@@ -65,7 +65,7 @@ class Admin::PublicBodiesController < AdminController
       if @public_body.save
         if @change_request
           response_text = params[:response].gsub(
-            _("[Authority URL will be inserted here]"),
+            PlainTextTranslation._("[Authority URL will be inserted here]"),
             public_body_url(@public_body, only_path: false)
           )
           @change_request.close!
@@ -93,7 +93,7 @@ class Admin::PublicBodiesController < AdminController
         render_to_string(
           template: 'admin/public_body_change_requests/update_accepted',
           formats: [:text]
-        )
+        ).to_str
       @public_body.request_email = @change_request.public_body_email
       @public_body.last_edit_comment = @change_request.comment_for_public_body
     else

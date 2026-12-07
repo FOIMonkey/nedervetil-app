@@ -27,7 +27,7 @@ class ApplicationMailer < ActionMailer::Base
   self.raise_delivery_errors = true
 
   # The subject: arg must be a proc, it is localized with the user's locale.
-  def mail_user(user, subject:, **opts)
+  def mail_user(user, subject:, **opts, &block)
     if user.is_a?(User)
       locale = user.locale
       opts[:to] = user.name_and_email
@@ -47,11 +47,11 @@ class ApplicationMailer < ActionMailer::Base
 
     set_auto_generated_headers
 
-    default_opts = {
-      subject: AlaveteliLocalization.with_locale(locale) { subject.call }
-    }
-    default_opts.merge!(opts)
-    mail(default_opts)
+    AlaveteliLocalization.with_locale(locale) do
+      default_opts = { subject: subject.call }
+      default_opts.merge!(opts)
+      mail(default_opts, &block)
+    end
   end
 
   # Set headers that mark an email as being auto-generated and suppress out of

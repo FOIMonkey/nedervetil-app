@@ -206,6 +206,25 @@ RSpec.describe 'Admin public bodies', type: :request do
           expect(page.at_css('#change_request_user_response_field').text).
             to match('Thanks for your suggestion to add A New Body')
         end
+
+        context 'with special characters in the authority and requester names' do
+          let(:change_request) do
+            FactoryBot.create(
+              :add_body_request,
+              user: nil,
+              user_name: "O'Brien & Co",
+              user_email: 'obrien@localhost',
+              public_body_name: "Children's & Schools </textarea>"
+            )
+          end
+
+          it 'does not double-escape entities in the response textarea' do
+            text = page.at_css('#change_request_user_response_field').text
+            expect(text).to include("Dear O'Brien & Co,")
+            expect(text).to include("Children's & Schools </textarea>")
+            expect(text).not_to include('&amp;', '&#39;')
+          end
+        end
       end
     end
 
@@ -442,6 +461,30 @@ RSpec.describe 'Admin public bodies', type: :request do
         it 'should show a default response text' do
           expect(page.at_css('#change_request_user_response_field').text).
             to match('Thanks for your suggestion to update the email address')
+        end
+
+        context 'with an ampersand in the email address and body name' do
+          let(:public_body) do
+            FactoryBot.create(:public_body, name: "Health & Safety's Office")
+          end
+          let(:change_request) do
+            FactoryBot.create(
+              :update_body_request,
+              public_body: public_body,
+              user: nil,
+              user_name: "O'Brien",
+              user_email: 'obrien@localhost',
+              public_body_email: 'dp&foi@localhost'
+            )
+          end
+
+          it 'does not double-escape entities in the response textarea' do
+            text = page.at_css('#change_request_user_response_field').text
+            expect(text).to include("Dear O'Brien,")
+            expect(text).to include("Health & Safety's Office")
+            expect(text).to include('dp&foi@localhost')
+            expect(text).not_to include('&amp;', '&#39;')
+          end
         end
       end
     end

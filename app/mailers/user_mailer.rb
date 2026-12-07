@@ -9,10 +9,11 @@ class UserMailer < ApplicationMailer
     @name = user.name
     @url = url
 
-    subject = reasons[:email_subject] || _(
-      'Confirm your account on {{site_name}}', site_name: site_name
-    )
-    mail_user(user, subject: -> { subject })
+    mail_user(user, subject: -> {
+      reasons[:email_subject] || _(
+        'Confirm your account on {{site_name}}', site_name: site_name
+      )
+    })
   end
 
   def already_registered(user, reasons, url)
@@ -20,10 +21,11 @@ class UserMailer < ApplicationMailer
     @name = user.name
     @url = url
 
-    subject = reasons[:email_subject] || _(
-      'Your account on {{site_name}}', site_name: site_name
-    )
-    mail_user(user, subject: -> { subject })
+    mail_user(user, subject: -> {
+      reasons[:email_subject] || _(
+        'Your account on {{site_name}}', site_name: site_name
+      )
+    })
   end
 
   def changeemail_confirm(user, new_email, url)
@@ -46,11 +48,12 @@ class UserMailer < ApplicationMailer
     @name = user.name
     @new_email = new_email
 
-    subject = _(
-      "Someone asked to change your email address on {{site_name}}",
-      site_name: site_name
-    )
-    mail_user(user, subject: -> { subject })
+    mail_user(user, subject: -> {
+      _(
+        "Someone asked to change your email address on {{site_name}}",
+        site_name: site_name
+      )
+    })
   end
 
   def changeemail_already_used(old_email, new_email)

@@ -4,7 +4,7 @@ class OutgoingMessage
     # salutation that OutgoingMessage.fill_in_salutation fills per authority.
     class BatchRequest
       def self.placeholder_salutation
-        _('Dear [Authority name],')
+        PlainTextTranslation._('Dear [Authority name],')
       end
 
       def body(opts = {})
@@ -24,7 +24,7 @@ class OutgoingMessage
       end
 
       def signoff(replacements = {})
-        _("Yours faithfully,", replacements)
+        PlainTextTranslation._("Yours faithfully,", replacements)
       end
 
       private
