@@ -23,7 +23,7 @@ RSpec.describe 'Dragging categories into order', js: true do
   end
 
   def mouse
-    page.driver.browser.mouse
+    page.driver.current_page.mouse
   end
 
   def centre(element)

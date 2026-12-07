@@ -35,7 +35,7 @@ RSpec.describe 'The box and text editors', js: true do
   end
 
   def mouse
-    page.driver.browser.mouse
+    page.driver.current_page.mouse
   end
 
   # Wait for image load; the editor refuses drawing on unloaded pages.
@@ -75,7 +75,7 @@ RSpec.describe 'The box and text editors', js: true do
   end
 
   def press(*keys)
-    page.driver.browser.keyboard.type(keys)
+    page.driver.current_page.keyboard.type(keys)
   end
 
   let(:leave) { 'Leave with unfinished edits? They have not been applied.' }

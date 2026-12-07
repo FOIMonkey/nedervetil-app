@@ -163,7 +163,7 @@ group :test do
   gem 'simplecov', '~> 1.3.2'
   gem 'simplecov-lcov', '~> 0.9.0'
   gem 'capybara', '~> 3.40.0'
-  gem 'cuprite', '~> 0.21'
+  gem 'cuprite', '~> 1.0'
 end
 
 group :test, :development do
@@ -178,7 +178,7 @@ end
 group :development do
   gem 'annotaterb', '~> 4.26.0'
   gem 'web-console', '>= 3.3.0'
-  gem 'rubocop', '~> 1.92.0', require: false
+  gem 'rubocop', '~> 1.93.0', require: false
   gem 'rubocop-capybara', require: false
   gem 'rubocop-factory_bot', require: false
   gem 'rubocop-performance', require: false
