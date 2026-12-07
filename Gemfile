@@ -89,7 +89,7 @@ gem 'activejob-unique', '~> 0.5.0'
 gem 'bcrypt', '~> 3.1.22'
 gem 'cancancan', '~> 3.7.0'
 gem 'charlock_holmes', '~> 0.7.9'
-gem 'dalli', '~> 5.3.4'
+gem 'dalli', '~> 5.5.0'
 gem 'exception_notification', '~> 5.0.1'
 gem 'friendly_id', '~> 5.7.0'
 gem 'htmlentities', '~> 4.4.2'
@@ -100,7 +100,7 @@ gem 'countries', '~> 8.1.0'
 gem 'mail', '~> 2.9.1'
 gem 'marcel', '~> 1.2'
 gem 'nokogiri', '~> 1.19.7'
-gem 'puma', '~> 8.1.3'
+gem 'puma', '~> 8.1.4'
 gem 'rack', '~> 3.2.9'
 gem 'rack-utf8_sanitizer', '~> 1.11.1'
 gem 'matrix', '~> 0.4.3'
@@ -110,7 +110,7 @@ gem 'net-protocol', '~> 0.4.0'
 gem 'ostruct', '~> 0.6.3'
 gem 'redcarpet', '~> 3.6.1'
 gem 'rqrcode', '~> 3.2.0'
-gem 'rubyzip', '~> 3.7.0'
+gem 'rubyzip', '~> 3.7.1'
 gem 'ruby-progressbar', '~> 1.13'
 gem 'secure_headers', '~> 7.3.0'
 gem 'sidekiq', '~> 8.1.7'
@@ -132,7 +132,7 @@ gem 'uri', '~> 1.1.2'
 
 # Gems related to internationalisation
 gem 'i18n', '~> 1.15.2'
-gem 'rails-i18n', '~> 8.1.0'
+gem 'rails-i18n', '~> 8.1.1'
 gem 'gettext_i18n_rails', '~> 2.2.0'
   gem 'fast_gettext', '~> 4.3.0'
 gem 'gettext', '~> 3.5.2'
@@ -152,14 +152,14 @@ gem 'office_package', path: 'gems/office_package'
 gem 'pdf_redactor', path: 'gems/pdf_redactor'
 
 # Storage backend (S3 API; also used for S3-compatible stores)
-gem 'aws-sdk-s3', '~> 1.245', require: false
+gem 'aws-sdk-s3', '~> 1.246', require: false
 
 # Storage content analyzers
 gem 'excel_analyzer', path: 'gems/excel_analyzer', require: false
 
 group :test do
   gem 'compare-xml', '~> 1.0'
-  gem 'webmock', '~> 3.42.0'
+  gem 'webmock', '~> 4.1.0'
   gem 'simplecov', '~> 1.3.2'
   gem 'simplecov-lcov', '~> 0.9.0'
   gem 'capybara', '~> 3.40.0'
