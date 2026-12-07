@@ -124,15 +124,22 @@ RSpec.describe User::Unused do
       end
     end
 
+    context 'when user is banned' do
+      let!(:banned_user) { FactoryBot.create(:user, :unused, :banned) }
+
+      it 'excludes banned users so email bans are preserved' do
+        is_expected.not_to include(banned_user)
+      end
+    end
+
     it 'returns an ActiveRecord::Relation' do
       is_expected.to be_a(ActiveRecord::Relation)
     end
 
     it 'is chainable with other scopes' do
-      FactoryBot.create(:user, :unused)
-      FactoryBot.create(:user, :unused, :banned)
+      FactoryBot.create(:user, :unused, closed_at: 1.day.ago)
 
-      expect(subject.banned).to have_attributes(count: 1)
+      expect(subject.not_closed).to include(unused_user)
     end
   end
 end

@@ -58,6 +58,10 @@ class FoiAttachment < ApplicationRecord
   has_one :user, through: :info_request
   has_one :disclosure_document, class_name: 'Disclosures::Document',
                                 inverse_of: :foi_attachment
+  has_many :attachment_management_revisions,
+           class_name: 'AttachmentManagement::Revision',
+           inverse_of: :foi_attachment,
+           dependent: :destroy
   has_many :applied_revisions,
            -> { where(status: 'applied').order(applied_at: :desc, id: :desc) },
            class_name: 'AttachmentManagement::Revision',
@@ -70,6 +74,7 @@ class FoiAttachment < ApplicationRecord
 
   before_validation :ensure_filename!, only: [:filename]
   after_update :invalidate_attention_prediction
+  after_destroy :clear_attachment_management_previews
 
   scope :binary, -> { where.not(content_type: AlaveteliTextMasker::TEXT_MASK) }
 
@@ -304,5 +309,12 @@ class FoiAttachment < ApplicationRecord
     end
 
     raise MissingError, "attachment still missing after masking (ID=#{id})"
+  end
+
+  def clear_attachment_management_previews
+    attachment_id = id
+    ActiveRecord.after_all_transactions_commit do
+      AttachmentManagement::Previews.clear(attachment_id)
+    end
   end
 end

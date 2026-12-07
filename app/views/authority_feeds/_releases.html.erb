@@ -9,7 +9,7 @@
     <% releases.each do |release| %>
       <li>
         <%= link_to release.url, rel: 'nofollow noopener', class: 'group-page__external' do %><%= release.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
-        <span class="group-page__meta"><%= document_date(release.released_on) %></span>
+        <span class="group-page__meta"><%= document_short_date(release.released_on) %></span>
       </li>
     <% end %>
   </ul>

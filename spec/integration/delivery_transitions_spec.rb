@@ -330,4 +330,92 @@ RSpec.describe 'A follow-up sent while a reply is unread' do
     expect_unread(newer)
     expect(request.reload.described_state).to eq('waiting_response')
   end
+
+  it 'leaves an unread reply untouched when the initial request is resent' do
+    request = new_request
+    newer = reply(request, start + 4.days)
+    initial = request.outgoing_messages.first
+    initial.prepare_message_for_resend
+
+    travel_to(start + 5.days) do
+      initial.record_email_delivery(
+        request.public_body.request_email,
+        '<resend-initial@example.invalid>',
+        'resent'
+      )
+    end
+
+    expect_unread(newer)
+  end
+
+  it 'ignores an admin edit that left the classification unchanged' do
+    request = new_request
+    reply(request, start + 2.days)
+    classify(request, 'rejected', start + 2.days + 1.hour)
+    request.log_event('edit',
+                      editor: 'admin',
+                      old_described_state: 'not_held',
+                      described_state: 'not_held')
+
+    followup = OutgoingMessage.create!(
+      info_request: request.reload, status: 'ready',
+      message_type: 'followup', what_doing: 'normal_sort',
+      body: "Dear Authority,\n\nSynthetic.\n\nYours faithfully,\n\n" \
+            "#{owner.name}"
+    )
+    followup.record_email_failure('Temporary failure')
+    expect(request.reload.described_state).to eq('error_message')
+
+    followup.prepare_message_for_resend
+    followup.record_email_delivery(
+      request.public_body.request_email,
+      '<resent-after-unchanged-edit@example.invalid>',
+      'resent'
+    )
+
+    expect(request.reload.described_state).to eq('rejected')
+  end
+end
+
+RSpec.describe 'Admin metadata edit classification restoration',
+               type: :request do
+  include_context 'with incoming attention off'
+
+  it 'restores a state set via admin metadata edit after a failed follow-up is resent' do
+    admin = FactoryBot.create(:admin_user)
+    owner = FactoryBot.create(:user)
+    request_record = FactoryBot.create(:info_request, user: owner)
+
+    sign_in(admin)
+    put admin_request_path(request_record), params: {
+      info_request: {
+        title: request_record.title,
+        prominence: request_record.prominence,
+        described_state: 'rejected',
+        awaiting_description: false,
+        allow_new_responses_from: request_record.allow_new_responses_from,
+        handle_rejected_responses: request_record.handle_rejected_responses
+      }
+    }
+    expect(response).to redirect_to(admin_request_url(request_record))
+    expect(request_record.reload.described_state).to eq('rejected')
+
+    followup = OutgoingMessage.create!(
+      info_request: request_record, status: 'ready',
+      message_type: 'followup', what_doing: 'normal_sort',
+      body: "Dear Authority,\n\nSynthetic.\n\nYours faithfully,\n\n" \
+            "#{owner.name}"
+    )
+    followup.record_email_failure('Temporary failure')
+    expect(request_record.reload.described_state).to eq('error_message')
+
+    followup.prepare_message_for_resend
+    followup.record_email_delivery(
+      request_record.public_body.request_email,
+      '<resent-after-edit@example.invalid>',
+      'resent'
+    )
+
+    expect(request_record.reload.described_state).to eq('rejected')
+  end
 end

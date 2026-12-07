@@ -7,15 +7,16 @@
    when :needs
      if row.unread.any?
        files = row.unread_files
-       [row.unread.one? ? _('Replied') : n_('{{count}} reply', '{{count}} replies', row.unread.size, count: row.unread.size), (n_('{{count}} file', '{{count}} files', files, count: files) if files.positive?)].compact.join(' · ')
+       meta_join([row.unread.one? ? _('Replied') : n_('{{count}} reply', '{{count}} replies', row.unread.size, count: row.unread.size), (n_('{{count}} file', '{{count}} files', files, count: files) if files.positive?)])
      elsif %i[ask_review regulator clarify].include?(action.kind) && (event = latest_reply.call)
        "#{Deadlines::History.reply_title(request, event)}.#{drafts}"
      else
        action.label
      end
    when :overdue
-     ["#{action.kind == :review ? _('{{review}} late', review: action.review_word.upcase_first) : _('Late')} · #{_('due {{date}}', date: fmt.(action.date))}",
-      (_('reminded {{date}}', date: fmt.(action.reminder.created_at.to_date)) if action.reminder)].compact.join(' · ')
+     meta_join([action.kind == :review ? _('{{review}} late', review: action.review_word.upcase_first) : _('Late'),
+                _('due {{date}}', date: fmt.(action.date)),
+                (_('reminded {{date}}', date: fmt.(action.reminder.created_at.to_date)) if action.reminder)])
    when :waiting
      quiet = true
      if action.adjustment
@@ -58,7 +59,7 @@
     <% elsif action.kind == :response %>
       <%= _('Response due {{date}}', date: fmt.(action.date)) %>
     <% elsif action.kind == :review %>
-      <%= _('Internal review due {{date}}', date: fmt.(action.date)) %>
+      <%= action.date ? _('Internal review due {{date}}', date: fmt.(action.date)) : action.label %>
     <% elsif action.kind == :clarify %>
       <%= _('Asked {{date}}', date: fmt.(action.date)) %>
     <% elsif action.kind == :read_reply && action.date %>

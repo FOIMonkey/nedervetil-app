@@ -4,6 +4,8 @@ require 'spec_helper'
 # each step, unsandboxed. The isolation itself needs real bubblewrap.
 RSpec.describe 'Converters routed through AlaveteliSandbox' do
   describe 'with the sandbox required' do
+    include_context 'with a separate Manage workspace'
+
     let(:volume) { Dir.mktmpdir('sandbox-volume') }
     let(:bwrap) { File.join(Dir.tmpdir, "pass-bwrap-#{SecureRandom.hex(4)}") }
 
@@ -106,16 +108,15 @@ RSpec.describe 'Converters routed through AlaveteliSandbox' do
         pages: [AttachmentFixtures.letter_page(secret: 'x'),
                 AttachmentFixtures.letter_page(secret: 'y')]
       )
+      attachment = FactoryBot.create(:foi_attachment)
       previews = AttachmentManagement::Previews.new(
-        attachment_id: 0,
+        attachment_id: attachment.id,
         sha256: SecureRandom.hex(32),
         content_type: 'application/pdf'
       ) { pdf }
       expect(previews.page_count).to eq(2)
       png = previews.png(1)
       expect(File.binread(png, 8)).to eq("\x89PNG\r\n\x1A\n".b)
-    ensure
-      AttachmentManagement::Previews.clear(0)
     end
 
     it 'reads a scanned PDF with OCR in a job' do

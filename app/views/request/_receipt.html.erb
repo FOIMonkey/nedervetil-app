@@ -18,10 +18,9 @@
 <% waiting = owner && row && !can?(:publish_from_reply, reply.message) ? row.main.reject(&:document) : [] %>
 <section class="receipt" aria-labelledby="receipt-title">
   <h2 id="receipt-title" class="receipt__head">
-    <% if !reply.due %><%= _('{{public_body_name}} replied', public_body_name: body_name) %>
-    <% elsif reply.late? %><%= _('{{public_body_name}} replied late', public_body_name: body_name) %>
-    <% else %><%= _('{{public_body_name}} replied on time', public_body_name: body_name) %><% end %>
-    <span class="receipt__date">· <%= fmt.(reply.date) %></span>
+    <%= if !reply.due then _('{{public_body_name}} replied', public_body_name: body_name)
+        elsif reply.late? then _('{{public_body_name}} replied late', public_body_name: body_name)
+        else _('{{public_body_name}} replied on time', public_body_name: body_name) end %><%= MetaLine::GAP %><span class="receipt__date"><%= fmt.(reply.date) %></span>
   </h2>
   <%= render partial: 'request/incoming_outcome', locals: { incoming_message: reply.message } %>
   <% if said %>

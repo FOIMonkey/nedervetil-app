@@ -5,7 +5,7 @@ require 'capybara/cuprite'
 CUPRITE_OPTIONS = {
   js_errors: true,
   # Keep Cloudflare Turnstile unloaded so specs only see widget markup.
-  url_blacklist: [%r{\Ahttps://challenges\.cloudflare\.com/}],
+  url_blocklist: [%r{\Ahttps://challenges\.cloudflare\.com/}],
   process_timeout: 60,
   # A page's first visit can wait on a cold asset compile.
   timeout: 30,
@@ -130,7 +130,8 @@ module JavascriptHelpers
   # A value from the page, or nil while it is between documents.
   def page_value(script)
     page.evaluate_script(script)
-  rescue Ferrum::NoExecutionContextError, Ferrum::NodeNotFoundError
+  rescue Ferrum::ExecutionContextDestroyedError,
+         Ferrum::NoExecutionContextError, Ferrum::NodeNotFoundError
     nil
   end
 end

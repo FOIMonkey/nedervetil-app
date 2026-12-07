@@ -7,6 +7,10 @@ module Disclosures
     MAX_TEXT = 4.megabytes
     ALWAYS = %w[hidden_sheet very_hidden_sheet].freeze
     PAIRED = %w[named_ranges external_links].freeze
+    SPREADSHEET_OPTIONAL_EMPTY = %w[hidden_rows hidden_columns].freeze
+    UNREADABLE = N_(
+      'The file couldn’t be opened to list what it carries.'
+    ).freeze
 
     Finding = Struct.new(:label, :level) do
       def high?
@@ -17,37 +21,47 @@ module Disclosures
     module_function
 
     # read: optional OfficePackage::Isolated read that requested 'hidden'.
-    def findings(path, document, read: nil)
+    def findings(path, document, read: nil, spreadsheet: false)
       unless read
         return OfficePackage::Isolated.read(%w[hidden], path: path) do |own|
-          findings(path, document, read: own)
+          findings(path, document, read: own, spreadsheet: spreadsheet)
         end
       end
 
       items = read.value('hidden')
-      paired = paired?(items, read, document)
+      paired = paired?(items, read, document, spreadsheet: spreadsheet)
       items.filter_map do |item|
-        next if item.type == 'title' && !names_requester?(item, document)
+        if item.type == 'title'
+          next if spreadsheet || !names_requester?(item, document)
+        end
         if PAIRED.include?(item.type)
           next paired ? Finding.new(label(item), :high) : nil
         end
 
-        Finding.new(label(item), level(item, document))
+        Finding.new(label(item),
+                    level(item, document, spreadsheet: spreadsheet))
       end
     rescue OfficePackage::Error
-      [Finding.new(_('The file couldn’t be opened to list what it carries.'),
-                   :high)]
+      [Finding.new(_(UNREADABLE), :high)]
     end
 
-    def level(item, document)
+    def level(item, document, spreadsheet: false)
       return :high if ALWAYS.include?(item.type)
       return :high unless item.readable
+
+      if spreadsheet
+        if SPREADSHEET_OPTIONAL_EMPTY.include?(item.type) && item.texts.empty?
+          return :low
+        end
+
+        return :high
+      end
       return :low if item.texts.empty?
 
       high?(item.texts, document) ? :high : :low
     end
 
-    def high?(texts, document)
+    def high?(texts, document, spreadsheet: false)
       texts = Array(texts).map { |text| text.to_s.strip }.reject(&:empty?)
       return false if texts.empty?
 
@@ -56,17 +70,20 @@ module Disclosures
 
       joined = texts.join("\n")
       joined.bytesize > MAX_TEXT ||
-        personal?(joined, document, pii_text: distinct.join("\n"))
+        personal?(joined, document, pii_text: distinct.join("\n"),
+                                    spreadsheet: spreadsheet)
     end
 
-    def personal?(text, document, pii_text: nil)
+    def personal?(text, document, pii_text: nil, spreadsheet: false)
       cleaned = Masking.clean(text)
       return true if cleaned.match?(MySociety::Validate.email_find_regexp)
 
       return true if Masking.apply(cleaned, document) != cleaned
 
-      user = document.requester
-      return true if user.present? && Checks.names?(user, cleaned)
+      unless spreadsheet
+        user = document.requester
+        return true if user.present? && Checks.names?(user, cleaned)
+      end
       return false unless PiiCheck.enabled?
 
       PiiCheck.call(pii_text ? Masking.clean(pii_text) : cleaned) != :clear
@@ -74,13 +91,13 @@ module Disclosures
       true
     end
 
-    def paired?(items, read, document)
+    def paired?(items, read, document, spreadsheet: false)
       return false unless PAIRED.all? { |type| items.any? { _1.type == type } }
 
       texts = read.value('content_texts')
       joined = texts.join("\n").byteslice(0, MAX_TEXT)
       pii_text = PiiCheck.deduplicated(texts).join("\n").byteslice(0, MAX_TEXT)
-      personal?(joined, document, pii_text: pii_text)
+      personal?(joined, document, pii_text: pii_text, spreadsheet: spreadsheet)
     rescue OfficePackage::Error
       true
     end
@@ -95,20 +112,35 @@ module Disclosures
       values = { name: item.name, sheet: item.name, count: item.count }
       text = case item.type
              when 'hidden_sheet'
-               PlainTextTranslation._('Hidden sheet: {{name}}', values)
+               if item.name.present?
+                 PlainTextTranslation._('Hidden sheet: {{name}}', values)
+               else
+                 n_('{{count}} hidden sheet', '{{count}} hidden sheets',
+                    item.count, count: item.count)
+               end
              when 'very_hidden_sheet'
                PlainTextTranslation._('Very hidden sheet: {{name}}', values)
              when 'hidden_rows'
-               PlainTextTranslation.n_(
-                 '{{sheet}}: {{count}} hidden row',
-                 '{{sheet}}: {{count}} hidden rows', item.count, values
-               )
+               if item.name.present?
+                 PlainTextTranslation.n_(
+                   '{{sheet}}: {{count}} hidden row',
+                   '{{sheet}}: {{count}} hidden rows', item.count, values
+                 )
+               else
+                 n_('{{count}} hidden row', '{{count}} hidden rows',
+                    item.count, count: item.count)
+               end
              when 'hidden_columns'
-               PlainTextTranslation.n_(
-                 '{{sheet}}: {{count}} hidden column range',
-                 '{{sheet}}: {{count}} hidden column ranges', item.count,
-                 values
-               )
+               if item.name.present?
+                 PlainTextTranslation.n_(
+                   '{{sheet}}: {{count}} hidden column range',
+                   '{{sheet}}: {{count}} hidden column ranges', item.count,
+                   values
+                 )
+               else
+                 n_('{{count}} hidden column', '{{count}} hidden columns',
+                    item.count, count: item.count)
+               end
              when 'pivot_caches'
                _('Pivot table caches (they can hold all the data behind a ' \
                  'table)')

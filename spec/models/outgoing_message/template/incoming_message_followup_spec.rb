@@ -25,6 +25,12 @@ RSpec.describe OutgoingMessage::Template::IncomingMessageFollowup do
       expect(subject.salutation(public_body_name: 'A body')).
         to eq('Dear A body,')
     end
+
+    it 'leaves ampersands and apostrophes unescaped in plain text' do
+      salutation = subject.salutation(public_body_name: "O'Brien & Co")
+      expect(salutation).to eq("Dear O'Brien & Co,")
+      expect(salutation).not_to be_html_safe
+    end
   end
 
   describe '#letter' do

@@ -57,8 +57,9 @@ RSpec.describe 'A reply and its next steps', feature: :alaveteli_pro do
     message = reply_to(request)
     page = visit("/request/#{request.url_title}")
     receipt = page.at_css('.receipt')
-    expect(receipt.at_css('h2').text.squish).
-      to eq("#{request.public_body.short_name} replied on time · 28 Sep")
+    expect(receipt.at_css('h2').text.strip).
+      to eq("#{request.public_body.short_name} replied on time" \
+            "#{MetaLine::GAP}28 Sep")
     # The question is the one yellow thing on the page until it's answered.
     expect(receipt.at_css('.receipt__act--primary')).to be_nil
     links = receipt.css('.receipt__acts a').to_h { |link|
@@ -178,8 +179,9 @@ RSpec.describe 'A reply and its next steps', feature: :alaveteli_pro do
     reply_to(request, at: Time.zone.parse('2026-10-09 11:00'))
     page = visit("/request/#{request.url_title}",
                  at: Time.zone.parse('2026-10-09 12:00'))
-    expect(page.at_css('.receipt h2').text.squish).
-      to eq("#{request.public_body.short_name} replied late · 9 Oct")
+    expect(page.at_css('.receipt h2').text.strip).
+      to eq("#{request.public_body.short_name} replied late" \
+            "#{MetaLine::GAP}9 Oct")
   end
 
   it 'shows the reply for context and sends only the composed follow-up' do

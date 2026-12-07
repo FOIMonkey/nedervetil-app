@@ -52,12 +52,11 @@ module Deadlines
         set(:post, :awaiting_authority, request.date_response_required_by)
       when 'internal_review'
         review = Stage.review_basis(request)
-        @adjustment = Adjustment.current(request, 'review')
-        if review
-          set(:review,
-              :awaiting_authority,
-              @adjustment&.due_on || Stage.computed_due_on(request, 'review'))
-        end
+        @adjustment = Adjustment.current(request, 'review') if review
+        due = if review
+                @adjustment&.due_on || Stage.computed_due_on(request, 'review')
+              end
+        set(:review, :awaiting_authority, due)
       when 'waiting_clarification'
         set(:clarify,
             :action_required,
@@ -157,7 +156,8 @@ module Deadlines
     end
 
     def remindable?
-      late? && reminder.nil?
+      Reminder::STAGES.include?(kind.to_s) && late? &&
+        Reminder.eligible_for?(request) && reminder.nil?
     end
 
     # Review deadline for a late reply: required in Scotland (FOISA s.20(9),
@@ -193,8 +193,12 @@ module Deadlines
       when :response then late? ? _('Response overdue') : _('Response due')
       when :post then _('Reply by post expected')
       when :review
-        if scottish? then late? ? _('Review overdue') : _('Review due')
-        else late? ? _('Internal review overdue') : _('Internal review due')
+        if date.nil?
+          scottish? ? _('Review requested') : _('Internal review requested')
+        elsif scottish?
+          late? ? _('Review overdue') : _('Review due')
+        else
+          late? ? _('Internal review overdue') : _('Internal review due')
         end
       when :clarify then _('Clarification requested')
       when :ask_review
@@ -250,10 +254,12 @@ module Deadlines
       if kind == :clarify && reply_by
         parts << _('reply by {{date}}', date: reply_by.strftime('%-d %b'))
       end
-      parts.join(' · ').presence
+      parts.join(MetaLine::GAP).presence
     end
 
     def adjustable_stage
+      return if kind == :review && date.nil?
+
       { response: 'response',
         review: 'review',
         ask_review: 'review_request' }[kind]

@@ -150,7 +150,11 @@ module Disclosures
       return if admin_publisher?
 
       reason = requester_safety_block(prepared)
-      raise Error::NeedsAdmin, reason if reason
+      return unless reason
+
+      raise Error::NeedsAdmin.new(
+        reason, findings: prepared.render.attributes[:hidden_content]
+      )
     end
 
     def check_ready!(attachment)
@@ -202,7 +206,8 @@ module Disclosures
         return _('This file needs a site privacy check before it can be ' \
                  'shared. An admin needs to check it first.')
       end
-      if Array(notes['risky_hidden']).any?
+      if Array(notes['risky_hidden']).any? &&
+         !FoiAttachment::SpreadsheetHold.reviewed?(document.foi_attachment)
         return _('This file has hidden content that needs an admin’s check ' \
                  'before it can go public.')
       end

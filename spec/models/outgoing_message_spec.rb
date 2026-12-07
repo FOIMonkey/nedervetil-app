@@ -42,6 +42,19 @@ RSpec.describe OutgoingMessage do
       expect(described_class.fill_in_salutation(text, public_body)).
         to eq('Dear A Body,')
     end
+
+    it 'leaves ampersands and apostrophes unescaped in plain text' do
+      text = "Dear [Authority name],\n\nPlease send the report."
+      public_body = FactoryBot.build(
+        :public_body,
+        name: "Attorney-General's & Health"
+      )
+      filled = described_class.fill_in_salutation(text, public_body)
+
+      expect(filled).
+        to eq("Dear Attorney-General's & Health,\n\nPlease send the report.")
+      expect(filled).not_to be_html_safe
+    end
   end
 
   describe '.with_body' do
@@ -556,7 +569,7 @@ RSpec.describe OutgoingMessage do
           not_to include("Please enter your letter requesting information")
       end
 
-      it "can cope with HTML entities in the message body" do
+      it "catches unchanged template even when body name has apostrophes" do
         test_body = FactoryBot.create(:public_body,
                                       name: "D's Test Authority")
 
@@ -571,6 +584,14 @@ RSpec.describe OutgoingMessage do
                               what_doing: 'normal_sort',
                               info_request: info_request)
 
+        outgoing_message.valid?
+        expect(outgoing_message.errors.messages[:body]).
+          to include("Please enter your letter requesting information")
+
+        outgoing_message.body =
+          "Dear D's Test Authority,\n\n" \
+          "I would like some information please.\n\n" \
+          "Yours faithfully,\n\n"
         outgoing_message.valid?
         expect(outgoing_message.errors.messages[:body]).
           not_to include("Please enter your letter requesting information")

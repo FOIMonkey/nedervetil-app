@@ -100,6 +100,32 @@ RSpec.describe 'Pro requests', type: :request do
         expect(heading).to eq('Banned from this site')
       end
     end
+
+    context 'when FOI does not apply to the public body' do
+      let(:public_body) { FactoryBot.create(:public_body, :not_apply) }
+
+      before { sign_in pro_user }
+
+      it 'tells the user and includes any authority notes' do
+        FactoryBot.create(
+          :note, :for_public_body,
+          notable: public_body,
+          rich_body: 'Contact the regulator instead.'
+        )
+
+        get new_alaveteli_pro_info_request_path(
+          public_body: public_body.url_name
+        )
+
+        expect(response).to have_http_status(:ok)
+        expect(heading).to eq(
+          "Freedom of Information law does not apply to '#{public_body.name}'"
+        )
+        expect(page.text).to include('cannot make a request to them')
+        expect(page.at_css('#notes').text).
+          to include('Contact the regulator instead.')
+      end
+    end
   end
 
   describe 'GET preview' do
@@ -127,6 +153,18 @@ RSpec.describe 'Pro requests', type: :request do
       it 'tells the user' do
         get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
         expect(heading).to eq("'#{public_body.name}' is defunct")
+      end
+
+      context 'when FOI does not apply to the public body' do
+        let(:public_body) { FactoryBot.create(:public_body, :not_apply) }
+
+        it 'tells the user' do
+          get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
+          expect(response).to have_http_status(:ok)
+          expect(heading).to eq(
+            "Freedom of Information law does not apply to '#{public_body.name}'"
+          )
+        end
       end
     end
 
@@ -170,6 +208,25 @@ RSpec.describe 'Pro requests', type: :request do
       end
     end
 
+    context 'when FOI does not apply to the public body' do
+      let(:public_body) { FactoryBot.create(:public_body, :not_apply) }
+      let(:draft) do
+        FactoryBot.create(:draft_info_request, public_body: public_body,
+                                               user: pro_user)
+      end
+
+      it 'refuses the submission and explains why' do
+        sign_in pro_user
+        expect {
+          post alaveteli_pro_info_requests_path, params: review_params(draft)
+        }.not_to change(InfoRequest, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(heading).to eq(
+          "Freedom of Information law does not apply to '#{public_body.name}'"
+        )
+      end
+    end
+
     context 'if the current_user is banned' do
       before do
         pro_user.update!(ban_text: 'banned')
@@ -183,6 +240,37 @@ RSpec.describe 'Pro requests', type: :request do
         }.not_to change(InfoRequest, :count)
         expect(response).to have_http_status(:unprocessable_content)
         expect(heading).to eq('Banned from this site')
+      end
+
+      it 'does not create a new draft when posting letter params' do
+        body = FactoryBot.create(:public_body)
+        expect {
+          post alaveteli_pro_info_requests_path, params: {
+            save_draft: 1,
+            info_request: { title: 'Banned draft', public_body_id: body.id },
+            outgoing_message: { body: 'Banned text' }
+          }
+        }.not_to change(DraftInfoRequest, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(heading).to eq('Banned from this site')
+      end
+
+      it 'leaves an existing draft untouched when posting edits while banned' do
+        original_title = draft.title
+        original_body = draft.body
+
+        post alaveteli_pro_info_requests_path, params: {
+          draft_id: draft.id,
+          save_draft: 1,
+          info_request: { title: 'Overwritten title',
+                          public_body_id: draft.public_body_id },
+          outgoing_message: { body: 'Overwritten text' }
+        }
+
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(heading).to eq('Banned from this site')
+        expect(draft.reload.title).to eq(original_title)
+        expect(draft.body).to eq(original_body)
       end
     end
 

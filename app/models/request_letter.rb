@@ -11,24 +11,20 @@ module RequestLetter
     template.salutation(public_body_name: body_name)
   end
 
-  # Unescape gettext's HTML-escaped salutation for plain-text letters.
-  def greeting_text(body_name)
-    CGI.unescapeHTML(greeting(body_name).to_str)
-  end
-
   def join(middle, body_name, user_name)
     text(greeting(body_name), middle, template.signoff, user_name)
   end
 
   def text(greeting, middle, signoff, user_name)
-    "#{CGI.unescapeHTML(greeting.to_str)}\n\n" \
+    "#{greeting}\n\n" \
       "#{middle.to_s.gsub("\r\n", "\n").strip}\n\n#{signoff}\n\n#{user_name}"
   end
 
   # Returns middle text or nil; accepts legacy HTML-escaped greetings.
   def split(body, body_name, user_name)
     text = body.to_s.gsub("\r\n", "\n").strip
-    greetings = [greeting_text(body_name), greeting(body_name).to_str].uniq.
+    legacy = template.salutation(public_body_name: ERB::Util.h(body_name.to_s).to_str)
+    greetings = [greeting(body_name), legacy].uniq.
       map { |line| Regexp.escape(line) }
     # rubocop:disable Layout/LineLength
     pattern = /\A(?:#{greetings.join('|')})\s*(.*?)\s*#{Regexp.escape(template.signoff)}\s*#{Regexp.escape(user_name.to_s)}\z/m

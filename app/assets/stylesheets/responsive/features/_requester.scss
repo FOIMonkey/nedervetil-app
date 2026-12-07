@@ -47,10 +47,6 @@
 
 .request-band__title {
   max-width: 22ch;
-
-  @include respond-min($main_menu-mobile_menu_cutoff) {
-    font-size: 2.75rem;
-  }
 }
 
 .request-band__facts {
@@ -124,12 +120,13 @@
 
 .deadline-track__fill {
   left: 0;
-  background: var(--color-highlight);
+  background: var(--color-header-text);
 }
 
+// Hatched bar for time past due date.
 .deadline-track__overrun {
   right: 0;
-  background: repeating-linear-gradient(-45deg, var(--color-highlight) 0 6px, var(--color-header-bg) 6px 11px);
+  background: repeating-linear-gradient(-45deg, var(--color-header-text) 0 1px, transparent 1px 4px);
 }
 
 .deadline-track__stop {
@@ -192,7 +189,7 @@
 .deadline-track__today {
   position: absolute;
   top: 2.65rem;
-  color: var(--color-highlight);
+  color: var(--color-header-text);
   font-size: var(--text-xs);
   font-weight: var(--weight-bold);
   white-space: nowrap;
@@ -378,6 +375,10 @@ $request-column: 46rem;
   text-align: left;
   text-decoration: underline;
   cursor: pointer;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 // What the page is about: the latest reply, or what it's waiting for. Plain on
@@ -484,6 +485,7 @@ $request-column: 46rem;
   overflow-wrap: anywhere;
 
   blockquote {
+    max-width: 68ch;
     margin: 0;
     padding: 0;
     border: 0;
@@ -885,6 +887,10 @@ a.receipt__act--primary:visited {
       text-decoration: underline;
     }
 
+    &:hover .receipt__label {
+      text-decoration-thickness: 2px;
+    }
+
     &::-webkit-details-marker {
       display: none;
     }
@@ -1034,6 +1040,13 @@ span.next-step__minor {
     background: var(--color-text);
     color: var(--color-page);
     font-weight: var(--weight-medium);
+
+    &:hover,
+    &:focus-visible {
+      background: var(--color-highlight);
+      border-color: var(--color-highlight-edge);
+      color: var(--color-on-highlight);
+    }
   }
 }
 
@@ -1268,45 +1281,54 @@ a.document-tile__title:visited {
   }
 }
 
+// Three-column dashboard summary strip; negative left margin aligns the first cell with the column edge.
 .home-spots {
+  --home-spots-inset: var(--space-3);
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-  max-width: 40rem;
-  margin: var(--space-5) 0 0;
+  max-width: calc(36rem + var(--home-spots-inset));
+  margin: var(--space-5) 0 0 calc(-1 * var(--home-spots-inset));
   padding: 0;
   list-style: none;
+
+  @include respond-min($main_menu-mobile_menu_cutoff) {
+    --home-spots-inset: var(--space-5);
+  }
+
+  li + li a {
+    border-left: var(--border-hair) solid var(--grey-700);
+  }
 
   a,
   a:link,
   a:visited {
     display: block;
     height: 100%;
-    // A step less below: the last line's own leading makes up the difference.
-    padding: var(--space-3) var(--space-3) var(--space-2);
-    border-top: var(--border-band) solid var(--grey-700);
-    background: var(--grey-900);
-    color: var(--color-header-text);
+    padding: 0 var(--home-spots-inset);
+    color: var(--color-header-soft);
     text-decoration: none;
   }
 
-  a:hover,
-  a:focus-visible {
-    background: var(--color-highlight);
-    color: var(--color-on-highlight);
+  a:hover .home-spots__label {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
   }
 }
 
-.home-spots__urgent a,
-.home-spots__urgent a:link,
-.home-spots__urgent a:visited {
-  border-top-color: var(--color-highlight);
+.home-spots__urgent a:is(:link, :visited) {
+  color: var(--color-header-text);
+}
+
+// Keep focus rule after urgent link colours so focus wins.
+.home-spots a:focus-visible {
+  background: var(--color-highlight);
+  color: var(--color-on-highlight);
 }
 
 .home-spots__figure {
   display: block;
-  font-size: var(--text-2xl);
-  font-weight: var(--weight-bold);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-medium);
   line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
@@ -1314,7 +1336,6 @@ a.document-tile__title:visited {
 .home-spots__label {
   display: block;
   margin-top: var(--space-1);
-  font-weight: var(--weight-medium);
 }
 
 .home-spots__extra {
@@ -1402,6 +1423,11 @@ a.dashboard-chip:visited {
   border: var(--border) solid var(--color-text);
   font-weight: var(--weight-medium);
   text-decoration: none;
+
+  // Subtle hover tint matching .button--secondary.
+  &:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
 }
 
 .dashboard-search {
@@ -1452,7 +1478,13 @@ a.dashboard-chip:visited {
     text-decoration: none;
   }
 
-  a[aria-current="page"] {
+  // Subtle hover tint matching .button--secondary.
+  a:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  a[aria-current="page"],
+  a:focus-visible {
     @include highlighted;
     border-color: var(--color-highlight-edge);
   }
@@ -1490,7 +1522,7 @@ a.pile__title,
 a.pile__title:link,
 a.pile__title:visited {
   font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
   line-height: 1.3;
 }
 
@@ -1547,7 +1579,7 @@ a.pile__title:visited {
 }
 
 .pile__over {
-  background: repeating-linear-gradient(-45deg, var(--color-highlight) 0 4px, var(--ink) 4px 7px);
+  background: repeating-linear-gradient(-45deg, var(--color-text) 0 1px, transparent 1px 4px);
 }
 
 .pile__more {
@@ -1569,10 +1601,6 @@ a.pile__title:visited {
 
   .page-band__title {
     max-width: 22ch;
-
-    @include respond-min($main_menu-mobile_menu_cutoff) {
-      font-size: 2.75rem;
-    }
   }
 }
 
@@ -1650,39 +1678,8 @@ a.pile__title:visited {
   }
 }
 
-.request-flow-find {
-  display: flex;
-  max-width: 46rem;
+.band-search.request-flow-find {
   margin: var(--space-5) 0 0;
-  padding: var(--space-2);
-  background: var(--color-highlight);
-
-  // White on the highlight in both colour schemes; the light palette keeps the
-  // shared focus style, which reads it, from turning the field dark.
-  input[type=search] {
-    @include palette-light;
-    flex: 1;
-    min-width: 0;
-    @include button-field-height($button-large);
-    margin: 0;
-    padding: 0 var(--space-3);
-    border: var(--border) solid var(--ink);
-    border-radius: 0;
-    background: var(--white);
-    color: var(--ink);
-    font-size: var(--text-xl);
-  }
-
-  button {
-    @include button-size-large;
-    margin: 0;
-    border: var(--border) solid var(--ink);
-    border-left: 0;
-    border-radius: 0;
-    background: var(--ink);
-    color: var(--white);
-    cursor: pointer;
-  }
 }
 
 .request-flow {
@@ -2499,6 +2496,10 @@ button.request-to__change {
   font-size: var(--text-md);
   text-decoration: underline;
   cursor: pointer;
+
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
 }
 
 .request-sheet__review {
@@ -2782,6 +2783,10 @@ details[open] > summary {
       font-size: var(--text-md);
       font-weight: var(--weight-regular);
       text-decoration: underline;
+
+      &:hover {
+        text-decoration-thickness: 2px;
+      }
     }
   }
 }

@@ -210,6 +210,14 @@ RSpec.describe 'Request classifications', type: :request do
             help_unhappy_path(info_request.url_title)
           )
         end
+
+        it 'allows classifying into an admin-only state and redirects cleanly' do
+          post_status('not_foi')
+          expect(response).to redirect_to(
+            show_request_path(info_request.url_title)
+          )
+          expect(info_request.reload.described_state).to eq('not_foi')
+        end
       end
 
       describe 'when logged in as the requestor' do
@@ -313,6 +321,15 @@ RSpec.describe 'Request classifications', type: :request do
           expect(response).to redirect_to(
             help_unhappy_path(info_request.url_title)
           )
+        end
+
+        %w[not_foi vexatious attention_requested].each do |admin_state|
+          it "forbids classifying as #{admin_state}", local_requests: false do
+            post_status(admin_state)
+            expect(response).to have_http_status(:forbidden)
+            expect(info_request.reload.described_state).
+              to eq('waiting_response')
+          end
         end
 
         it 'knows about extended states' do

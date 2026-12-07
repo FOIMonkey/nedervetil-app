@@ -205,6 +205,13 @@ module Disclosures
       end
     end
 
+    # Omit document kind when redundant with the title or release label.
+    def result_kind_shown?(document, released:)
+      return false if released && document.kind == 'released_records'
+
+      !document.title.to_s.downcase.start_with?(document.kind_label.downcase)
+    end
+
     # Strips a leading kind_label prefix already shown above the title in lists.
     def document_display_title(document)
       title = document.title.to_s

@@ -90,6 +90,7 @@ class OneTimePasswordsController < ApplicationController
 
   def check_two_factor_config
     return if AlaveteliConfiguration.enable_two_factor_auth
+    return if action_name.in?(%w[show destroy]) && current_user&.totp?
 
     raise ActiveRecord::RecordNotFound
   end

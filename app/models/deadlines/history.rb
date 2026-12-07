@@ -41,7 +41,7 @@ module Deadlines
 
     def self.reply_title(request, event)
       got(request, event, reply_suffix(request, event)) ||
-        [_('Reply'), reply_suffix(request, event)].compact.join(' · ')
+        [_('Reply'), reply_suffix(request, event)].compact.join(MetaLine::GAP)
     end
 
     def self.got(request, event, suffix)

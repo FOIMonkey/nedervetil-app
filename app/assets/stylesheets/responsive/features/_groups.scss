@@ -102,31 +102,6 @@
   }
 }
 
-.groups-index__list--cards {
-  gap: var(--space-6) var(--space-5);
-
-  li {
-    position: relative;
-    display: block;
-    padding: var(--space-3) var(--space-4);
-    border: var(--border) solid var(--color-rule);
-  }
-
-  a::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-  }
-
-  li:hover,
-  li:focus-within {
-    @include highlighted;
-  }
-}
-
 .body-holds,
 .body-figures {
   margin-bottom: var(--space-6);

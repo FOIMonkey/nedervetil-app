@@ -4,7 +4,7 @@ class OutgoingMessage
     # with standard review wording and a placeholder for complaint details.
     class InternalReview
       def self.details_placeholder
-        _('GIVE DETAILS ABOUT YOUR COMPLAINT HERE')
+        PlainTextTranslation._('GIVE DETAILS ABOUT YOUR COMPLAINT HERE')
       end
 
       def body(opts = {})
@@ -13,31 +13,35 @@ class OutgoingMessage
       end
 
       def salutation(replacements = {})
-        _("Dear {{public_body_name}},", replacements)
+        PlainTextTranslation._("Dear {{public_body_name}},", replacements)
       end
 
       def letter(replacements = {})
         if replacements[:letter]
           "\n\n#{ replacements[:letter] }"
         else
-          msg = _("Please pass this on to the person who conducts Freedom " \
-                   "of Information reviews.")
+          msg = PlainTextTranslation._(
+            "Please pass this on to the person who conducts Freedom " \
+            "of Information reviews."
+          )
           msg += "\n\n"
-          msg += _("I am writing to request an internal review of " \
-                   "{{public_body_name}}'s handling of my FOI request " \
-                   "'{{info_request_title}}'.",
-                   replacements)
+          msg += PlainTextTranslation._(
+            "I am writing to request an internal review of " \
+            "{{public_body_name}}'s handling of my FOI request " \
+            "'{{info_request_title}}'.",
+            replacements
+          )
           msg += "\n\n\n\n"
           msg += " [ #{ self.class.details_placeholder } ]"
 
           # No link to the request's page: the authority can't open a private
           # request, and already has the emails.
-          ActiveSupport::SafeBuffer.new("\n\n") << msg
+          "\n\n#{msg}"
         end
       end
 
       def signoff(replacements = {})
-        _("Yours faithfully,", replacements)
+        PlainTextTranslation._("Yours faithfully,", replacements)
       end
 
       private

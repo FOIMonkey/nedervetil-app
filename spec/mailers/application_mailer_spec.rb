@@ -157,4 +157,47 @@ RSpec.describe ApplicationMailer do
       remove_mail_methods(%w[simple theme_only core_only neither multipart])
     end
   end
+
+  describe '#mail_user' do
+    let!(:user) { FactoryBot.create(:user, locale: 'en') }
+    let!(:info_request) { FactoryBot.create(:info_request, user: user) }
+    let!(:incoming_message) do
+      FactoryBot.create(:incoming_message, info_request: info_request)
+    end
+
+    it 'renders the body in the recipient locale rather than ambient locale' do
+      AlaveteliLocalization.with_locale('es') do
+        RequestMailer.new_response(info_request, incoming_message).deliver_now
+        expect(AlaveteliLocalization.locale).to eq('es')
+      end
+
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.body.to_s).
+        to include('To view the response, click on the link below.')
+    end
+
+    it 'renders the body in a non-default recipient locale' do
+      spanish_user = FactoryBot.create(:user, locale: 'es')
+      spanish_request = FactoryBot.create(:info_request, user: spanish_user)
+      spanish_message = FactoryBot.create(:incoming_message,
+                                          info_request: spanish_request)
+
+      RequestMailer.new_response(spanish_request, spanish_message).deliver_now
+
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.body.to_s).
+        to include('Para ver la respuesta, usa el siguiente enlace.')
+    end
+
+    it 'renders UserMailer body in the recipient locale' do
+      AlaveteliLocalization.with_locale('es') do
+        UserMailer.confirm_login(user, {}, 'http://test.host/c/1').deliver_now
+      end
+
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.body.to_s).
+        to include('Please click on the link below to confirm your email ' \
+                   'address.')
+    end
+  end
 end

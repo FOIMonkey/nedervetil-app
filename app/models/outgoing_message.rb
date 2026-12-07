@@ -103,7 +103,8 @@ class OutgoingMessage < ApplicationRecord
   )
 
   def self.default_salutation(public_body)
-    _("Dear {{public_body_name}},", public_body_name: public_body.name)
+    PlainTextTranslation._("Dear {{public_body_name}},",
+                           public_body_name: public_body.name)
   end
 
   def self.fill_in_salutation(text, public_body)
@@ -328,7 +329,7 @@ class OutgoingMessage < ApplicationRecord
       if status == 'failed'
         record_failure_status
       elsif message_type == 'initial_request'
-        info_request.set_described_state('waiting_response')
+        record_initial_status
       elsif message_type == 'followup'
         record_followup_status
       end

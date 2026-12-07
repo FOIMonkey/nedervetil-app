@@ -1,0 +1,18 @@
+<% @title = _("Freedom of Information law does not apply to '{{authority_name}}'",
+              authority_name: @info_request.public_body.name) %>
+
+<%= page_band %>
+
+<p>
+  <%= _("Freedom of Information law does not apply to '{{authority_name}}', " \
+        "so you cannot make a request to them through this site.",
+        authority_name: @info_request.public_body.name) %>
+</p>
+<% if @info_request.public_body.has_notes? %>
+  <p>
+    <%= _("You might find some useful information in the notes we hold " \
+          "about '{{authority_name}}':",
+          authority_name: @info_request.public_body.name) %>
+  </p>
+  <%= render_notes(@info_request.public_body.notes) %>
+<% end %>

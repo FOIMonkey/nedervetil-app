@@ -73,7 +73,8 @@ RSpec.describe 'Making a request', feature: :alaveteli_pro do
   describe Topics::Holds do
     it 'says what that kind of body usually holds, from the topic files' do
       expect(described_class.line(authority)).
-        to start_with('County council · England · usually holds ')
+        to start_with(['County council', 'England', 'usually holds '].
+                        join(MetaLine::GAP))
       expect(described_class.line(authority)).
         to include('local roads, potholes and street lights')
       expect(described_class.line(FactoryBot.create(:public_body))).to be_nil

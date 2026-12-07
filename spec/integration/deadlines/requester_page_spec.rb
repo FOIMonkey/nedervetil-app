@@ -35,8 +35,9 @@ RSpec.describe 'The requester’s own request page' do
       expect(page.at_css('.deadline-track')).to be_nil
       expect(page.at_css('.request-feed--next .feed__title').text.squish).
         to eq('Last day to ask for a review')
-      expect(page.at_css('.receipt h2').text.squish).
-        to start_with("#{request.public_body.short_name} replied on time · ")
+      expect(page.at_css('.receipt h2').text.strip).
+        to start_with("#{request.public_body.short_name} replied on time" \
+                      "#{MetaLine::GAP}")
       expect(page.at_css('.receipt__got').text).
         to eq('You got some of it.')
       expect(page.css('.receipt__acts a').find { |link|

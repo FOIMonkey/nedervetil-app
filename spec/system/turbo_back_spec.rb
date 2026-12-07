@@ -82,7 +82,7 @@ RSpec.describe 'Back and Forward with Turbo Drive', js: true do
 
       # As a keyboard user does: the link shows only once it has focus.
       page.execute_script("document.querySelector('.skip-to-link').focus()")
-      page.driver.browser.keyboard.type(:Enter)
+      page.driver.current_page.keyboard.type(:Enter)
       expect(page).to have_current_path(/#content\z/, url: true)
       expect(page).to have_css('.thread-gap', count: gaps)
       expect(page).to have_css('#right_column .sidebar__documents',

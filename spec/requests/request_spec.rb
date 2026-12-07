@@ -500,6 +500,25 @@ RSpec.describe 'Request pages', type: :request do
       expect(write_form).to be_nil
     end
 
+    it "shows the 'not apply' page when submitting to a body FOI does not " \
+       'apply to' do
+      not_apply_body = FactoryBot.create(:public_body, :not_apply)
+      post new_request_path, params: {
+        info_request: {
+          public_body_id: not_apply_body.id,
+          title: 'Test Request'
+        },
+        outgoing_message: { body: 'Please send me information.' },
+        submitted_new_request: 1,
+        preview: 1
+      }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css('h1.page-band__title').text).to eq(
+        "Freedom of Information law does not apply to '#{not_apply_body.name}'"
+      )
+      expect(write_form).to be_nil
+    end
+
     it 'adds noindex, nofollow header' do
       get new_request_path, params: { public_body_id: body.id }
       expect(response.headers['X-Robots-Tag']).to eq 'noindex, nofollow'

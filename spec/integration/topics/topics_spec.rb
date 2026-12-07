@@ -96,45 +96,27 @@ RSpec.describe 'Topics' do
     end
   end
 
-  describe 'the torch' do
-    let(:helper) { Class.new { include Topics::TopicsHelper }.new }
-
-    it 'meets the disc at tangents, so the beam edge runs along the circle' do
-      helper.torch_tangent(5.0, 5.0, 2.0, 20.0, 1.0).each do |x, y|
-        expect(Math.hypot(x - 5, y - 5)).to be_within(1e-9).of(2.0)
-        expect(((x - 5) * (20 - x)) + ((y - 5) * (1 - y))).
-          to be_within(1e-9).of(0)
-      end
-    end
-  end
-
   describe 'the index' do
-    it 'lists every topic plainly, with no torch' do
+    it 'lists every topic plainly' do
       get '/topics'
       expect(response).to have_http_status(:ok)
       expect(page.css('.triage-replies--topics a').map { |a| a['href'] }).
         to eq(topics.map { |t| "/topics/#{t.slug}" })
       expect(page.css('.triage-replies--topics .triage-reply__topic').
                map(&:text)).to eq(topics.map(&:summary))
-      expect(page.at('.torch')).to be_nil
       expect(page.at('body')['class']).not_to include('has-page-search')
     end
   end
 
   describe 'the home page' do
-    it 'shows the first six topics, then all of them on one row, each row with its beam' do
+    it 'searches the site, then shows the first six topics and a row for all of them' do
       get '/'
       expect(response).to have_http_status(:ok)
+      expect(page.at('form.band-search')['action']).to eq('/search')
       shown = topics.sort_by(&:order).first(Topics::Topic::HOME)
-      links = page.css('.torch__row a').map { |a| a['href'] }
+      links = page.css('.home-topics__row a').map { |a| a['href'] }
       expect(links).to eq(shown.map { |t| "/topics/#{t.slug}" } + ['/topics'])
-      expect(page.at('.torch__row--all').text.strip).to eq('All topics')
-      rows = page.css('.torch__find, .torch__row').size
-      expect(rows).to eq(Topics::Topic::HOME + 2)
-      expect(page.at('.torch')['style']).
-        to start_with("--rows: #{rows}; --beam-0: polygon(")
-      expect(page.at('.torch')['style'].scan(/--beam-\d+/).size).to eq(rows)
-      expect(page.at('.torch__search')['action']).to eq('/documents')
+      expect(page.at('.home-topics__row--all').text.strip).to eq('All topics')
     end
 
     it 'shows no recent releases on an empty site' do

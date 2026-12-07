@@ -41,7 +41,7 @@ RSpec.describe 'Listed documents query plans' do
   it 'estimates the listing and the home page’s first page from their join keys, not as one row' do
     expand_catalogue(document, 40)
     %w[disclosure_documents info_requests incoming_messages
-       foi_attachments].each do |table|
+       foi_attachments active_storage_attachments].each do |table|
       connection.execute("ANALYZE #{table}")
     end
     search = Disclosures::Search.new({})

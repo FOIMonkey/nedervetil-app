@@ -1,15 +1,32 @@
-# Sanitises HTML attachments with Loofah (:prune), stripping remote images
-# and falling back to escaped text if nesting exceeds max_tree_depth.
+# Sanitises HTML attachments with Loofah: prunes non-text elements (script,
+# style, metadata, frames, etc.), strips unknown or broken tags while keeping
+# their readable contents, removes remote media, and falls back to escaped
+# text if nesting exceeds max_tree_depth.
 module FoiAttachment::HTMLSanitising
   LOCAL_MEDIA_REF = /\A[a-z0-9][a-z0-9._-]*\z/i
   MEDIA_ELEMENTS = 'img, video, audio, source, track, embed, object, input'.
     freeze
+  PRUNED_ELEMENTS = %w[
+    script style meta link base noscript template
+    iframe frame frameset noframes noembed object embed applet param
+    xml xmp
+  ].to_set.freeze
+
+  NON_CONTENT_SCRUBBER = Loofah::Scrubber.new(direction: :top_down) do |node|
+    if node.element? && PRUNED_ELEMENTS.include?(node.name.downcase)
+      node.remove
+      Loofah::Scrubber::STOP
+    else
+      Loofah::Scrubber::CONTINUE
+    end
+  end.freeze
 
   def sanitise_html(html)
     html = collapse_redundant_nesting(html)
     document = Loofah.html5_document(html) do |config|
       config[:max_tree_depth] = 800
-    end.scrub!(:prune)
+    end
+    document.scrub!(NON_CONTENT_SCRUBBER).scrub!(:strip)
 
     strip_external_media(document)
 

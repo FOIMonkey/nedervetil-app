@@ -146,9 +146,25 @@ RSpec.describe 'Request deadlines' do
     end
 
     it 'lets an admin act on someone else’s request' do
+      info_request.set_described_state('not_foi')
       sign_in(FactoryBot.create(:admin_user))
       mark_complete
       expect(info_request.reload.described_state).to eq('successful')
+    end
+
+    it 'withholds Mark complete for a requester after an admin decision',
+       local_requests: false do
+      info_request.set_described_state('not_foi')
+      sign_in(user)
+
+      get show_request_path(info_request.url_title)
+      expect(response).to have_http_status(:ok)
+      expect(response.body).
+        not_to include(request_deadline_complete_path(info_request.id))
+
+      expect { mark_complete }.not_to change(Deadlines::Closure, :count)
+      expect(response).to have_http_status(:forbidden)
+      expect(info_request.reload.described_state).to eq('not_foi')
     end
 
     it 'is a 404 for another user or a signed-out visitor' do
@@ -254,6 +270,24 @@ RSpec.describe 'Request deadlines' do
       follow_redirect! while response.redirect?
 
       expect(response.body).to include('id="deadlines"')
+    end
+
+    it 'rejects reminders when the authority cannot receive follow-ups' do
+      request = travel_to(start) do
+        FactoryBot.create(:info_request, user: user)
+      end
+      request.public_body.update!(request_email: '')
+      travel_to(request.date_response_required_by + 2.days) do
+        sign_in!(user)
+        get show_request_path(request.url_title)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).not_to include('Remind them')
+
+        post "/deadlines/#{request.id}/remind"
+      end
+
+      expect(response).to have_http_status(:not_found)
+      expect(Deadlines::Reminder.count).to eq(0)
     end
   end
 end

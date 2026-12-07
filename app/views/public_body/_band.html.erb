@@ -7,7 +7,7 @@
            end %>
 <% content_for :body_class, 'band-view' %>
 <header class="page-band<%= ' page-band--tabs' if page.tabs.any? %>">
-  <p class="page-band__back"><%= link_to _('Authorities'), authority_groups_path %><% if type_group %> · <%= link_to type_group.title, authority_group_path(type_group.tag) %><% end %></p>
+  <p class="page-band__back"><%= link_to _('Authorities'), authority_groups_path %><% if type_group %><%= MetaLine::GAP %><%= link_to type_group.title, authority_group_path(type_group.tag) %><% end %></p>
   <h1 class="page-band__title"><%= body.name %></h1>
   <% if about %><p class="page-band__summary"><%= about %></p><% end %>
   <% ask = body.is_requestable? %>

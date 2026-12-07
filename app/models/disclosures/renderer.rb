@@ -148,10 +148,11 @@ module Disclosures
 
     def guard_section(format)
       return unless Formats::MAIN_PART.key?(format)
+      return if format == 'spreadsheet'
       return if Formats.legacy_office?(attachment.content_type,
                                        attachment.filename)
 
-      format == 'spreadsheet' ? 'guard' : 'guard_unpack'
+      'guard_unpack'
     end
 
     def guard(read, format)

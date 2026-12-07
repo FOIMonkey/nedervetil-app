@@ -446,6 +446,19 @@ RSpec.describe InfoRequest do
         to change { info_request.reload.updated_at.to_date }.
         from(8.months.ago.to_date).to(Time.zone.now.to_date)
     end
+
+    it 'preserves authority_only restriction when reopening' do
+      restricted = FactoryBot.create(
+        :info_request,
+        allow_new_responses_from: 'authority_only',
+        reject_incoming_at_mta: true
+      )
+
+      restricted.reopen_to_new_responses
+
+      expect(restricted.reload.allow_new_responses_from).to eq('authority_only')
+      expect(restricted.reject_incoming_at_mta).to eq(false)
+    end
   end
 
   describe '#receive' do
@@ -2990,6 +3003,17 @@ RSpec.describe InfoRequest do
   end
 
   describe "#set_described_state and #log_event" do
+    it 'preserves an admin decision during automatic classification' do
+      request = FactoryBot.create(:info_request)
+      request.set_described_state('vexatious')
+
+      IncomingAttention::Classification.automatically do
+        request.set_described_state('internal_review')
+      end
+
+      expect(request.reload.described_state).to eq('vexatious')
+    end
+
     context "a request" do
       let(:request) {
   InfoRequest.create!(title: "My request",

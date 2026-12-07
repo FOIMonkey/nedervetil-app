@@ -62,9 +62,8 @@
         </p>
         <% if attention.any? || routine.any? %>
           <p class="attention-group__replies">
-            <% if attention.any? %><%= link_to n_('{{count}} reply needs attention', '{{count}} replies need attention', attention.size, count: attention.size), filter_path.('needs_attention') + "##{card_id}", class: 'attention-group__replies--attention' %><% end %>
-            <% if attention.any? && routine.any? %> · <% end %>
-            <% if routine.any? %><%= link_to n_('{{count}} routine update', '{{count}} routine updates', routine.size, count: routine.size), filter_path.('routine_updates') + "##{card_id}" %><% end %>
+            <%= meta_join([(link_to(n_('{{count}} reply needs attention', '{{count}} replies need attention', attention.size, count: attention.size), filter_path.('needs_attention') + "##{card_id}", class: 'attention-group__replies--attention') if attention.any?),
+                           (link_to(n_('{{count}} routine update', '{{count}} routine updates', routine.size, count: routine.size), filter_path.('routine_updates') + "##{card_id}") if routine.any?)]) %>
           </p>
         <% end %>
       <% end %>

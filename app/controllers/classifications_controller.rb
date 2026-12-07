@@ -16,10 +16,8 @@ class ClassificationsController < ApplicationController
   def create
     remember_last_request(info_request)
 
-    turn_back_stale_answer
-    return if performed?
-
     event = set_described_state
+    return if performed?
 
     # If you're not the *actual* requester, e.g. you're doing this just
     # because you are an admin user (not because you also own the request).
@@ -56,7 +54,7 @@ class ClassificationsController < ApplicationController
     case calculated_status
     when 'waiting_response', 'waiting_response_overdue', 'not_held',
       'successful', 'internal_review', 'under_appeal', 'error_message',
-      'requires_admin'
+      'requires_admin', 'attention_requested', 'vexatious', 'not_foi'
       redirect_to_info_request
     when *InfoRequest::State.unhappy
       redirect_to unhappy_url(info_request)

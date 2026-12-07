@@ -116,7 +116,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
         3.times do
           expect_turbo_visit { nav_link(disclosure_documents_path).click }
           expect(active_element).to eq('BODY')
-          page.driver.browser.keyboard.type(:Tab)
+          page.driver.current_page.keyboard.type(:Tab)
           focused = page.evaluate_script(
             'document.activeElement.classList.contains("skip-to-link")'
           )
@@ -129,7 +129,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
           page.execute_script(
             "document.querySelector('#logged_in_bar .account-link').focus()"
           )
-          page.driver.browser.keyboard.type(:Enter)
+          page.driver.current_page.keyboard.type(:Enter)
           expect(page).
             to have_css('.logged-in-menu', visible: :visible, count: 1)
           link.send_keys(:escape)
@@ -163,7 +163,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
         expect(page).to have_current_path(alaveteli_pro_dashboard_path)
         expect(page).to have_no_css('#errorExplanation')
         expect(active_element).to eq('BODY')
-        page.driver.browser.keyboard.type(:Tab)
+        page.driver.current_page.keyboard.type(:Tab)
         focused = page.evaluate_script(
           'document.activeElement.classList.contains("skip-to-link")'
         )
@@ -183,7 +183,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
       expect(eventually { announced == title }).to be(true)
       expect(active_element).to eq('BODY')
 
-      page.driver.browser.keyboard.type(:Tab)
+      page.driver.current_page.keyboard.type(:Tab)
       focused = page.evaluate_script(
         'document.activeElement.classList.contains("skip-to-link")'
       )
@@ -217,7 +217,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
       using_session(login(FactoryBot.create(:user))) do
         visit new_change_request_path
         page.execute_script("document.querySelector('.skip-to-link').focus()")
-        page.driver.browser.keyboard.type(:Enter)
+        page.driver.current_page.keyboard.type(:Enter)
         expect(page).to have_current_path(/#content\z/, url: true)
         page.go_back
         expect(page).to have_no_current_path(/#content\z/, url: true)
@@ -284,7 +284,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
       document.addEventListener('turbo:visit', () => { window.turboSpecVisits += 1 });
     JS
     page.execute_script("document.querySelector('.skip-to-link').focus()")
-    page.driver.browser.keyboard.type(:Enter)
+    page.driver.current_page.keyboard.type(:Enter)
     expect(page).to have_current_path(/#content\z/, url: true)
     state = page.evaluate_script(
       '[window.turboSpecMarker, window.turboSpecVisits]'

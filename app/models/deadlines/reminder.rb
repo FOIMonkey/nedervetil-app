@@ -49,6 +49,11 @@ module Deadlines
           max_by { |reminder| [reminder.created_at, reminder.id] }
     end
 
+    def self.eligible_for?(request)
+      request.allow_new_responses_from != 'nobody' &&
+        request.is_followupable?(nil)
+    end
+
     # Creates under request lock (backed by unique index) before SMTP delivery;
     # destroys the reminder record if delivery fails.
     def self.send!(request, user)

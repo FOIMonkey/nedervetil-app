@@ -67,6 +67,15 @@ RSpec.describe 'Inbox request classifications', type: :request do
 
     context 'when the user is allowed to update the request' do
       include_examples 'classify request as successful'
+
+      %w[not_foi vexatious attention_requested].each do |admin_state|
+        it "forbids classifying as #{admin_state}", local_requests: false do
+          sign_in! user
+          post_status(admin_state)
+          expect(response).to have_http_status(:forbidden)
+          expect(info_request.reload.described_state).to eq('waiting_response')
+        end
+      end
     end
 
     # The reply's question says which reply it answers.

@@ -216,7 +216,6 @@
   line-height: inherit;
   text-transform: none;
 
-  &:hover,
   &:focus-visible {
     background: var(--color-highlight);
     color: var(--color-on-highlight);
@@ -367,7 +366,6 @@
   font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
   text-decoration: underline;
-  text-decoration-thickness: 1px;
 }
 
 .correspondence_text,
@@ -535,6 +533,10 @@
   a:visited {
     margin-left: var(--space-2);
     color: var(--color-text);
+  }
+
+  a:focus-visible {
+    color: var(--color-on-highlight);
   }
 }
 
@@ -761,6 +763,10 @@
     padding: 0.1rem 0;
     text-decoration: underline;
     cursor: pointer;
+
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
   }
 }
 
@@ -777,3 +783,8 @@
 }
 
 .correspondence__header__send-failed { font-weight: var(--weight-bold); }
+
+// Normalise weight inside translated status labels.
+form[id^="describe_form_"] .input-label-aligned strong {
+  font-weight: inherit;
+}

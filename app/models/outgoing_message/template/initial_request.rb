@@ -10,19 +10,19 @@ class OutgoingMessage
       end
 
       def self.placeholder_salutation
-        _('Dear {{placeholder_body_name}},',
-          placeholder_body_name: placeholder_body_name)
+        PlainTextTranslation._('Dear {{placeholder_body_name}},',
+                               placeholder_body_name: placeholder_body_name)
       end
 
       # Separate so that it can be referred to directly elsewhere (e.g. to
       # pass to javascript functions that have to replicate placeholders)
       def self.placeholder_body_name
-        _('[Authority name]')
+        PlainTextTranslation._('[Authority name]')
       end
 
       def salutation(replacements = {})
         if replacements[:public_body_name]
-          _("Dear {{public_body_name}},", replacements)
+          PlainTextTranslation._("Dear {{public_body_name}},", replacements)
         else
           self.class.placeholder_salutation
         end
@@ -37,7 +37,7 @@ class OutgoingMessage
       end
 
       def signoff(replacements = {})
-        _("Yours faithfully,", replacements)
+        PlainTextTranslation._("Yours faithfully,", replacements)
       end
 
       private

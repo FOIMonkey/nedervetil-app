@@ -129,7 +129,12 @@ module Disclosures
       return false unless OfficePackage.package?(bytes)
 
       ZipGuard.count!(StringIO.new(bytes))
-      OfficePackage.read(bytes).include?(part)
+      limits = if part == MAIN_PART['spreadsheet']
+                 OfficePackage::ExcelMetadata.limits
+               else
+                 OfficePackage.limits
+               end
+      OfficePackage.read(bytes, limits: limits).include?(part)
     rescue OfficePackage::Error
       false
     end

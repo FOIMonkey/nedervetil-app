@@ -18,13 +18,12 @@ module AttachmentManagement
         upload: params[:file],
         black_mask: params[:black_mask] == '1'
       )
-      revision.save!
-      attach_input(revision, input)
+      revision.save_with_input!(input)
       ProcessJob.perform_later(revision.id)
       redirect_to manage_attachment_revision_path(@attachment, revision)
     rescue TextRedaction::Rejected => e
       hand_back_rejected_text(e.message)
-    rescue NewRevision::Invalid, Boxes::Invalid => e
+    rescue NewRevision::Invalid, Boxes::Invalid, FoiAttachment::ErasedError => e
       flash[:error] = e.message
       redirect_back(fallback_location: manage_attachment_path(@attachment))
     end
@@ -192,16 +191,6 @@ module AttachmentManagement
       @title = _('Edit the text')
       render 'attachment_management/attachments/edit_text',
              status: :unprocessable_content
-    end
-
-    # Stash raw text/upload on output until ProcessJob validates it.
-    def attach_input(revision, input)
-      return unless input
-
-      revision.output.attach(io: StringIO.new(input.b),
-                             filename: 'input',
-                             content_type: 'application/octet-stream',
-                             identify: false)
     end
   end
 end

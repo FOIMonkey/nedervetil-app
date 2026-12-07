@@ -39,7 +39,7 @@ module Deadlines
     def review_by
       if action.kind == :ask_review
         action.date
-      elsif latest_reply.review_open? && !@arrived
+      elsif latest_reply&.review_open? && !@arrived
         latest_reply.review_by
       end
     end

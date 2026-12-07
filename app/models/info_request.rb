@@ -520,7 +520,11 @@ class InfoRequest < ApplicationRecord
   # Called when outgoing_messages are sent to ensure that the request
   # is not closed during an active discussion or an internal review
   def reopen_to_new_responses
-    update(allow_new_responses_from: 'anybody', reject_incoming_at_mta: false)
+    attrs = { reject_incoming_at_mta: false }
+    if allow_new_responses_from == 'nobody'
+      attrs[:allow_new_responses_from] = 'anybody'
+    end
+    update(attrs)
   end
 
   def requires_admin?
@@ -529,6 +533,10 @@ class InfoRequest < ApplicationRecord
 
   def reported?
     REPORTED_STATES.include?(described_state)
+  end
+
+  def admin_classified?
+    State::ADMIN_DECISIONS.include?(described_state)
   end
 
   # Report this request for administrator attention
@@ -576,13 +584,19 @@ class InfoRequest < ApplicationRecord
   # user)
   def set_described_state(new_state, set_by = nil, message = "")
     if IncomingAttention::Classification.automatic?
+      return if admin_classified? && new_state != described_state
+
       return change_described_state(new_state, set_by, message)
     end
 
     self.class.transaction do
-      IncomingAttention::Outcome.overridden!(self, new_state)
       # Lock a fresh copy without discarding the caller's unsaved attributes.
-      self.class.lock.find(id)
+      locked = self.class.lock.find(id)
+      if set_by && locked.admin_classified? && !set_by.active_admin?
+        raise CanCan::AccessDenied
+      end
+
+      IncomingAttention::Outcome.overridden!(self, new_state)
       change_described_state(new_state, set_by, message).tap do
         # Human classification covers replies received so far, not later ones.
         IncomingAttention::Prediction.

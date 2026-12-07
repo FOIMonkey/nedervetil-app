@@ -196,6 +196,15 @@ RSpec.describe InfoRequest::State::Calculator do
             )
             expect(transitions).to eq expected
           end
+
+          it "does not offer internal_review when asked to update status" do
+            info_request.set_described_state(state)
+            transitions = calculator.transitions(
+              is_owning_user: false,
+              user_asked_to_update_status: true
+            )
+            expect(transitions).to eq expected
+          end
         end
       end
     end

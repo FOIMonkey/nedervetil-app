@@ -20,11 +20,8 @@ module AttachmentManagement
       end
 
       # Demote in the same transaction as the byte swap to prevent exposure.
-      def demote_on_apply?(was_public:, publish:)
-        return false unless was_public
-        return true unless requester_edit?
-
-        publish || requester_review_required?(attachment.disclosure_document)
+      def demote_on_apply?(was_public:)
+        was_public
       end
 
       def settle!(document:, applied_revision:, publish:, was_public:, premask:)
@@ -40,6 +37,10 @@ module AttachmentManagement
           if requester_review_required?(document)
             demote_to_private!(document)
             document&.log!('review_requested', user: editor)
+            next false
+          end
+          if was_public && !publish
+            demote_from_public!(document)
             next false
           end
           publish
@@ -215,7 +216,7 @@ module AttachmentManagement
 
       def demote_to_private!(document)
         now = Time.current
-        attachment.make_requester_only!(at: now)
+        attachment.make_requester_only!(at: now) if attachment.is_public?
         return unless document
 
         document.purge_public_pages!(later: true)
@@ -249,7 +250,8 @@ module AttachmentManagement
       rescue Disclosures::Error::NeedsAdmin => e
         with_applied_revision(document, applied_revision) do
           demote_to_private!(document)
-          document.log!('review_requested', user: editor, reason: e.message)
+          details = { reason: e.message, findings: e.findings.presence }.compact
+          document.log!('review_requested', user: editor, **details)
         end
       end
     end

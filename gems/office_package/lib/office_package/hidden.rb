@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'office_package/excel_metadata'
+
 module OfficePackage
   ##
   # What an Office file holds that its pages don't show, each item with the
@@ -22,8 +24,79 @@ module OfficePackage
     SHEETS = %w[worksheet xlMacrosheet xlIntlMacrosheet].freeze
     STORIES = %w[header footer footnotes endnotes].freeze
 
+    SIZE_REFUSALS = ['too large unpacked', 'a part over the size limit'].freeze
+    MAX_SPREADSHEET_DOM_BYTES = 10 * 1024 * 1024
+
+    def self.size_refusal?(error)
+      error.is_a?(Refused) && SIZE_REFUSALS.include?(error.message)
+    end
+
     def self.call(bytes)
-      new(OfficePackage.read(bytes)).call
+      package = OfficePackage.read(bytes)
+      return streaming_from_package(package) if stream_spreadsheet?(package)
+
+      new(package).call
+    rescue Refused => e
+      raise unless size_refusal?(e)
+
+      streaming_spreadsheet(bytes, e)
+    end
+
+    def self.stream_spreadsheet?(package)
+      package.kind == :spreadsheet &&
+        package.archive.entries.sum(&:uncompressed_size) >
+          MAX_SPREADSHEET_DOM_BYTES
+    end
+
+    def self.streaming_spreadsheet(bytes, original_error)
+      package = OfficePackage.read(bytes, limits: ExcelMetadata.limits)
+      raise original_error unless package.kind == :spreadsheet
+
+      streaming_from_package(package)
+    end
+
+    def self.streaming_from_package(package)
+      counts = ExcelMetadata.from_package(package)
+      embedded = ExcelMetadata.embedded_in_package(package)
+      streaming_items(counts, embedded, package)
+    end
+
+    def self.streaming_items(counts, embedded, package)
+      items = []
+      [
+        [:hidden_sheets, 'hidden_sheet'],
+        [:hidden_rows, 'hidden_rows'],
+        [:hidden_columns, 'hidden_columns'],
+        [:pivot_cache, 'pivot_caches'],
+        [:data_model, 'data_model']
+      ].each do |key, type|
+        count = counts[key].to_i
+        next unless count.positive?
+
+        items << Item.new(type: type, count: count, name: nil, texts: [],
+                          readable: false)
+      end
+      [[:named_ranges, 'named_ranges'],
+       [:external_links, 'external_links']].each do |key, type|
+        count = counts[key].to_i
+        next unless count.positive?
+
+        items << Item.new(type: type, count: count, name: nil, texts: [],
+                          readable: true)
+      end
+      if package.names.any? { |n| File.basename(n).casecmp?('vbaProject.bin') }
+        items << Item.new(type: 'macros', count: 1, name: nil, texts: [],
+                          readable: false)
+      end
+      emb_count = [
+        embedded[:spreadsheets].size + embedded[:errors].size,
+        package.names.count { |name| name.match?(%r{/embeddings/}i) }
+      ].max
+      if emb_count.positive?
+        items << Item.new(type: 'embedded_files', count: emb_count, name: nil,
+                          texts: [], readable: false)
+      end
+      items
     end
 
     def self.content_texts(bytes)
@@ -84,18 +157,19 @@ module OfficePackage
 
     def spreadsheet
       workbook = package.main_part
+      sheets = package.xml(workbook).
+               xpath('//*[local-name()="sheets"]/*[local-name()="sheet"]')
+      check_sheet_limit!(sheets.size)
       shared = shared_strings(workbook)
       targets = package.relationships(workbook).to_h do |rel|
         [rel.id, rel.target]
       end
-      package.xml(workbook).
-        xpath('//*[local-name()="sheets"]/*[local-name()="sheet"]').
-        each do |sheet|
-          part = targets[relationship_id(sheet)]
-          next unless part && package.include?(part)
+      sheets.each do |sheet|
+        part = targets[relationship_id(sheet)]
+        next unless part && package.include?(part)
 
-          sheet_items(sheet, package.xml(part), shared)
-        end
+        sheet_items(sheet, package.xml(part), shared)
+      end
       pivot_caches(workbook)
       if package.names.any? { |name| name.match?(%r{\Axl/model/}i) }
         add('data_model', readable: false)
@@ -103,6 +177,15 @@ module OfficePackage
       named_ranges(workbook)
       links = package.related(workbook, 'externalLink').size
       add('external_links', count: links) if links.positive?
+    end
+
+    def check_sheet_limit!(listed)
+      named = package.names.count do |name|
+        name.match?(ExcelMetadata::WORKSHEET_PATH)
+      end
+      return unless [listed, named].max > ExcelMetadata::MAX_SHEETS
+
+      raise Refused, "more than #{ExcelMetadata::MAX_SHEETS} sheets"
     end
 
     def sheet_items(sheet, doc, shared)
@@ -124,7 +207,7 @@ module OfficePackage
             row.xpath('./*[local-name()="c"]').to_a
           end
           add('hidden_rows', name: name, count: hidden.size,
-                             texts: cell_texts(cells, shared))
+                             texts: cell_values(cells, shared))
         end
         ranges = hidden_columns(doc)
         return if ranges.empty?
@@ -135,7 +218,7 @@ module OfficePackage
           end.map(&:last)
         end
         add('hidden_columns', name: name, count: ranges.size,
-                              texts: cell_texts(cells, shared))
+                              texts: cell_values(cells, shared))
       end
     end
 
@@ -166,13 +249,35 @@ module OfficePackage
       cells.filter_map do |cell|
         case cell['t']
         when 's'
-          shared[cell.at_xpath('./*[local-name()="v"]')&.text.to_i]
+          shared_text(cell.at_xpath('./*[local-name()="v"]')&.text, shared)
         when 'inlineStr'
           cell.xpath('.//*[local-name()="t"]').map(&:text).join
         when 'str'
           cell.at_xpath('./*[local-name()="v"]')&.text
         end
       end
+    end
+
+    # Text, numeric and boolean cells (ignoring Excel formula errors t="e"),
+    # so hidden rows/columns holding only numbers aren't treated as empty.
+    def cell_values(cells, shared)
+      cells.filter_map do |cell|
+        case cell['t']
+        when 's'
+          shared_text(cell.at_xpath('./*[local-name()="v"]')&.text, shared)
+        when 'inlineStr'
+          cell.xpath('.//*[local-name()="t"]').map(&:text).join
+        when 'str', nil, '', 'n', 'b'
+          cell.at_xpath('./*[local-name()="v"]')&.text
+        end
+      end
+    end
+
+    def shared_text(raw, shared)
+      return unless raw&.match?(/\A\d+\z/)
+
+      index = raw.to_i
+      shared[index] if index < shared.size
     end
 
     # [[zero-based column, cell], ...], following cells without a reference

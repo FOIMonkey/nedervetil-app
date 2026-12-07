@@ -40,7 +40,8 @@ class SearchDocument < ApplicationRecord
     admin_mode:,
     exact_mode:,
     case_sensitive:,
-    limit_ratio:
+    limit_ratio:,
+    scoped: false
   )
     # coerce values that are interpolated into the SQL rather than bound,
     # so a non-numeric value raises instead of reaching the query.
@@ -66,6 +67,12 @@ class SearchDocument < ApplicationRecord
       doc_type_q = "AND searchable_type = :model"
       query_values[:model] = model.to_s
     end
+    scope_q = if scoped
+                'AND searchable_id IN ' \
+                  '(SELECT searchable_id FROM scoped_records)'
+              else
+                ''
+              end
 
     # and UNION them
     search_queries = []
@@ -85,6 +92,7 @@ class SearchDocument < ApplicationRecord
           WHERE
               websearch_to_tsquery(:language, unaccent(:query)) @@ admin_content_tsv
               #{doc_type_q}
+              #{scope_q}
           ORDER BY rank
           LIMIT #{limit * limit_ratio}
         SQL
@@ -112,6 +120,7 @@ class SearchDocument < ApplicationRecord
           (raw_content #{like_op} :like_query
           #{adm_q})
           #{doc_type_q}
+          #{scope_q}
         LIMIT #{limit * limit_ratio}
       SQL
     end
@@ -130,6 +139,7 @@ class SearchDocument < ApplicationRecord
             websearch_to_tsquery(:language, unaccent(:query)) @@ content_tsv
             AND language = :language
             #{doc_type_q}
+            #{scope_q}
         ORDER BY rank
         LIMIT #{limit * limit_ratio}
       SQL
@@ -189,6 +199,7 @@ class SearchDocument < ApplicationRecord
     limit = Integer(limit)
     return (relation || SearchDocument.all).none if limit < 1
 
+    scoped = scoped_relation?(relation)
     sql = hybrid_search_internal(
       query,
       model: model,
@@ -197,7 +208,8 @@ class SearchDocument < ApplicationRecord
       admin_mode: admin_mode,
       exact_mode: exact_mode,
       case_sensitive: case_sensitive,
-      limit_ratio: limit_ratio
+      limit_ratio: limit_ratio,
+      scoped: scoped
     )
 
     search_results = materialized_cte(
@@ -218,17 +230,8 @@ class SearchDocument < ApplicationRecord
       record_id = "#{relation.quoted_table_name}." \
                   "#{relation.quoted_primary_key}"
 
-      # A record can match through several translations or sections, so
-      # roll the documents up to one row per record, scored by the best
-      # of them. The relation stays chainable, countable and paginatable.
-      search_records = materialized_cte(:search_records, <<~SQL.squish)
-        SELECT searchable_type, searchable_id, max(score) AS score
-        FROM search_results
-        GROUP BY searchable_type, searchable_id
-      SQL
-
       relation.
-        with(search_results: search_results, search_records: search_records).
+        with(search_ctes(relation, search_results, scoped)).
         joins(
           "JOIN search_records " \
           "ON search_records.searchable_type = '#{model}' " \
@@ -237,6 +240,24 @@ class SearchDocument < ApplicationRecord
         order(Arel.sql("search_records.score DESC, #{record_id}"))
     end
   end
+
+  def self.search_ctes(relation, search_results, scoped)
+    # A record can match through several translations or sections, so
+    # roll the documents up to one row per record, scored by the best
+    # of them. The relation stays chainable, countable and paginatable.
+    search_records = materialized_cte(:search_records, <<~SQL.squish)
+      SELECT searchable_type, searchable_id, max(score) AS score
+      FROM search_results
+      GROUP BY searchable_type, searchable_id
+    SQL
+
+    ctes = {}
+    ctes[:scoped_records] = scoped_ids_relation(relation) if scoped
+    ctes[:search_results] = search_results
+    ctes[:search_records] = search_records
+    ctes
+  end
+  private_class_method :search_ctes
 
   def self.check_language!(language)
     supported_langs = Searchable.
@@ -261,4 +282,22 @@ class SearchDocument < ApplicationRecord
     )
   end
   private_class_method :materialized_cte
+
+  def self.scoped_ids_relation(relation)
+    record_id = "#{relation.quoted_table_name}.#{relation.quoted_primary_key}"
+    scoped = relation.except(:order, :limit, :offset, :select,
+                             :includes, :preload, :eager_load)
+    eager = relation.includes_values + relation.eager_load_values
+    scoped = scoped.left_outer_joins(*eager) if eager.any?
+    scoped.select(Arel.sql("#{record_id} AS searchable_id"))
+  end
+  private_class_method :scoped_ids_relation
+
+  def self.scoped_relation?(relation)
+    return false unless relation
+
+    relation.where_clause.any? || relation.joins_values.any? ||
+      relation.left_outer_joins_values.any? || relation.having_clause.any?
+  end
+  private_class_method :scoped_relation?
 end

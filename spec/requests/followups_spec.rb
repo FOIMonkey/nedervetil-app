@@ -399,7 +399,7 @@ RSpec.describe 'Follow ups', type: :request do
         expect(info_request.reload.described_state).to eq('waiting_response')
       end
 
-      context 'the request is no longer open to "anybody"' do
+      context 'the request only takes replies from the authority' do
         before do
           info_request.update(
             allow_new_responses_from: 'authority_only',
@@ -407,10 +407,10 @@ RSpec.describe 'Follow ups', type: :request do
           )
         end
 
-        it 'reopens the parent request to new responses' do
+        it 'keeps it to the authority and accepts mail again' do
           send_followup
           expect(info_request.reload.allow_new_responses_from).
-            to eq('anybody')
+            to eq('authority_only')
           expect(info_request.reload.reject_incoming_at_mta).to eq(false)
         end
 

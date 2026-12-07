@@ -5,13 +5,13 @@
   <ol class="foi-decisions">
     <% decisions.each do |decision| %>
       <li>
-        <span class="foi-decisions__date"><%= document_date(decision.occurred_on) %></span>
+        <span class="foi-decisions__date"><%= document_short_date(decision.occurred_on) %></span>
         <% if decision.url %>
           <%= link_to decision.url, class: 'foi-decisions__what', rel: 'noopener' do %><%= decision.title.presence || decision.reference %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
         <% else %>
           <span class="foi-decisions__what"><%= decision.title.presence || decision.reference %></span>
         <% end %>
-        <span class="foi-decisions__ref"><%= [(decision.public_body&.name if local_assigns[:with_authority]), (feeds.one? ? decision.reference : "#{decision.feed.heading}, #{decision.reference}")].compact.join(' · ') %></span>
+        <span class="foi-decisions__ref"><%= meta_join([(decision.public_body&.name if local_assigns[:with_authority]), (feeds.one? ? decision.reference : "#{decision.feed.heading}, #{decision.reference}")]) %></span>
         <% if decision.outcome %><span class="foi-decisions__outcome"><%= decision.outcome %></span><% end %>
       </li>
     <% end %>

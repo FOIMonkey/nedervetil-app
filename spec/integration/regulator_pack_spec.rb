@@ -646,4 +646,44 @@ RSpec.describe 'Background regulator pack with 48-hour signed link',
 
     expect(File.exist?(zip_path)).to be(false)
   end
+
+  it 'denies an admin-built pack after the admin loses admin rights' do
+    admin = FactoryBot.create(:admin_user)
+    admin_request = FactoryBot.create(:info_request, user: admin)
+    message = AttachmentFixtures.deliver(
+      admin_request, [['secret.txt', 'text/plain', 'Hidden text.']]
+    )
+    message.update!(prominence: 'hidden', prominence_reason: 'Hidden')
+
+    token = RegulatorPack.new(admin_request, user: admin).build!
+    admin.remove_role(:admin)
+    sign_in(admin)
+
+    get download_regulator_pack_path(token: token)
+    expect(response).to have_http_status(:not_found)
+  end
+
+  it 'rejects pre-upgrade tokens omitting admin while allowing new requester tokens' do
+    AttachmentFixtures.deliver(
+      info_request, [['notes.txt', 'text/plain', 'Public notes.']]
+    )
+    fresh_token = RegulatorPack.new(info_request, user: requester).build!
+    payload = RegulatorPack.verify_token(fresh_token)
+
+    legacy_token = RegulatorPack.verifier.generate(
+      { 'pack_id' => payload[:pack_id],
+        'user_id' => requester.id,
+        'info_request_id' => info_request.id },
+      purpose: RegulatorPack::VERIFIER_PURPOSE,
+      expires_in: RegulatorPack::EXPIRES_IN
+    )
+
+    sign_in(requester)
+    get download_regulator_pack_path(token: legacy_token)
+    expect(response).to have_http_status(:gone)
+
+    get download_regulator_pack_path(token: fresh_token)
+    expect(response).to have_http_status(:ok)
+    expect(response.content_type).to include('application/zip')
+  end
 end

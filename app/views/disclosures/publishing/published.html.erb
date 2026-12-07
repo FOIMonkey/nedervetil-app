@@ -18,7 +18,7 @@
         <li>
           <%= link_to document.title, disclosure_document_path(document), class: 'publish-receipt__title' %>
           <span class="publish-receipt__status"><%= _('Public') %></span>
-          <span class="publish-receipt__meta"><%= [document.kind_label, document_extent(document), Disclosures::Attribution.new(document).text, (_('Published {{date}}', date: I18n.l(document.published_at.to_date, format: '%-d %b')) if document.published_at)].compact.join(' · ') %></span>
+          <span class="publish-receipt__meta"><%= meta_join([document.kind_label, document_extent(document), Disclosures::Attribution.new(document).text, (_('Published {{date}}', date: I18n.l(document.published_at.to_date, format: '%-d %b')) if document.published_at)]) %></span>
           <% if can?(:withdraw_document, document) %>
             <details class="publish-receipt__withdraw">
               <summary><%= can?(:publish_document, document) ? _('Withdraw') : _('Withdraw (only an admin can share it again)') %><span class="visually-hidden">: <%= document.title %></span></summary>

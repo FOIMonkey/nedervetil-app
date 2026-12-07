@@ -88,6 +88,7 @@ module IncomingAttention
 
       request.with_lock do
         return unless request.awaiting_description?
+        return if request.admin_classified?
 
         rows = relevant(request)
         return if still_waiting?(rows)

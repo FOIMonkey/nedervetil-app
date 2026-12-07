@@ -65,7 +65,7 @@ module Topics
     def topic_dataset_note(dataset)
       [dataset.title,
        (geography = GEOGRAPHY[dataset.geography]) && _(geography),
-       dataset.frequency].compact.join(' · ')
+       dataset.frequency].compact.join(MetaLine::GAP)
     end
 
     def topic_other_site?(rows)
@@ -149,41 +149,6 @@ module Topics
       end
     end
 
-    # Geometry (rem) for --beam-N tangent clip-paths on the topics home page;
-    # must stay in sync with .torch in the theme's _topics.scss.
-    TORCH = { badger: 15.0,
-              row: 4.75,
-              rows_start: 25.0,
-              cx: 0.485,
-              cy: 0.4675,
-              r: 0.285 }.freeze
-
-    def torch_style(rows)
-      size, height, start = TORCH.values_at(:badger, :row, :rows_start)
-      cx = size * TORCH[:cx]
-      cy = (((rows * height) - size) / 2) + (size * TORCH[:cy])
-      r = size * TORCH[:r]
-      beams = (0...rows).map do |row|
-        top = row * height
-        bottom = top + height
-        upper = torch_tangent(cx, cy, r, start, top).min_by(&:last)
-        lower = torch_tangent(cx, cy, r, start, bottom).max_by(&:last)
-        points = [upper, [start, top]].map { |x, y| "#{rem(x)} #{rem(y)}" } +
-                 ["100% #{rem(top)}", "100% #{rem(bottom)}"] +
-                 [[start, bottom], lower].map { |x, y| "#{rem(x)} #{rem(y)}" }
-        "--beam-#{row}: polygon(#{points.join(', ')})"
-      end
-      (["--rows: #{rows}"] + beams).join('; ')
-    end
-
-    def torch_tangent(cx, cy, r, px, py)
-      angle = Math.atan2(py - cy, px - cx)
-      spread = Math.acos(r / Math.hypot(px - cx, py - cy))
-      [angle - spread, angle + spread].map do |a|
-        [cx + (r * Math.cos(a)), cy + (r * Math.sin(a))]
-      end
-    end
-
     def topic_documents(topic, limit, nation = 'england')
       documents = Disclosures::Document.listed.
         where(public_id: topic.documents).
@@ -208,10 +173,6 @@ module Topics
     end
 
     private
-
-    def rem(value)
-      "#{value.round(3)}rem"
-    end
 
     def topic_body(name)
       @topic_bodies ||= {}

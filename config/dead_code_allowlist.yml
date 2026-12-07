@@ -17,6 +17,7 @@ partials:
   "alaveteli_pro/info_request_batches/info_request_batch": render of an InfoRequestBatch
   "admin/topic_(holders|questions|routes|sources)/form": admin/topic_rows/new and edit render 'form', which Rails finds in each subclass of Admin::TopicRowsController's own view folder
   "help_site/extras/.+": rendered dynamically from HelpSite page extra blocks
+  "site_search/.+": site_search/index renders site_search/#{group.kind}
 
 stimulus:
   "modal": no markup in core attaches it, but responsive/modal.scss styles it and themes may load that file; remove together with a theme change
@@ -36,6 +37,7 @@ methods:
   "app/models/user/authentication.rb#authenticatable_salt": Devise session hook (serialize_into_session)
   "app/models/topic_change.rb#readonly\\?": Active Record persistence hook
   "app/models/info_request_event.rb#initialize_copy": Ruby dup/clone hook
+  "app/helpers/help_site_helper.rb#help_sign": optional theme helper for printable help guides
   "app/helpers/pagination_helper.rb#rel_value": will_paginate LinkRenderer hook
   "app/models/incoming_message/parsing_lock.rb#.+": Active Record transaction callback hooks
   "app/models/user/slug.rb#.+": friendly_id hooks

@@ -226,4 +226,34 @@ RSpec.describe Disclosures::HiddenRisk do
                                             type: 'data_model'))
     expect(unread).to eq('A data model (this site can’t read what’s in it)')
   end
+
+  describe 'spreadsheet rules' do
+    it 'weighs filled hidden rows high, empty hidden rows low, and skips requester name checks' do
+      expect(described_class.level(item(%w[Total], type: 'hidden_rows'),
+                                   document, spreadsheet: true)).to eq(:high)
+      expect(described_class.level(item([], type: 'hidden_rows'),
+                                   document, spreadsheet: true)).to eq(:low)
+      expect(described_class.high?(['Notes from Rowan Requester'],
+                                   document, spreadsheet: true)).to be(false)
+      expect(described_class.high?(['jane.example@example.org'],
+                                   document, spreadsheet: true)).to be(true)
+    end
+
+    it 'ignores document titles and formats streamed labels without sheet names' do
+      allow(OfficePackage::Hidden).to receive(:call).and_return(
+        [item(['Letter to Rowan Requester'], type: 'title'),
+         item([], type: 'hidden_sheet', name: nil, readable: false),
+         item([], type: 'hidden_rows', name: nil, readable: false)]
+      )
+
+      labels = described_class.findings(__FILE__, document, spreadsheet: true).
+               map { |finding| [finding.label, finding.level] }
+      expect(labels).to eq(
+        [
+          ['1 hidden sheet (this site can’t read what’s in it)', :high],
+          ['1 hidden row (this site can’t read what’s in it)', :high]
+        ]
+      )
+    end
+  end
 end

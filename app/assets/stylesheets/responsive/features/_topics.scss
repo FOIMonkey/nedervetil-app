@@ -12,6 +12,7 @@
 
   @include respond-min($main_menu-mobile_menu_cutoff) {
     font-size: 4.5rem;
+    letter-spacing: -0.03em;
   }
 }
 
@@ -23,241 +24,97 @@
   margin-bottom: var(--space-7);
 
   @include respond-min($main_menu-mobile_menu_cutoff) {
-    padding: var(--space-7) 0 var(--space-8);
+    padding: var(--space-7) 0;
   }
 }
 
-// Without a theme lamp picture (topics/topics/_torch_image), the front page
-// shows a highlighted search panel and lights each topic row on hover/focus.
-// When a theme provides .torch__badger, the beam sweeps between rows using the
-// clip-path polygons from Topics::TopicsHelper#torch_style (matching TORCH).
-.torch {
-  --rh: 4.75rem;
-  --m: 15rem;
-  --gx: 25rem;
-  position: relative;
-  display: block;
-  max-width: 48rem;
-}
-
-// A theme's lamp picture (topics/topics/_torch_image) sits above the beam.
-.torch__badger {
-  position: absolute;
-  z-index: 2;
-  top: calc((var(--rows) * var(--rh) - var(--m)) / 2);
-  left: 0;
-  width: var(--m);
-  height: auto;
-}
-
-.torch__beam {
-  display: none;
-}
-
-.torch:has(.torch__badger) {
-  display: grid;
-  max-width: none;
-  grid-template-columns: var(--gx) minmax(0, 1fr);
-
-  .torch__beam {
-    display: block;
-    position: absolute;
-    z-index: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    background: #ffe500; // the disc's own yellow, so lamp and beam are one shape
-    clip-path: var(--beam-0);
-    transition: clip-path 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
-
-  .torch__find {
-    background: transparent;
-  }
-
-  .torch__row:hover,
-  .torch__row:focus-within {
-    background: transparent;
-  }
-}
-
-@for $i from 1 through 12 {
-  .torch:has(.torch__badger):has(.torch__row--#{$i}:hover, .torch__row--#{$i}:focus-within) .torch__beam {
-    clip-path: var(--beam-#{$i});
-  }
-}
-
-.torch__find,
-.torch__topics {
-  position: relative;
-  z-index: 1;
-  grid-column: 2;
-}
-
-// Anything in the panel/beam is on the highlight, so its edges are ink in both colour schemes.
-.torch__find {
-  @include highlighted;
-  display: flex;
-  align-items: center;
-  height: var(--rh);
-  padding: 0 var(--space-4);
-  --color-highlight-edge: var(--ink);
-}
-
-.torch__search {
-  display: flex;
-  width: 100%;
-  margin: 0; // the framework's form margin left the field off centre in its panel
-
-  // White in both colour schemes, focused or not (see .request-flow-find).
-  input[type=search] {
-    @include palette-light;
-    flex: 1;
-    min-width: 0;
-    height: 3rem;
-    margin: 0;
-    padding: 0 var(--space-3);
-    border: var(--border) solid var(--ink);
-    border-right: 0;
-    border-radius: 0;
-    background: var(--white);
-    color: var(--ink);
-    font-size: var(--text-lg);
-  }
-
-  button {
-    height: 3rem;
-    margin: 0;
-  }
-}
-
-.torch__topics {
-  margin: 0;
+// Front-page topic list (two columns on wide screens; entire row is clickable).
+.home-topics {
+  margin: var(--space-6) 0 0;
   padding: 0;
+  border-top: var(--border-hair) solid var(--grey-700);
   list-style: none;
+
+  @include respond-min($main_menu-mobile_menu_cutoff) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-6);
+  }
 }
 
-.torch__row {
+.home-topics__row {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  height: var(--rh);
-  padding: 0 var(--space-4);
-  border-top: var(--border-hair) solid var(--grey-700);
+  padding: var(--space-4) 0;
+  border-bottom: var(--border-hair) solid var(--grey-700);
 
   a,
   a:link,
   a:visited {
-    flex: 1;
-    min-width: 0;
-    background: none;
+    display: block;
     color: var(--color-header-text);
     text-decoration: none;
   }
 
-  // The whole row is the link.
   a::after {
     content: "";
     position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    inset: 0;
   }
 
+  // Focus styling is applied on the parent row below.
   a:focus-visible {
     outline: none;
+    background: none;
     box-shadow: none;
   }
 }
 
-.torch__title {
+.home-topics__row--all {
+  grid-column: 1 / -1;
+  border-bottom: 0;
+}
+
+.home-topics__title {
   display: block;
   font-size: var(--text-xl);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-medium);
   line-height: var(--leading-snug);
   text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 0.15em;
+  text-decoration-thickness: 1px;
+
+  .home-topics__row--all & {
+    font-weight: var(--weight-bold);
+  }
 }
 
-.torch__summary {
+.home-topics__summary {
   display: block;
-  overflow: hidden;
   color: var(--color-header-soft);
   font-size: var(--text-md);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+
+  @include respond-min($main_menu-mobile_menu_cutoff) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
-.torch__row:hover,
-.torch__row:focus-within {
-  border-top-color: transparent;
+.home-topics__row:hover .home-topics__title {
+  text-decoration-thickness: 2px;
+}
+
+// Box-shadow extends the focus fill horizontally without shifting divider rules.
+.home-topics__row:has(:focus-visible) {
+  border-bottom-color: transparent;
+  outline: 3px solid transparent; // forced colours drop the fill and draw this
   background: var(--color-highlight);
+  box-shadow: calc(-1 * var(--space-3)) 0 0 var(--color-highlight), var(--space-3) 0 0 var(--color-highlight);
 
   a,
   a:link,
   a:visited,
-  .torch__summary {
-    color: var(--ink);
-  }
-
-  .torch__title {
-    text-decoration-thickness: 3px;
-  }
-}
-
-.torch__row:hover + .torch__row,
-.torch__row:focus-within + .torch__row,
-.torch__row--1 {
-  border-top-color: transparent;
-}
-
-.torch__row:focus-within {
-  outline: 3px solid var(--ink);
-  outline-offset: -3px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .torch__beam {
-    transition: none;
-  }
-}
-
-// On phones there's no room for the lamp picture: the search box keeps its
-// highlighted panel and a topic lights when tapped or reached with the keyboard.
-@media screen and (max-width: 58em) {
-  .torch,
-  .torch:has(.torch__badger) {
-    display: block;
-
-    .torch__badger,
-    .torch__beam {
-      display: none;
-    }
-
-    .torch__find {
-      height: auto;
-      padding: var(--space-3);
-      background: var(--color-highlight);
-    }
-
-    .torch__row {
-      height: auto;
-      padding: var(--space-3);
-    }
-
-    .torch__summary {
-      white-space: normal;
-    }
-
-    .torch__row:hover,
-    .torch__row:focus-within {
-      background: var(--color-highlight);
-    }
+  .home-topics__summary {
+    color: var(--color-on-highlight);
   }
 }
 
@@ -274,29 +131,13 @@
   padding: 0;
   list-style: none;
 
-  // The topic's name sits on its first question's line.
   > li {
-    display: grid;
-    grid-template-columns: 13rem minmax(0, 1fr);
-    gap: var(--space-2) var(--space-6);
-    align-items: baseline;
-    padding: var(--space-4) 0 var(--space-3);
+    padding: var(--space-3) 0;
     border-top: var(--border-hair) solid var(--color-line);
   }
-}
 
-.asked__topic {
-  font-size: var(--text-md);
-  font-weight: var(--weight-bold);
-}
-
-.asked__questions {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    padding-bottom: var(--space-2);
+  > li:last-child {
+    border-bottom: var(--border-hair) solid var(--color-line);
   }
 }
 
@@ -305,7 +146,6 @@ a.asked__question {
   font-weight: 300;
   line-height: 1.25;
   letter-spacing: -0.01em;
-  text-decoration-thickness: 1px;
 }
 
 .papers {
@@ -315,6 +155,13 @@ a.asked__question {
   margin: 0 0 var(--space-4);
   padding: 0;
   list-style: none;
+}
+
+// Four-column featured papers grid on desktop.
+@include respond-min($main_menu-mobile_menu_cutoff) {
+  .papers {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .papers--three {
@@ -429,6 +276,10 @@ a.paper__title {
   background: none;
   color: var(--color-header-text);
   text-decoration: underline;
+}
+
+.page-band a.nation-tabs__tab:focus-visible {
+  color: var(--color-on-highlight);
 }
 
 .page-band a.nation-tabs__tab[aria-current] {
@@ -602,6 +453,10 @@ a.paper__title {
     cursor: pointer;
     text-decoration: underline;
 
+    &:hover {
+      text-decoration-thickness: 2px;
+    }
+
     &::-webkit-details-marker {
       display: none;
     }
@@ -635,7 +490,6 @@ a.paper__title {
     color: var(--color-link);
   }
 
-  .page-band & a:hover,
   .page-band & a:focus-visible {
     color: var(--color-on-highlight);
   }
@@ -700,10 +554,6 @@ a.paper__title {
 }
 
 @media screen and (max-width: 58em) {
-  .asked__list > li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   a.asked__question {
     font-size: var(--text-xl);
     font-weight: 350;

@@ -77,20 +77,29 @@ module Disclosures
     end
 
     def reason(document)
-      document.events.
-        select { |event| event.action == 'review_requested' }.
-        max_by(&:id)&.details&.dig('reason')
+      latest_review_event(document)&.details&.dig('reason')
     end
 
-    def submit!(document, user:, reason: nil, **)
+    def findings(document)
+      Array(latest_review_event(document)&.details&.dig('findings'))
+    end
+
+    def latest_review_event(document)
+      document.events.
+        select { |event| event.action == 'review_requested' }.
+        max_by(&:id)
+    end
+
+    def submit!(document, user:, reason: nil, findings: nil, **)
       document.with_lock do
         unless Ability.new(user).can?(:publish_own_document, document)
           raise Error::Refused, _('You can’t submit that document for review.')
         end
 
         unless pending?(document)
-          document.log!('review_requested', user: user,
-                                            **{ reason: reason }.compact)
+          details = { reason: reason,
+                      findings: Array(findings).presence }.compact
+          document.log!('review_requested', user: user, **details)
         end
         :review
       end

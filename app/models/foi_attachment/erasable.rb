@@ -79,6 +79,24 @@ module FoiAttachment::Erasable
     save!
 
     delete_cached_file!
+    purge_revisions_and_previews!
     incoming_message&.clear_in_database_caches! if main_body_part?
+  end
+
+  def purge_revisions_and_previews!
+    blobs = []
+    AttachmentManagement::Revision.where(foi_attachment_id: id).
+      find_each do |revision|
+        revision.leave!('discarded', from: %w[processing ready failed])
+        if revision.output.attached?
+          blobs << revision.output.blob
+          revision.output.detach
+        end
+      end
+    attachment_id = id
+    ActiveRecord.after_all_transactions_commit do
+      blobs.each(&:purge_later)
+      AttachmentManagement::Previews.clear(attachment_id)
+    end
   end
 end

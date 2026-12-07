@@ -135,7 +135,10 @@
     a:link,
     a:visited {
       color: var(--color-text-soft);
-      text-decoration-thickness: 1px;
+    }
+
+    a:focus-visible {
+      color: var(--color-on-highlight);
     }
   }
 
@@ -312,6 +315,17 @@ a.alphabet__letter:visited {
   background: var(--color-highlight);
   color: var(--color-on-highlight);
   font-weight: var(--weight-bold);
+}
+
+// Subtle tint on hover; keyboard focus fills without bolding to avoid width shift.
+a.alphabet__letter:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+a.alphabet__letter:focus-visible {
+  border-color: var(--color-highlight-edge);
+  background: var(--color-highlight);
+  color: var(--color-on-highlight);
 }
 
 .list-sidebar-extra {

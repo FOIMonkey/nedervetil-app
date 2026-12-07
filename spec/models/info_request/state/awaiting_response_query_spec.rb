@@ -8,6 +8,13 @@ RSpec.describe InfoRequest::State::AwaitingResponseQuery do
       expect(described_class.new.call.include?(info_request)).to be true
     end
 
+    it 'includes a request on the exact day its response is due' do
+      info_request = FactoryBot.create(:info_request)
+      travel_to(info_request.date_response_required_by) do
+        expect(described_class.new.call.include?(info_request)).to be true
+      end
+    end
+
     it 'excludes those that are waiting for description' do
       old_unclassified_request = FactoryBot.create(:old_unclassified_request)
       expect(described_class.new.call.include?(old_unclassified_request)).

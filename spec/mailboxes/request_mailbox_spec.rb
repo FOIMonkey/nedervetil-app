@@ -797,4 +797,28 @@ RSpec.describe RequestMailbox do
       expect(inbound_email).to be_failed
     end
   end
+
+  it 'ignores the locale in use when an email is received' do
+    ActionMailer::Base.deliveries.clear
+    allow(IncomingAttention::Effective).to receive(:active?).and_return(false)
+
+    user = FactoryBot.create(:user, locale: 'en')
+    info_request = FactoryBot.create(:info_request,
+                                     user: user,
+                                     use_notifications: false)
+    mail = get_fixture_mail('incoming-request-plain.eml',
+                            to: info_request.incoming_email,
+                            from: 'geraldinequango@localhost')
+
+    AlaveteliLocalization.with_locale('es') do
+      ActionMailbox::InboundEmail.create_and_extract_message_id!(
+        mail.raw_source
+      ).route_later
+    end
+
+    perform_enqueued_jobs
+
+    expect(ActionMailer::Base.deliveries.last.body.to_s).
+      to include('To view the response, click on the link below.')
+  end
 end
