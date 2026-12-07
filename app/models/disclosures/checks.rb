@@ -42,6 +42,8 @@ module Disclosures
     end
 
     def personal(document)
+      return [] if document.try(:format) == 'spreadsheet'
+
       user = document.requester
       return [] unless user
 
@@ -49,9 +51,7 @@ module Disclosures
       needles = rules(names, user.email).
         map { |pattern, what, _kind| [pattern, what] }
       words = possible_words(names, user.email) or return []
-      pages = document.pages.to_a
-      pages = attachment_pages(document) if pages.empty?
-      pages.flat_map do |page|
+      personal_pages(document).flat_map do |page|
         next [] unless page.text.to_s.match?(words)
 
         text = even(page.text)
@@ -64,6 +64,12 @@ module Disclosures
                   what: what)
         end
       end
+    end
+
+    def personal_pages(document)
+      pages = document.pages.to_a
+      pages = attachment_pages(document) if pages.empty?
+      pages.reject { |page| page.try(:kind) == 'sheet' }
     end
 
     def attachment_pages(document)

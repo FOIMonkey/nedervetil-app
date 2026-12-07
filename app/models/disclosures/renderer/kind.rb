@@ -43,7 +43,9 @@ module Disclosures
       def office_findings(path, read = office_read,
                           ooxml: Formats.ooxml?("file#{safe_extension}"))
         if ooxml
-          HiddenRisk.findings(path, document, read: read).
+          spreadsheet = format == 'spreadsheet'
+          HiddenRisk.findings(path, document, read: read,
+                                              spreadsheet: spreadsheet).
             each { |finding| scored(finding) }
         else
           outcome.findings << Inspector::UNLISTED

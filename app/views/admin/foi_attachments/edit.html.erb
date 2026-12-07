@@ -32,7 +32,24 @@
   </tbody>
 </table>
 
+<% if (checks = FoiAttachment::SpreadsheetHold.summary(@foi_attachment)).any? %>
+  <div class="alert alert-info">
+    <p><strong>Spreadsheet check</strong></p>
+    <ul>
+      <% checks.each do |line| %>
+        <li><%= line %></li>
+      <% end %>
+    </ul>
+    <% if FoiAttachment::SpreadsheetHold.reviewed?(@foi_attachment) %>
+      <p>Reviewed and released for this file.</p>
+    <% end %>
+  </div>
+<% end %>
+
 <%= form_for @foi_attachment, url: admin_foi_attachment_prominence_path(@foi_attachment), class: 'form form-inline' do |f| %>
+  <% if FoiAttachment::SpreadsheetHold.held?(@foi_attachment) && (reviewed_rev = FoiAttachment::SpreadsheetHold.file_revision_key(@foi_attachment)) %>
+    <%= hidden_field_tag :reviewed_file_revision, reviewed_rev %>
+  <% end %>
   <fieldset class="form-horizontal">
     <legend>Prominence</legend>
 
