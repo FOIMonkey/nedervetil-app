@@ -17,6 +17,7 @@ partials:
   "alaveteli_pro/info_request_batches/info_request_batch": render of an InfoRequestBatch
   "admin/topic_(holders|questions|routes|sources)/form": admin/topic_rows/new and edit render 'form', which Rails finds in each subclass of Admin::TopicRowsController's own view folder
   "help_site/extras/.+": rendered dynamically from HelpSite page extra blocks
+  "site_search/.+": site_search/index renders site_search/#{group.kind}
 
 stimulus:
   "modal": no markup in core attaches it, but responsive/modal.scss styles it and themes may load that file; remove together with a theme change
