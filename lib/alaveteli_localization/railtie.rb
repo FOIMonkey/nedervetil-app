@@ -1,6 +1,6 @@
 class AlaveteliLocalization
-  # Boots AlaveteliLocalization with Rails, loading the .po repositories,
-  # enabling I18n fallbacks and applying configured locales.
+  # Boots AlaveteliLocalization with Rails, loading the .po repositories and
+  # applying configured locales.
   class Railtie < Rails::Railtie
     config.before_configuration do
       require 'rails_i18n/common_pluralizations/one_other'
@@ -18,8 +18,6 @@ class AlaveteliLocalization
         FastGettext::TranslationRepository.build('app', path: path, type: :po)
       end
       AlaveteliLocalization.set_default_text_domain('app', repos)
-
-      I18n::Backend::Simple.include I18n::Backend::Fallbacks
 
       set_locales
     end
