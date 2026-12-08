@@ -25,11 +25,14 @@ RSpec.describe 'Conversion steps in converter cells' do
 
   # Cache each exited PID: waiting a second time while another starts raises.
   def start_cells(volume)
+    mail_gems = AlaveteliSandbox::MailStep.gem_directories.join(':')
     sockets.each do |kind, socket|
+      env = { 'SANDBOX_CELL_KIND' => kind, 'SANDBOX_CELL_SOCKET' => socket,
+              'SANDBOX_VOLUME' => volume, 'PATH' => ENV.fetch('PATH'),
+              'SANDBOX_BWRAP' => AlaveteliSandbox.bwrap }
+      env['SANDBOX_MAIL_GEMS'] = mail_gems if kind == 'mail'
       pids[kind] = Process.spawn(
-        { 'SANDBOX_CELL_KIND' => kind, 'SANDBOX_CELL_SOCKET' => socket,
-          'SANDBOX_VOLUME' => volume, 'PATH' => ENV.fetch('PATH'),
-          'SANDBOX_BWRAP' => AlaveteliSandbox.bwrap },
+        env,
         RbConfig.ruby, '--disable-gems',
         Rails.root.join('script/sandbox_cell.rb').to_s,
         unsetenv_others: true, err: "#{socket}.err"
@@ -98,7 +101,7 @@ RSpec.describe 'Conversion steps in converter cells' do
 
     it 'has the PDF cell refuse the Office and mail cells’ programs' do
       need_pdf_cell
-      %w[soffice tnef msgconvert].each do |program|
+      %w[soffice msgconvert].each do |program|
         expect(refusal_of('pdf', program)).
           to match(/#{program} is not one of this cell's programs/)
       end
@@ -168,21 +171,20 @@ RSpec.describe 'Conversion steps in converter cells' do
       expect(text).to include('thisisthebody')
     end
 
-    it 'unpacks a winmail.dat in the mail cell' do
-      mail = Mail.read(
+    it 'unpacks a winmail.dat inside the mail worker in the mail cell' do
+      raw = File.binread(
         file_fixture_name('incoming-request-tnef-attachments.eml')
       )
-      tnef = mail.all_parts.find do |part|
-        part.mime_type == 'application/ms-tnef'
-      end
       allow(AlaveteliSandbox::Cell).to receive(:run).and_call_original
 
-      attachments = MailHandler.tnef_attachments(tnef.body.decoded)
+      reading = MailHandler::Reading.of(raw)
 
-      expect(attachments.map { |a| a[:filename] }).to be_present
+      expect(reading.parts.filter_map(&:filename)).
+        to eq(['FOI 09-02976i.doc', 'FOI 09-02976iii.doc'])
       expect(AlaveteliSandbox::Cell).
         to have_received(:run).
-        with('mail', anything, job: anything, limits: anything)
+        with('mail', hash_including('run' => 'mail_read'),
+             job: anything, limits: anything)
     end
 
     it 'converts an attached Outlook message in the mail cell' do

@@ -13,6 +13,9 @@ module Mail
     attr_accessor :within_rfc822_attachment
     attr_accessor :count_parts_count
     attr_accessor :count_first_uudecode_count
+    # Sanitized literal filename from a non-MIME container (e.g. TNEF), so
+    # MailHandler does not run CGI.unescape on it.
+    attr_accessor :literal_filename
   end
 
   # A patched version of the parameter hash that handles nil values without

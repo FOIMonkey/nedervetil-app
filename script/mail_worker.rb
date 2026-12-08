@@ -7,22 +7,23 @@
 # This script runs only inside the sandbox's namespace
 # (AlaveteliSandbox::MailStep). It has no Rails boot, database access,
 # credentials or network, and Ruby looks for no gems: it is given the
-# directories of the few it loads. tnef and msgconvert run in that same
-# namespace, as its own child processes, within the outer step's limits.
+# directories of the few it loads. msgconvert runs in that same
+# namespace, as its own child process, within the outer step's limits; TNEF
+# attachments are unpacked in pure Ruby inside the worker.
 #
 #   ruby --disable-gems -I <each gem directory> script/mail_worker.rb \
 #     <the email> <the scratch area> <tools> <bodies> \
 #     [<a stored file to find the original of>]
 #
 # tools is 1, or 0 when converters are switched off (CONVERTERS_DISABLED):
-# the mail is still read, and tnef and msgconvert refuse, as they do in the
+# the mail is still read, and msgconvert refuses, as it does in the
 # app. bodies says which parts' bytes to leave: all, none, or one part's
 # digest.
 #
 # It ends successfully when the report is written (a mail past the part
 # limits is reported, not failed). Otherwise the one line it writes to
 # stderr says why: NotLoaded when it could not load its own code,
-# ReadRefused when tnef or msgconvert could not be run or ran out of time,
+# ReadRefused when msgconvert could not be run or ran out of time,
 # and the error's class when the read itself failed. Nothing else reaches
 # stderr: what the mail gem warns of quotes the mail.
 require 'fileutils'
@@ -57,7 +58,7 @@ module AlaveteliSandbox
     end
   end
 
-  PROGRAMS = %w[tnef msgconvert].freeze
+  PROGRAMS = %w[msgconvert].freeze
   SAFE_NAME = /\A[A-Za-z0-9][A-Za-z0-9._-]{0,127}\z/
 
   # Whether converters are switched off (CONVERTERS_DISABLED). The worker is

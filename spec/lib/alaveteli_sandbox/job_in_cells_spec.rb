@@ -170,7 +170,7 @@ RSpec.describe AlaveteliSandbox::Job, 'with converter cells' do
 
       AlaveteliSandbox.job(input: 'x', input_name: 'mail.eml') do |job|
         job.run_mail_read(bodies: 'none', stored: false)
-        expect { job.run('tnef', job.input) }.
+        expect { job.run('msgconvert', job.input) }.
           to raise_error(AlaveteliSandbox::Refused, /disabled/)
       end
 

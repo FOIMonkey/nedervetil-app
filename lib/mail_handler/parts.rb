@@ -5,6 +5,7 @@ require 'mail'
 require 'alaveteli_file_types'
 require 'normalize_string'
 require 'mail_handler/mail_extensions'
+require 'mail_handler/tnef'
 
 # Splits email bodies into parts (MailHandler::Parts) with limits and errors.
 # Loads without Rails, settings or DB (only mail, charlock_holmes, marcel);
@@ -22,11 +23,8 @@ module MailHandler
   UU_ZERO = /\A[` ]\r?\n\z/
   UU_END = /\Aend\r?\n\z/
 
-  class TNEFParsingError < StandardError
-  end
-
-  TNEF_MAX_FILES = 500
-  TNEF_MAX_BYTES = 512 * 1024 * 1024
+  TNEF_MAX_FILES = Tnef::DEFAULT_MAX_FILES
+  TNEF_MAX_BYTES = Tnef::DEFAULT_MAX_BYTES
 
   OUTLOOK_MAX_BYTES = 512 * 1024 * 1024
 
@@ -62,7 +60,16 @@ module MailHandler
     def mail_from_tnef(content)
       main = Mail.new
       tnef_attachments(content).each do |attachment|
-        main.add_file(attachment)
+        filename = attachment[:filename]
+        mime = MiniMime.lookup_by_filename(filename)
+        part = Mail::Part.new(
+          content_type: mime&.content_type || 'application/octet-stream',
+          content_disposition: 'attachment; filename="attachment"',
+          content_transfer_encoding: 'binary',
+          body: attachment[:content]
+        )
+        part.literal_filename = filename
+        main.add_part(part)
       end
       main.ready_to_send!
       main
@@ -102,6 +109,10 @@ module MailHandler
     end
 
     def get_part_file_name(part)
+      if part.respond_to?(:literal_filename) && part.literal_filename
+        return part.literal_filename.dup
+      end
+
       canonicalise_filename(part.filename, part.charset)
     end
 
@@ -382,30 +393,22 @@ module MailHandler
       end
     end
 
-    # Extracts TNEF attachments in a sandbox (ignoring the duplicate TNEF body).
+    # Extracts TNEF attachments in pure Ruby (ignoring the duplicate TNEF body).
     def tnef_attachments(content)
-      limits = { output_files: TNEF_MAX_FILES, output_bytes: TNEF_MAX_BYTES }
-      AlaveteliSandbox.job(input: content, input_name: 'winmail.dat',
-                           **limits) do |job|
-        job.run('tnef', '-K', '-C', job.scratch, '-f', job.input,
-                file_size: TNEF_MAX_BYTES)
-
-        # sorted for deterministic behaviour
-        attachments = job.files.map do |file|
-          { content: job.read(file, max: TNEF_MAX_BYTES), filename: file }
-        end
-        if attachments.empty?
-          raise TNEFParsingError, "tnef produced no attachments"
-        end
-
-        attachments
+      Tnef.extract(content, max_files: TNEF_MAX_FILES,
+                            max_bytes: TNEF_MAX_BYTES)
+    rescue Tnef::Empty
+      raise
+    rescue TNEFParsingError => e
+      # Unreadable TNEF stays one binary attachment. Record parse failures when
+      # running in script/mail_worker.rb so MailHandler::Reading logs them.
+      reason = "tnef failed: #{e.message}"
+      if defined?(AlaveteliSandbox) && AlaveteliSandbox.respond_to?(:failures)
+        AlaveteliSandbox.failures << {
+          'program' => 'tnef', 'reason' => reason[0, 300]
+        }
       end
-    rescue AlaveteliSandbox::Failed, AlaveteliSandbox::LimitExceeded => e
-      # Unreadable TNEF stays one binary attachment.
-      raise TNEFParsingError, "tnef failed: #{e.message}"
-    rescue AlaveteliSandbox::Refused, AlaveteliSandbox::TimedOut => e
-      # Sandbox failure, not bad input: fail the parse so it is retried.
-      raise ReadRefused, "tnef could not run: #{e.message}"
+      raise TNEFParsingError, reason
     end
 
     # Converts an Outlook .msg/.oft to MIME via msgconvert, or nil if invalid.

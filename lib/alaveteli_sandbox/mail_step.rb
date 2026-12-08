@@ -14,6 +14,7 @@ module AlaveteliSandbox
     SOURCE = %w[
       script/mail_worker.rb
       lib/mail_handler/parts.rb
+      lib/mail_handler/tnef.rb
       lib/mail_handler/report.rb
       lib/mail_handler/mail_extensions.rb
       lib/alaveteli_file_types.rb
@@ -48,7 +49,7 @@ module AlaveteliSandbox
 
     module_function
 
-    # Builds [argv, limits] for script/mail_worker.rb. tools enables tnef and
+    # Builds [argv, limits] for script/mail_worker.rb. tools enables
     # msgconvert (false when CONVERTERS_DISABLED); bodies matches BODIES;
     # stored indicates scratch holds STORED to match.
     def command(bwrap:, input_dir:, scratch_dir:, input_name:, limits:,

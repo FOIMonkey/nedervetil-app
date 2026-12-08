@@ -65,7 +65,8 @@ RSpec.describe AlaveteliSandbox do
       expect(described_class.cell_for('magick')).to eq('pdf')
       expect(described_class.cell_for('soffice')).to eq('office')
       expect(described_class.cell_for('libreoffice')).to eq('office')
-      expect(described_class.cell_for('tnef')).to eq('mail')
+      expect(described_class.cell_for('msgconvert')).to eq('mail')
+      expect(described_class.cell_for('tnef')).to be_nil
       expect(described_class.cell_for('sh')).to be_nil
     end
 
