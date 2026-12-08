@@ -144,7 +144,7 @@ module AlaveteliSandbox
     end
 
     # Runs script/mail_worker.rb (MailStep); always sandboxed. Under
-    # CONVERTERS_DISABLED mail is still read, while tnef/msgconvert refuse.
+    # CONVERTERS_DISABLED mail is still read, while msgconvert refuses.
     # bodies: 'all', 'none', or part digest; stored: match MailStep::STORED;
     # timeout: caps step time (and cell slot wait) below MailStep::LIMITS.
     def run_mail_read(bodies:, stored:, timeout: nil)
@@ -293,7 +293,7 @@ module AlaveteliSandbox
 
     # Names of the regular files in the scratch area, sorted, optionally
     # matching a pattern. Raises if the step left anything unexpected or too
-    # much. Names are whatever the program chose (TNEF and LibreOffice keep
+    # much. Names are whatever the program chose (LibreOffice keeps
     # spaces and accents), so pass them back to #read, not into a command.
     def files(pattern = nil)
       names = Dir.children(scratch_dir)

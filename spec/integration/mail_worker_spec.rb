@@ -1,7 +1,7 @@
 require 'spec_helper'
 require 'open3'
 
-# The worker expects tnef and msgconvert in /usr/bin (all it sees sandboxed).
+# The worker expects msgconvert in /usr/bin (all it sees sandboxed).
 RSpec.describe 'Reading mail in the mail worker' do
   include MailReadingComparison
 
@@ -99,10 +99,12 @@ RSpec.describe 'Reading mail in the mail worker' do
     end
 
     it 'says why it failed, and nothing else, on stderr' do
-      run_worker(warned_about, tools: false) do |status, errors, scratch|
+      raw = fixture('incoming-request-oft-attachments.eml')
+      run_worker(raw, tools: false) do |status, errors, scratch|
         expect(status).not_to be_success
-        expect(errors).
-          to eq("ReadRefused: tnef could not run: tnef: disabled\n")
+        expect(errors).to eq(
+          "ReadRefused: msgconvert could not run: msgconvert: disabled\n"
+        )
         expect(Dir.children(scratch)).to be_empty
       end
     end
@@ -241,14 +243,20 @@ RSpec.describe 'Reading mail in the mail worker' do
         expect(MailHandler::Reading.of(raw).parts.size).to eq(2)
       end
 
-      it 'refuses the read of a mail that needs tnef, as the app does' do
+      it 'still unpacks TNEF attachments in pure Ruby' do
         raw = fixture('incoming-request-tnef-attachments.eml')
+        expect(MailHandler::Reading.of(raw).parts.filter_map(&:filename)).
+          to eq(['FOI 09-02976i.doc', 'FOI 09-02976iii.doc'])
+      end
+
+      it 'refuses the read of a mail that needs msgconvert, as the app does' do
+        raw = fixture('incoming-request-oft-attachments.eml')
         expect { MailHandler.get_attachment_attributes(Mail.from_source(raw)) }.
-          to raise_error(MailHandler::ReadRefused, /tnef could not run/)
+          to raise_error(MailHandler::ReadRefused, /msgconvert could not run/)
         expect { MailHandler::Reading.of(raw) }.to raise_error(
           MailHandler::ReadRefused,
-          'the mail worker failed: ReadRefused: tnef could not run: ' \
-          'tnef: disabled'
+          'the mail worker failed: ReadRefused: msgconvert could not run: ' \
+          'msgconvert: disabled'
         )
       end
     end
@@ -356,7 +364,7 @@ RSpec.describe 'Reading mail in the mail worker' do
         [name, [MailHandler::Reading.of(raw), raw]]
       end
 
-      # The walk here runs tnef and msgconvert through the cell too.
+      # The walk here runs msgconvert through the cell too.
       differing = readings.reject do |_name, (reading, raw)|
         exactly(read(reading)) == exactly(walked(raw))
       end

@@ -1,6 +1,6 @@
 # Converter Isolation & Native Worker Contract
 
-Nedervetil runs external document and email converters (`qpdf`, `fix-qdf`, `pdftotext`, `pdftoppm`, `pdfinfo`, `pdffonts`, `pdfimages`, `pdfdetach`, `magick`, `tesseract`, `elinks`, `libreoffice`/`soffice`, `tnef`, `msgconvert`) and three isolated Ruby workers (`script/pdf_redactor_worker.rb`, `script/office_worker.rb`, `script/mail_worker.rb`) inside bounded `AlaveteliSandbox::Job` sandboxes.
+Nedervetil runs external document and email converters (`qpdf`, `fix-qdf`, `pdftotext`, `pdftoppm`, `pdfinfo`, `pdffonts`, `pdfimages`, `pdfdetach`, `magick`, `tesseract`, `elinks`, `libreoffice`/`soffice`, `msgconvert`) and three isolated Ruby workers (`script/pdf_redactor_worker.rb`, `script/office_worker.rb`, `script/mail_worker.rb`) inside bounded `AlaveteliSandbox::Job` sandboxes.
 
 ## Modes
 
@@ -25,7 +25,7 @@ To keep native parsers and their toolchains out of the web/Sidekiq user entirely
 | --- | --- | --- | --- |
 | `pdf` | `SANDBOX_PDF_CELL` | `pdftotext`, `pdftoppm`, `pdfinfo`, `pdffonts`, `pdfimages`, `pdfdetach`, `qpdf`, `fix-qdf`, `magick`, `tesseract`, `elinks`, `script/pdf_redactor_worker.rb` | Requires `lib/alaveteli_sandbox/imagemagick-policy.xml` installed as the system ImageMagick policy |
 | `office` | `SANDBOX_OFFICE_CELL` | `soffice`/`libreoffice`, `script/office_worker.rb` | `SANDBOX_OFFICE_GEMS` (printed by `script/office_worker_gems`) |
-| `mail` | `SANDBOX_MAIL_CELL` | `tnef`, `msgconvert`, `script/mail_worker.rb` | `SANDBOX_MAIL_GEMS` (printed by `script/mail_worker_gems`) |
+| `mail` | `SANDBOX_MAIL_CELL` | `msgconvert`, `script/mail_worker.rb` (with pure-Ruby `MailHandler::Tnef`) | `SANDBOX_MAIL_GEMS` (printed by `script/mail_worker_gems`) |
 
 Required environment variables for each cell service:
 
@@ -46,7 +46,7 @@ Install the native binaries under `/usr/bin` (the sandbox only mounts `/usr` rea
 * `bubblewrap`, `util-linux` (`prlimit`)
 * `poppler-utils`, `qpdf`, `imagemagick`, `tesseract-ocr`, `elinks`
 * `libreoffice-core` / `libreoffice-writer` / `libreoffice-calc` / `libreoffice-impress`
-* `tnef`, `libemail-outlook-message-perl` (`msgconvert`)
+* `libemail-outlook-message-perl` (`msgconvert`)
 
 Install `lib/alaveteli_sandbox/imagemagick-policy.xml` as `/etc/ImageMagick-7/policy.xml` (or `/etc/ImageMagick-6/policy.xml`). The PDF cell checks `magick -list policy` inside the sandbox at startup and refuses to serve if delegates or non-allowlisted coders are enabled.
 

@@ -8,7 +8,7 @@
 | Authentication | Devise 5 + `devise-two-factor` 6, mandatory TOTP 2FA for admins, Active Record Encryption (`support_unencrypted_data = false`), optional Cloudflare Turnstile |
 | File storage | Active Storage (local Disk or S3-compatible via `aws-sdk-s3`); single stored blob per `FoiAttachment` |
 | Frontend & assets | Propshaft, Dart Sass (`dartsass-rails`), Importmap, Stimulus, Turbo Drive on public pages (`Turbo.session.drive = false` on `/admin` with Turbo Frames); no jQuery or Bootstrap |
-| Document conversion & redaction | Bubblewrap + classic seccomp-BPF converter cells (`pdf`, `office`, `mail`) using Poppler, qpdf, ImageMagick 7, Tesseract, LibreOffice, `tnef`, `msgconvert`, and standalone `gems/pdf_redactor` / `gems/office_package` workers |
+| Document conversion & redaction | Bubblewrap + classic seccomp-BPF converter cells (`pdf`, `office`, `mail`) using Poppler, qpdf, ImageMagick 7, Tesseract, LibreOffice, `msgconvert`, and standalone `gems/pdf_redactor` / `gems/office_package` / `mail` workers (including pure-Ruby `MailHandler::Tnef`) |
 | Optional external services | Off by default: optional self-hosted PII/name checker for hidden Office content (`DISCLOSURES_PII_CHECK` / `DISCLOSURES_PII_CHECK_ENDPOINT`, `badger/v1` or Presidio) and optional reply-reading service (`INCOMING_ATTENTION_*`) |
 
 ## Sidekiq Queues

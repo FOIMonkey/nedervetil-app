@@ -40,7 +40,7 @@ module AlaveteliSandbox
       qpdf fix-qdf magick tesseract elinks
     ].freeze,
     'office' => %w[soffice libreoffice].freeze,
-    'mail' => %w[tnef msgconvert].freeze
+    'mail' => %w[msgconvert].freeze
   }.freeze
 
   PROGRAMS = CELL_PROGRAMS.values.flatten.freeze

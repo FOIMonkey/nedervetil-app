@@ -4,12 +4,13 @@
 # Loads the mail worker with a fake BIN dir and runs JSON scenarios from stdin.
 require 'json'
 
-worker, bin = ARGV
+worker, bin, empty_bin = ARGV
 load worker
-AlaveteliSandbox::ToolJob.send(:remove_const, :BIN)
-AlaveteliSandbox::ToolJob.const_set(:BIN, bin)
 
 outcomes = JSON.parse($stdin.read).map do |scenario|
+  chosen_bin = scenario['missing'] ? empty_bin : bin
+  AlaveteliSandbox::ToolJob.send(:remove_const, :BIN)
+  AlaveteliSandbox::ToolJob.const_set(:BIN, chosen_bin)
   limits = scenario.fetch('limits', {}).transform_keys(&:to_sym)
   options = scenario.fetch('options', {}).transform_keys(&:to_sym)
   AlaveteliSandbox.disabled = scenario['disabled'] == true

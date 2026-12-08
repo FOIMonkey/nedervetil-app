@@ -6,9 +6,10 @@ require 'open3'
 # error class to tell unpack failures apart from refused/missing tools.
 RSpec.describe 'The mail worker’s tools' do
   let(:dir) { Dir.mktmpdir('worker-tools-spec') }
+  let(:empty_dir) { Dir.mktmpdir('worker-tools-empty') }
 
   before do
-    File.write(File.join(dir, 'tnef'), <<~SH)
+    File.write(File.join(dir, 'msgconvert'), <<~SH)
       #!/bin/sh
       case "$1" in
         ok) printf a > a.txt; printf bb > b.txt ;;
@@ -24,15 +25,18 @@ RSpec.describe 'The mail worker’s tools' do
         huge) head -c 5000 /dev/zero > huge ;;
       esac
     SH
-    File.chmod(0o755, File.join(dir, 'tnef'))
+    File.chmod(0o755, File.join(dir, 'msgconvert'))
     allow(AlaveteliConfiguration).
       to receive(:utility_search_path).and_return([dir])
     allow(Rails.logger).to receive(:warn)
   end
 
-  after { FileUtils.remove_entry(dir) }
+  after do
+    FileUtils.remove_entry(dir)
+    FileUtils.remove_entry(empty_dir)
+  end
 
-  def scenario(behaviour, program: 'tnef', **rest)
+  def scenario(behaviour, program: 'msgconvert', **rest)
     { 'program' => program, 'behaviour' => behaviour }.
       merge(rest.deep_stringify_keys)
   end
@@ -49,7 +53,7 @@ RSpec.describe 'The mail worker’s tools' do
       environment, RbConfig.ruby, '--disable-gems',
       *gems.flat_map { |gem| ['-I', gem] },
       Rails.root.join('spec/lib/mail_handler/worker_tools_driver.rb').to_s,
-      Rails.root.join('script/mail_worker.rb').to_s, dir,
+      Rails.root.join('script/mail_worker.rb').to_s, dir, empty_dir,
       stdin_data: JSON.generate(scenarios)
     )
     expect(status).to be_success, errors
@@ -59,6 +63,8 @@ RSpec.describe 'The mail worker’s tools' do
   def in_the_app(scenario)
     limits = scenario.fetch('limits', {}).symbolize_keys
     options = scenario.fetch('options', {}).symbolize_keys
+    allow(AlaveteliConfiguration).to receive(:utility_search_path).
+      and_return([scenario['missing'] ? empty_dir : dir])
     allow(AlaveteliConfiguration).to receive(:converters_disabled).
       and_return(scenario['disabled'] == true)
     AlaveteliSandbox.job(input: 'input', input_name: 'in.dat',
@@ -83,7 +89,7 @@ RSpec.describe 'The mail worker’s tools' do
     'a tool that fails, with what it said' =>
       [{ behaviour: 'fail' }, { 'error' => 'Failed', 'stderr' => 'broken' }],
     'a tool that isn’t installed, with nothing it said' =>
-      [{ behaviour: 'ok', program: 'msgconvert' },
+      [{ behaviour: 'ok', program: 'msgconvert', missing: true },
        { 'error' => 'Failed', 'stderr' => '' }],
     'a program that isn’t one of the tools' =>
       [{ behaviour: 'ok', program: 'sh' },
@@ -133,7 +139,8 @@ RSpec.describe 'The mail worker’s tools' do
   it 'report a failure whose tool wrote bytes that are not text' do
     failures = worker([scenario('garbled')]).fetch('failures')
     expect(failures).to eq(
-      [{ 'program' => 'tnef', 'reason' => 'tnef failed: bad ?? bytes' }]
+      [{ 'program' => 'msgconvert',
+         'reason' => 'msgconvert failed: bad ?? bytes' }]
     )
   end
 

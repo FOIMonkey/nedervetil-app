@@ -102,11 +102,13 @@ RSpec.describe 'Converters routed through AlaveteliSandbox' do
     expect(attachments.first[:content]).to be_present
   end
 
-  it 'treats a refused TNEF unpack as a failed parse, not an unreadable file' do
+  it 'unpacks TNEF in pure Ruby without spawning a converter even when ' \
+     'converters are disabled' do
     allow(AlaveteliConfiguration).
       to receive(:converters_disabled).and_return(true)
+    expect(AlaveteliSandbox::ProcessRunner).not_to receive(:new)
     expect { MailHandler.tnef_attachments('not really tnef') }.
-      to raise_error(MailHandler::ReadRefused, /could not run/)
+      to raise_error(MailHandler::TNEFParsingError, /not a TNEF stream/)
   end
 
   it 'converts an attached Outlook message' do

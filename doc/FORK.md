@@ -98,7 +98,7 @@ See [`SANDBOX.md`](SANDBOX.md) for `AlaveteliSandbox::Job`, bubblewrap + seccomp
   * `gems/excel_analyzer` (`ExcelAnalyzer`): Active Storage analysers for `.xlsx`/`.xlsm`/`.xltx`/`.xltm`, `.xls`/`.xlsb`, `.zip` archives, embedded Office spreadsheets (`.docx`/`.pptx`), and `.eml` attachments backed by `OfficePackage::ExcelMetadata` (removing `rubyXL`).
 * **Sandboxed converter dispatch & boot guards:**
   * `ConverterSandboxCheck` refuses boot outside development and test unless `SANDBOX_CONVERTERS: 'required'`. Conversions fail closed and never fall back unsandboxed.
-  * `MailHandler` drops legacy `ruby-msg` in favour of `OfficePackage::CompoundFile`, sandboxed `msgconvert`/`tnef`, and `MailHandler::Reading` (`script/mail_worker.rb`).
+  * `MailHandler` drops legacy `ruby-msg` in favour of `OfficePackage::CompoundFile`, pure-Ruby `MailHandler::Tnef` for `winmail.dat` attachments, sandboxed `msgconvert`, and `MailHandler::Reading` (`script/mail_worker.rb`).
   * `AttachmentToText` runs inside bounded sandbox jobs (extracting RTF via LibreOffice rather than UnRTF). Maskable formats (PDF, HTML) raise `AttachmentToText::ConversionFailed` on failure so `IncomingMessage::MainBody` retries rather than caching empty text; zip-based Office formats return empty text.
   * `/health/checks` monitors `PDFMaskingCheck`, `OfficeWorkerCheck`, `OutlookConversionCheck`, and `MailReadCheck`.
 * **Async reply parsing & 120-day `RawEmail` retention:**
