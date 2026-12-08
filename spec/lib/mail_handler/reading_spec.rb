@@ -91,8 +91,9 @@ RSpec.describe MailHandler::Reading do
       allow(AlaveteliSandbox).to receive(:job).
         and_raise(AlaveteliSandbox::Refused, 'no sandbox')
 
-      expect { described_class.of(fixture('tnef-attachment-empty.eml')) }.
-        to raise_error(MailHandler::ReadRefused, /tnef could not run/)
+      raw = fixture('incoming-request-oft-attachments.eml')
+      expect { described_class.of(raw) }.
+        to raise_error(MailHandler::ReadRefused, /msgconvert could not run/)
     end
 
     it 'handles invalid UTF-8 in uuencode scanning, unknown transfer ' \
@@ -301,6 +302,184 @@ RSpec.describe MailHandler::Reading do
     it 'is not there for a digest the mail does not hold' do
       expect(described_class.of(mail.to_s, part: 'incorrect').
                part_with('incorrect')).to be_nil
+    end
+  end
+
+  describe 'TNEF edge cases and legacy PT_OBJECT recovery' do
+    def tnef_tlv(level, id, type, payload)
+      [level, (type << 16) | id, payload.bytesize].pack('CVV') +
+        payload.b + "\0\0".b
+    end
+
+    def tnef_email(*records)
+      tnef = [MailHandler::Tnef::SIGNATURE, 1].pack('Vv') + records.join.b
+      encoded = [tnef].pack('m').gsub("\n", "\r\n")
+      ['From: sender@example.com', 'To: dest@example.com',
+       'Subject: TNEF test', 'MIME-Version: 1.0',
+       'Content-Type: multipart/mixed; boundary="tnef-boundary"', '',
+       '--tnef-boundary', 'Content-Type: text/plain', '', 'Plain intro',
+       '--tnef-boundary',
+       'Content-Type: application/ms-tnef; name="winmail.dat"',
+       'Content-Transfer-Encoding: base64', '',
+       "#{encoded}--tnef-boundary--", ''].join("\r\n")
+    end
+
+    def mapi_var(type, id, bytes)
+      pad = (4 - (bytes.bytesize % 4)) % 4
+      [type, id, 1, bytes.bytesize].pack('vvVV') + bytes.b + ("\0".b * pad)
+    end
+
+    let(:renddata) { tnef_tlv(2, 0x9002, 0x0006, "\0" * 14) }
+
+    it 'preserves literal percent, plus and RFC-2047 sequences in filenames' do
+      names = [
+        'Fee%20Schedule.pdf', 'foo%2Fbar.pdf', 'evil%00%0A%E2%80%AE.pdf',
+        'a+b.pdf', '=?UTF-8?Q?foo=2Fbar?=.pdf', 'a"b;c.pdf'
+      ]
+      records = names.each_with_index.flat_map do |name, idx|
+        [renddata,
+         tnef_tlv(2, 0x8010, 0x0001, "#{name}\0"),
+         tnef_tlv(2, 0x800F, 0x0006, "file-#{idx}")]
+      end
+
+      reading = described_class.of(tnef_email(*records))
+      expect(reading.parts.filter_map(&:filename)).to match_array(names)
+    end
+
+    it 'blocks MIME header parameter injection from TNEF filenames' do
+      raw = tnef_email(
+        renddata,
+        tnef_tlv(2, 0x8010, 0x0001, "a\"; charset=utf-7; x=\".txt\0"),
+        tnef_tlv(2, 0x800F, 0x0006, '&AA-'),
+        renddata,
+        tnef_tlv(2, 0x8010, 0x0001, "a\"; charset=utf-16le; x=\".txt\0"),
+        tnef_tlv(2, 0x800F, 0x0006, 'Hello ASCII'),
+        renddata,
+        tnef_tlv(2, 0x8010, 0x0001, "a\"; charset=utf-7; x=\".pdf\0"),
+        tnef_tlv(2, 0x800F, 0x0006, '%PDF-1.4')
+      )
+
+      reading = described_class.of(raw)
+      by_name = reading.parts.index_by(&:filename)
+      utf7 = by_name['a"; charset=utf-7; x=".txt']
+      utf16 = by_name['a"; charset=utf-16le; x=".txt']
+      pdf = by_name['a"; charset=utf-7; x=".pdf']
+
+      expect(utf7.body).to eq('&AA-')
+      expect(utf7.charset).not_to eq('utf-7')
+      expect(utf16.body).to eq('Hello ASCII')
+      expect(utf16.charset).not_to eq('utf-16le')
+      expect(pdf.content_type).to eq('application/pdf')
+      expect(pdf.charset).to be_nil
+    end
+
+    it 'sniffs extensionless and fallback TNEF attachments instead of ' \
+       'defaulting to text/plain' do
+      pdf_bytes = "%PDF-1.4\n1 0 obj\n<<>>\nendobj\n"
+      raw = tnef_email(
+        renddata,
+        tnef_tlv(2, 0x800F, 0x0006, pdf_bytes),
+        renddata,
+        tnef_tlv(2, 0x8010, 0x0001, "report.unknownext\0"),
+        tnef_tlv(2, 0x800F, 0x0006, "#{pdf_bytes}%2"),
+        renddata,
+        tnef_tlv(2, 0x8010, 0x0001, "AUTHORS\0"),
+        tnef_tlv(2, 0x800F, 0x0006, "Alice\nBob\n")
+      )
+
+      reading = described_class.of(raw)
+      fallback = reading.parts.find { |p| p.filename == 'attachment-1' }
+      unknown = reading.parts.find { |p| p.filename == 'report.unknownext' }
+      authors = reading.parts.find { |p| p.filename == 'AUTHORS' }
+
+      expect(fallback.content_type).to eq('application/pdf')
+      expect(unknown.content_type).to eq('application/pdf')
+      expect(authors.content_type).to eq('text/plain')
+    end
+
+    it 'reads MAPI data over empty attAttachData and after MV 16-bit props' do
+      mv_short = [0x1002, 0x0001, 2, 10, 0, 20, 0].pack('vvVvvvv')
+      mapi = [3].pack('V') + mv_short +
+             mapi_var(0x001E, 0x3707, "after.txt\0") +
+             mapi_var(0x0102, 0x3701, '13-byte-file!')
+      raw = tnef_email(
+        renddata,
+        tnef_tlv(2, 0x800F, 0x0006, ''),
+        tnef_tlv(2, 0x9005, 0x0006, mapi)
+      )
+
+      reading = described_class.of(raw)
+      part = reading.parts.find { |p| p.filename == 'after.txt' }
+      expect(part&.body).to eq('13-byte-file!')
+    end
+
+    it 'keeps PT_OBJECT bytes distinct from a by-value copy during lookup' do
+      iid_istream = [0x0000000C, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46].
+                    pack('VvvC8')
+      payload = '%PDF-1.4 istream body'.b
+      object_bytes = iid_istream + payload
+      payload_digest = Digest::MD5.hexdigest(payload)
+      object_digest = Digest::MD5.hexdigest(object_bytes)
+      obj_mapi = [2].pack('V') +
+                 mapi_var(0x001E, 0x3707, "a-object.bin\0") +
+                 mapi_var(0x000D, 0x3701, object_bytes)
+      raw = tnef_email(
+        renddata,
+        tnef_tlv(2, 0x9005, 0x0006, obj_mapi),
+        renddata,
+        tnef_tlv(2, 0x8010, 0x0001, "z-original.bin\0"),
+        tnef_tlv(2, 0x800F, 0x0006, payload)
+      )
+
+      orig_by_part = described_class.of(raw, part: payload_digest).
+                     part_with(payload_digest)
+      orig_by_stored = described_class.of(raw, stored: payload).matched
+      obj_by_part = described_class.of(raw, part: object_digest).
+                    part_with(object_digest)
+      obj_by_stored = described_class.of(raw, stored: object_bytes).matched
+
+      expect(orig_by_part.filename).to eq('z-original.bin')
+      expect(orig_by_part.body).to eq(payload)
+      expect(orig_by_stored[:filename]).to eq('z-original.bin')
+      expect(orig_by_stored[:body]).to eq(payload)
+      expect(obj_by_part.filename).to eq('a-object.bin')
+      expect(obj_by_part.body).to eq(object_bytes)
+      expect(obj_by_stored[:filename]).to eq('a-object.bin')
+      expect(obj_by_stored[:body]).to eq(object_bytes)
+    end
+
+    it 'preserves an IID-prefixed Outlook PT_OBJECT and empty 16B IStream' do
+      iid_istorage = [0x0000000B, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46].
+                     pack('VvvC8')
+      iid_istream = [0x0000000C, 0, 0, 0xC0, 0, 0, 0, 0, 0, 0, 0x46].
+                    pack('VvvC8')
+      msg_bytes = iid_istorage + File.binread(MailHandler::OUTLOOK_SELF_TEST)
+      msg_digest = Digest::MD5.hexdigest(msg_bytes)
+      empty_digest = Digest::MD5.hexdigest(iid_istream)
+      msg_mapi = [2].pack('V') +
+                 mapi_var(0x001E, 0x3707, "forwarded.msg\0") +
+                 mapi_var(0x000D, 0x3701, msg_bytes)
+      empty_mapi = [2].pack('V') +
+                   mapi_var(0x001E, 0x3707, "empty.bin\0") +
+                   mapi_var(0x000D, 0x3701, iid_istream)
+      raw = tnef_email(
+        renddata, tnef_tlv(2, 0x9005, 0x0006, msg_mapi),
+        renddata, tnef_tlv(2, 0x9005, 0x0006, empty_mapi)
+      )
+
+      msg_part = described_class.of(raw, part: msg_digest).
+                 part_with(msg_digest)
+      msg_stored = described_class.of(raw, stored: msg_bytes).matched
+      empty_part = described_class.of(raw, part: empty_digest).
+                   part_with(empty_digest)
+      empty_stored = described_class.of(raw, stored: iid_istream).matched
+
+      expect(msg_part.filename).to eq('forwarded.msg')
+      expect(msg_part.body).to eq(msg_bytes)
+      expect(msg_stored[:body]).to eq(msg_bytes)
+      expect(empty_part.filename).to eq('empty.bin')
+      expect(empty_part.body).to eq(iid_istream)
+      expect(empty_stored[:body]).to eq(iid_istream)
     end
   end
 

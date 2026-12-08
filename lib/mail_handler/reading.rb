@@ -292,11 +292,12 @@ module MailHandler
             Report::BLOCK_FIELDS + [:url_part_number])
     end
 
-    # [the program, why]. Only the worker's own tools can have failed.
+    # [the program, why]. Only the worker's own parsers/tools can have failed.
     def unexpanded_entry(entry)
       program, reason = entry.values_at('program', 'reason')
-      unless AlaveteliSandbox::CELL_PROGRAMS.
-             fetch(AlaveteliSandbox::MailStep::CELL).include?(program)
+      unless ['tnef'].union(
+        AlaveteliSandbox::CELL_PROGRAMS.fetch(AlaveteliSandbox::MailStep::CELL)
+      ).include?(program)
         raise Invalid, 'the report names a program the worker does not run'
       end
 

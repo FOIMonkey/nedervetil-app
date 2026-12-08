@@ -47,6 +47,7 @@ RSpec.describe 'The walk, loaded without Rails' do
   it 'loads only these files of the app' do
     expect(@result&.fetch('loaded')).to contain_exactly(
       'lib/mail_handler/parts.rb',
+      'lib/mail_handler/tnef.rb',
       'lib/mail_handler/mail_extensions.rb',
       'lib/alaveteli_file_types.rb',
       'lib/normalize_string.rb',

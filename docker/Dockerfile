@@ -27,7 +27,6 @@ RUN apt-get update -y && \
     tesseract-ocr \
     tesseract-ocr-eng \
     tesseract-ocr-osd \
-    tnef \
     wait-for-it \
     mutt && \
     rm -rf /var/lib/apt/lists/*

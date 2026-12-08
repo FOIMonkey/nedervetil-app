@@ -10,7 +10,7 @@ require 'mail_handler/parts'
 require 'office_package/compound_file'
 require_relative '../../support/mail_parts_description'
 
-# Minimal AlaveteliSandbox stub running tnef/msgconvert as child processes.
+# Minimal AlaveteliSandbox stub running msgconvert as a child process.
 module AlaveteliSandbox
   Error = Class.new(StandardError)
   Refused = Class.new(Error)

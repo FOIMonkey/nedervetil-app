@@ -455,7 +455,7 @@ TURNSTILE_SECRET_KEY: ''
 DEBUG_RECORD_MEMORY: false
 
 # Run the programs that read attachments (LibreOffice, poppler, qpdf,
-# ImageMagick, tesseract, elinks, tnef) inside a bubblewrap sandbox: no
+# ImageMagick, tesseract, elinks, msgconvert) inside a bubblewrap sandbox: no
 # network, no environment, read-only system files and only the conversion's
 # own files.
 #
@@ -485,8 +485,8 @@ SANDBOX_VOLUME: '/run/alaveteli-convert'
 # running as a user of its own, that run the sandboxed conversions in place of
 # this app (script/sandbox_cell.rb starts one). The PDF cell runs poppler,
 # qpdf, ImageMagick, tesseract, elinks and PDF masking; the Office
-# cell runs LibreOffice and the Office worker; the mail cell runs tnef and
-# msgconvert, which only the reading of incoming mail uses. A cell has no
+# cell runs LibreOffice and the Office worker; the mail cell runs the mail
+# worker and msgconvert, which only the reading of incoming mail uses. A cell has no
 # network and nothing of the app's but the conversion volume. The PDF cell
 # won't start unless lib/alaveteli_sandbox/imagemagick-policy.xml is
 # installed as /etc/ImageMagick-7/policy.xml. The mail and Office cells are
