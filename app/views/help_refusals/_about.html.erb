@@ -1,0 +1,17 @@
+<%# Which request, or which part of the UK and law, the checker is answering for. %>
+<p class="refusal-about">
+  <% if @info_request %>
+    <%= _('About your request {{request}}.', request: link_to(@info_request.title, request_path(@info_request), data: { turbo_frame: '_top' })) %>
+  <% else %>
+    <% if @law %>
+      <% if (num = refusal_number(@reason, @law)) %>
+        <%= _('{{number}} of the {{law}}.', number: num, law: refusal_law_label(@law)) %>
+      <% else %>
+        <%= _('Under the {{law}}.', law: refusal_law_label(@law)) %>
+      <% end %>
+    <% else %>
+      <%= @where == 'scotland' ? _('For a Scottish public authority.') : _('For a UK-wide body or an authority in England, Wales or Northern Ireland.') %>
+    <% end %>
+    <%= link_to _('Change'), help_refusals_path, data: { turbo_frame: '_top' } %>
+  <% end %>
+</p>

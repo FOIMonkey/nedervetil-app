@@ -1,0 +1,88 @@
+<%# One question. Single-choice questions render as direct links inside the
+    Turbo Frame so one click advances with a canonical URL and zero JS works
+    identically. Questions that take several answers use a GET form with tick
+    boxes for the parts, the other answers under "Or", and a Continue button. %>
+<% together = question.several %>
+<% if together.empty? %>
+  <div class="refusal-question">
+    <% if part %>
+      <p class="refusal-part"><%= _('Part {{number}} of {{total}}: {{part}}', number: part[0], total: part[1], part: part[2]) %></p>
+    <% end %>
+    <h2 class="refusal-question__title" tabindex="-1" data-refusal-step-target="heading"><%= question.text %></h2>
+    <% if question.help.present? %>
+      <details class="refusal-help">
+        <summary><%= _('What to look for') %></summary>
+        <%= help_markdown(question.help) %>
+      </details>
+    <% end %>
+    <ul class="refusal-choices">
+      <% question.options.each_with_index do |option, position| %>
+        <li>
+          <%= link_to refusal_here(a: refusal_answers(@answers + [position])), class: 'refusal-choice' do %>
+            <span class="refusal-choice__label"><%= option.label %></span>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+    <p class="refusal-actions">
+      <% if @answers.any? %>
+        <%= link_to _('Back'), refusal_here(a: refusal_answers(@answers[0...-1]), was: refusal_back_was(trail.last)) %>
+      <% elsif @laws.many? %>
+        <%= link_to _('Back'), refusal_here(law: nil) %>
+      <% else %>
+        <%= link_to _('Back'), help_refusals_path(refusal_params(law: nil, a: nil)), data: { turbo_frame: '_top' } %>
+      <% end %>
+      <% if @answers.size > 1 %>
+        <%= link_to _('Start again'), refusal_here(a: nil) %>
+      <% end %>
+    </p>
+  </div>
+<% else %>
+  <%= form_with url: help_refusal_path(@reason.slug), method: :get, class: 'refusal-question', data: { controller: 'refusal-parts', action: 'change->refusal-parts#keep submit->refusal-parts#submit', refusal_parts_empty_value: _('Tick at least one, or choose one of the answers below.') } do %>
+    <% refusal_params.each do |name, value| %>
+      <%= hidden_field_tag name, value, id: nil %>
+    <% end %>
+    <% if part %>
+      <p class="refusal-part"><%= _('Part {{number}} of {{total}}: {{part}}', number: part[0], total: part[1], part: part[2]) %></p>
+    <% end %>
+    <fieldset>
+      <legend tabindex="-1" data-refusal-step-target="heading"><%= question.text %></legend>
+      <p class="refusal-hint"><%= _('Tick each one that applies.') %></p>
+      <% if question.help.present? %>
+        <details class="refusal-help">
+          <summary><%= _('What to look for') %></summary>
+          <%= help_markdown(question.help) %>
+        </details>
+      <% end %>
+      <% parts, others = question.options.each_with_index.partition { |_, position| together.include?(position) } %>
+      <div class="refusal-options">
+        <% parts.each do |option, position| %>
+          <label class="refusal-option">
+            <%= check_box_tag 'parts[]', position, @previous_parts&.include?(position), id: "part-#{position}" %> <span><%= option.label %></span>
+          </label>
+        <% end %>
+      </div>
+      <% if others.any? %>
+        <p class="refusal-or"><%= _('Or') %></p>
+        <div class="refusal-options">
+          <% others.each do |option, position| %>
+            <label class="refusal-option">
+              <%= radio_button_tag :pick, position, @previous_pick == position, id: "pick-#{position}" %> <span><%= option.label %></span>
+            </label>
+          <% end %>
+        </div>
+      <% end %>
+    </fieldset>
+    <p class="refusal-actions">
+      <%= submit_tag _('Continue'), name: nil, class: 'help-button' %>
+      <% if @answers.any? %>
+        <%= link_to _('Back'), refusal_here(a: refusal_answers(@answers[0...-1]), was: refusal_back_was(trail.last)) %>
+      <% elsif @laws.many? %>
+        <%= link_to _('Back'), refusal_here(law: nil) %>
+      <% else %>
+        <%= link_to _('Back'), help_refusals_path(refusal_params(law: nil, a: nil)), data: { turbo_frame: '_top' } %>
+      <% end %>
+    </p>
+  <% end %>
+<% end %>
+<%= render 'trail', trail: trail, open: true %>

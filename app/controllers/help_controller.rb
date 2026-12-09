@@ -29,6 +29,7 @@ class HelpController < ApplicationController
     end
 
     @refusal_advice = RefusalAdvice.default(@info_request)
+    set_unhappy_regime
   end
 
   def contact
@@ -66,6 +67,19 @@ class HelpController < ApplicationController
   end
 
   private
+
+  def set_unhappy_regime
+    @regime = if @info_request
+                Deadlines.regime(@info_request)
+              elsif Deadlines.review_days.key?(params[:law].to_s)
+                params[:law].to_s
+              end
+    @where = if @regime
+               Deadlines.scottish?(@regime) ? 'scotland' : 'uk'
+             elsif HelpSite::Refusals::LAWS.key?(params[:where].to_s)
+               params[:where].to_s
+             end
+  end
 
   def clear_last_request_link
     @last_request = nil

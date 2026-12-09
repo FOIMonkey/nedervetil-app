@@ -15,28 +15,23 @@ module Disclosures
     read_only only: %i[create request_review update destroy withdraw unwanted]
     helper_method :request_journey_page_choices
 
+    RELEASE_SLICE = 8
+    DOCUMENT_ONLY_FILTERS = %i[topic sector file_type].freeze
+
     def index
       if request.format.json? && params[:mode] == 'publications'
         return publication_feed
       end
 
-      @search = Search.new(
-        params.except(:request_choice).
-          permit(:q, :page, :format, :feed, :sort, *Search::FILTERS)
-      )
-      if @search.filtered? || @search.page > 1 || params[:sort].present?
-        set_no_crawl_headers
-      end
+      @releases_only = html_documents_request? &&
+                       params[:kind] == 'disclosure_log'
+      permitted = params.except(:request_choice).
+                  permit(:q, :page, :format, :feed, :sort, *Search::FILTERS)
+      @search = Search.new(permitted)
+      load_external_releases(permitted) if html_documents_request?
+      set_no_crawl_headers if no_crawl_index?
       @title = @search.query? ? _('Search results') : _('Documents')
-      if request.format.json?
-        render json: @search.metadata_results.
-          map { |record| public_metadata(record) }
-      elsif feed_requested?
-        render template: 'disclosures/documents/feed',
-               formats: [:atom],
-               layout: false,
-               content_type: 'application/atom+xml'
-      end
+      render_index_format
     end
 
     def show
@@ -192,6 +187,46 @@ module Disclosures
     rescue PublicationFeed::ScanLimit
       render json: { error: 'Publication feed temporarily unavailable.' },
              status: :service_unavailable
+    end
+
+    def html_documents_request?
+      !request.format.json? && !feed_requested?
+    end
+
+    def no_crawl_index?
+      @search.filtered? || @search.page > 1 ||
+        params[:sort].present? || @releases_only
+    end
+
+    def render_index_format
+      if request.format.json?
+        render json: @search.metadata_results.
+          map { |record| public_metadata(record) }
+      elsif feed_requested?
+        render template: 'disclosures/documents/feed',
+               formats: [:atom],
+               layout: false,
+               content_type: 'application/atom+xml'
+      end
+    end
+
+    def load_external_releases(permitted)
+      return if !@releases_only &&
+                DOCUMENT_ONLY_FILTERS.any? { |key| @search.filters.key?(key) }
+
+      if @releases_only
+        release_params = permitted.slice(
+          :q, :page, :sort, *AuthorityGroups::ReleaseSearch::FILTERS
+        )
+        @releases_search = AuthorityGroups::ReleaseSearch.new(release_params)
+      else
+        release_params = permitted.slice(
+          :q, *AuthorityGroups::ReleaseSearch::FILTERS
+        )
+        @releases_search = AuthorityGroups::ReleaseSearch.new(
+          release_params, RELEASE_SLICE
+        )
+      end
     end
 
     def feed_requested?

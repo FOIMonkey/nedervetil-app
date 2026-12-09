@@ -177,6 +177,14 @@
     </div>
   </section>
 
+  <section class="document-report" aria-labelledby="document-report-title">
+    <h2 id="document-report-title" class="visually-hidden"><%= _('Report a problem') %></h2>
+    <p>
+      <%= _('Found a problem with this document?') %>
+      <%= render 'authority_groups/shared/report_button', document: document, label: _('Report this document') %>
+    </p>
+  </section>
+
   <% if (more = @more) %>
     <section class="document-more" aria-labelledby="document-more-title">
       <h2 id="document-more-title"><%= _('More from {{authority}}', authority: more[:authority].name) %></h2>

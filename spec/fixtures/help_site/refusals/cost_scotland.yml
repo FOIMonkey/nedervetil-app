@@ -1,0 +1,45 @@
+questions:
+- id: estimate
+  text: Did they give an estimate of the cost?
+  help: |-
+    Look for a figure in pounds or hours.
+
+    - A number of hours
+    - A list of the work
+  options:
+  - label: Yes, they gave a figure
+    next: help_offered
+  - label: No, they only said it would cost too much
+    next: no_estimate
+- id: help_offered
+  text: Did they suggest how to ask for less?
+  options:
+  - label: 'Yes'
+    next: looks_right
+  - label: 'No'
+    next: ask_how
+results:
+  no_estimate:
+    type: challenge
+    heading: They did not explain the cost
+    explanation: They have to show how they reached the limit.
+    letter:
+      send: review
+      opening: I am requesting a review of your decision dated [DATE OF RESPONSE].
+      grounds: |-
+        You did not give a cost estimate.
+
+        Please send one, showing [WHAT YOU WANT TO SEE].
+  ask_how:
+    type: clarify
+    heading: Ask them how to make it smaller
+    explanation: They should say what would fit.
+    letter:
+      send: reply
+      opening: I am writing about your response dated [DATE OF RESPONSE].
+      grounds: Please tell me what you could provide within the limit.
+  looks_right:
+    type: correct
+    heading: The refusal looks right
+    explanation: They gave an estimate and offered help.
+    next_steps: Ask for less, or ask in smaller parts.

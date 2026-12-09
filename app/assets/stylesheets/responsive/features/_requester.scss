@@ -2423,6 +2423,11 @@ textarea.request-sheet__text {
   margin: 0 0 var(--space-3);
 }
 
+// What the requester adds can run to several paragraphs.
+.followup-letter [data-review-letter-target="more"] {
+  white-space: pre-line;
+}
+
 .followup-letter__gap {
   color: var(--color-text-soft);
   font-style: italic;

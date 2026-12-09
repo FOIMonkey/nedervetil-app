@@ -1,0 +1,21 @@
+<% if @report.priority? %>URGENT: Reported as illegal or harmful content.
+
+<% end %>Reason: <%= @report.reason_label %>
+<% if @document %>Target: Published document on <%= site_name %>
+Title: <%= @document.title %>
+<% if @document.authority %>Authority: <%= @document.authority.name %>
+<% end %>URL: <%= disclosure_document_url(@document, only_path: false) %>
+<% elsif @release %>Target: Disclosure log release (external link)
+Title: <%= @release.title %>
+Authority: <%= @release.public_body.name %>
+URL: <%= @release.url %>
+<% else %>Target: General report / appeal
+<% if @report.reported_title.present? %>Title: <%= @report.reported_title %>
+<% end %><% if @report.reported_url.present? %>URL: <%= @report.reported_url %>
+<% end %><% end %>Reporter email: <%= @report.reporter_email.presence || 'Not provided (anonymous)' %>
+
+Details:
+<%= @report.details %>
+
+Review and resolve:
+<%= admin_external_release_report_url(@report, only_path: false) %>

@@ -1,0 +1,21 @@
+questions:
+- id: weighed
+  text: Did they weigh up the public interest?
+  options:
+  - label: 'Yes'
+    next: looks_right
+  - label: 'No'
+    next: no_test
+results:
+  no_test:
+    type: challenge
+    heading: They did not weigh up the public interest
+    explanation: The environmental rules always need that test.
+    letter:
+      send: review
+      opening: I am requesting a review of your decision dated [DATE OF RESPONSE].
+      grounds: You did not apply the public interest test.
+  looks_right:
+    type: correct
+    heading: The refusal looks right
+    explanation: They applied the test.

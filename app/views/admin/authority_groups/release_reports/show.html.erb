@@ -1,0 +1,206 @@
+<div class="admin-list-head">
+  <h1><%= @title %></h1>
+  <div class="admin-summary__tools">
+    <%= link_to 'All reports', admin_external_release_reports_path, class: 'btn btn-small' %>
+    <% if @document %>
+      <%= link_to 'Manage document', admin_disclosure_manage_document_path(@document), class: 'btn btn-small' %>
+    <% elsif @release %>
+      <%= link_to 'Edit release', edit_admin_external_release_path(@release), class: 'btn btn-small' %>
+      <%= link_to 'Authority releases', admin_external_releases_path(body: @release.public_body.url_name), class: 'btn btn-small' %>
+    <% end %>
+  </div>
+</div>
+
+<% if @report.priority? && @report.open? %>
+  <div class="alert alert-error">
+    <strong>Priority:</strong> Reported as illegal or harmful content.
+  </div>
+<% end %>
+
+<dl class="admin-facts">
+  <div>
+    <dt>Reason</dt>
+    <dd>
+      <% if @report.priority? %>
+        <span class="label label-important"><%= @report.reason_label %></span>
+      <% elsif @report.reason == 'removal_appeal' %>
+        <span class="label label-info"><%= @report.reason_label %></span>
+      <% else %>
+        <span class="label"><%= @report.reason_label %></span>
+      <% end %>
+    </dd>
+  </div>
+  <div>
+    <dt>Status</dt>
+    <dd><%= @report.status_label %></dd>
+  </div>
+  <div>
+    <dt>Submitted</dt>
+    <dd><%= admin_date(@report.created_at) %></dd>
+  </div>
+  <div>
+    <dt>Reporter email</dt>
+    <dd><%= @report.reporter_email.presence || 'Not provided (anonymous)' %></dd>
+  </div>
+  <% if @document %>
+    <div>
+      <dt>Document</dt>
+      <dd>
+        <strong><%= link_to @document.title, admin_disclosure_manage_document_path(@document) %></strong>
+        <% if @document.authority %>(<%= @document.authority.name %>)<% end %>
+        <span class="label <%= @document.listed? ? 'label-success' : '' %>"><%= document_state(@document) %></span>
+        <% if @document.withdrawal_reason.present? %><span class="muted"> — <%= @document.withdrawal_reason %></span><% end %>
+      </dd>
+    </div>
+  <% elsif @release %>
+    <div>
+      <dt>Release</dt>
+      <dd>
+        <strong><%= @release.title %></strong>
+        (<%= @release.public_body.name %>, <%= @release.released_on.iso8601 %>)
+        <% if @report.external_release_id.nil? %>
+          <span class="label label-info">Matched by URL</span>
+        <% end %>
+        <% if @release.hidden? %>
+          <span class="label">Hidden</span>
+          <% if @release.hidden_reason.present? %><span class="muted"> — <%= @release.hidden_reason %></span><% end %>
+        <% else %>
+          <span class="label label-success">Shown</span>
+        <% end %>
+      </dd>
+    </div>
+    <% if @release.log_url.present? %>
+      <div>
+        <dt>Disclosure log</dt>
+        <dd><%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener' %></dd>
+      </div>
+    <% end %>
+  <% elsif @report.reported_title.present? %>
+    <div>
+      <dt>Reported title</dt>
+      <dd><%= @report.reported_title %></dd>
+    </div>
+  <% end %>
+  <% if @report.reported_url.present? %>
+    <div>
+      <dt>Link</dt>
+      <dd>
+        <% if (safe_url = ::AuthorityGroups::ExternalRelease.normalise_url(@report.reported_url)) %>
+          <%= link_to safe_url, safe_url, rel: 'nofollow noopener' %>
+        <% else %>
+          <%= @report.reported_url %>
+        <% end %>
+      </dd>
+    </div>
+  <% end %>
+</dl>
+
+<h2>Details</h2>
+<div class="well">
+  <%= simple_format(h(@report.details)) %>
+</div>
+
+<% if @report.open? %>
+  <h2>Decision</h2>
+  <% if @document %>
+    <%= form_with url: hide_release_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
+      <p>
+        <%= label_tag :hide_resolution_note, 'Audit note / withdrawal reason (saved on the report and document)' %>
+        <%= text_area_tag :resolution_note, nil, id: 'hide_resolution_note', rows: 3, class: 'input-block-level', maxlength: ::AuthorityGroups::ReleaseReport::NOTE_MAX, placeholder: 'Optional note explaining why this document was withdrawn' %>
+      </p>
+      <%= submit_tag(@document.stage_in?(:listed, :unlisted) ? 'Withdraw document & resolve' : 'Keep withdrawn & resolve', class: 'btn btn-danger') %>
+    <% end %>
+  <% elsif @release %>
+    <% if @release.hidden? %>
+      <%= form_with url: restore_release_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
+        <p>
+          <%= label_tag :restore_resolution_note, 'Audit note for restoring this listing' %>
+          <%= text_area_tag :resolution_note, nil, id: 'restore_resolution_note', rows: 3, class: 'input-block-level', maxlength: ::AuthorityGroups::ReleaseReport::NOTE_MAX, placeholder: 'Why this listing was restored (e.g. source redacted by authority)' %>
+        </p>
+        <%= submit_tag 'Restore (unhide) release & resolve', class: 'btn btn-primary' %>
+      <% end %>
+    <% end %>
+
+    <%= form_with url: hide_release_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
+      <p>
+        <%= label_tag :hide_resolution_note, (@release.hidden_reason.present? ? 'Audit note (saved on the report; the release keeps its first reason)' : 'Audit note / reason for hiding (saved on the report and release)') %>
+        <%= text_area_tag :resolution_note, nil, id: 'hide_resolution_note', rows: 3, class: 'input-block-level', maxlength: ::AuthorityGroups::ReleaseReport::NOTE_MAX, placeholder: 'Optional note explaining why this listing is hidden' %>
+      </p>
+      <%= submit_tag(@release.hidden? ? 'Keep hidden & resolve' : 'Hide release & resolve', class: 'btn btn-danger') %>
+    <% end %>
+  <% end %>
+
+  <%= form_with url: dismiss_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
+    <p>
+      <%= label_tag :dismiss_resolution_note, 'Audit note for dismissing (or recording action taken)' %>
+      <%= text_area_tag :resolution_note, nil, id: 'dismiss_resolution_note', rows: 3, class: 'input-block-level', maxlength: ::AuthorityGroups::ReleaseReport::NOTE_MAX, placeholder: 'Why no removal was needed, or what action was taken' %>
+    </p>
+    <%= submit_tag 'Dismiss report', class: 'btn' %>
+  <% end %>
+<% else %>
+  <h2>Outcome</h2>
+  <dl class="admin-facts">
+    <div>
+      <dt>Decision</dt>
+      <dd><%= @report.status_label %></dd>
+    </div>
+    <div>
+      <dt>Resolved by</dt>
+      <dd><%= @report.resolved_by&.name || 'Deleted user' %></dd>
+    </div>
+    <div>
+      <dt>Resolved at</dt>
+      <dd><%= @report.resolved_at ? admin_date(@report.resolved_at) : '—' %></dd>
+    </div>
+    <% if @report.resolution_note.present? %>
+      <div>
+        <dt>Note</dt>
+        <dd><%= simple_format(h(@report.resolution_note)) %></dd>
+      </div>
+    <% end %>
+  </dl>
+<% end %>
+
+<% if @report.replies.any? %>
+  <h2>Replies sent</h2>
+  <% @report.replies.each do |sent| %>
+    <div class="well">
+      <p class="muted"><%= admin_date(Time.zone.parse(sent['sent_at'])) %>, <%= sent['by_name'] %>: <strong><%= sent['subject'] %></strong></p>
+      <%= simple_format(h(sent['body'])) %>
+    </div>
+  <% end %>
+<% end %>
+
+<% if @report.reporter_email.present? %>
+  <h2>Reply to reporter</h2>
+  <%= form_with url: reply_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
+    <p>
+      <%= label_tag :reply_subject, 'Subject' %>
+      <%= text_field_tag :reply_subject, "Re: Your report to #{site_name}", id: 'reply_subject', class: 'input-block-level' %>
+    </p>
+    <p>
+      <%= label_tag :reply_body, "Message to #{@report.reporter_email} (kept on this report)" %>
+      <%= text_area_tag :reply_body, nil, id: 'reply_body', rows: 5, class: 'input-block-level', required: true, placeholder: 'Explain what action was taken on their report or appeal' %>
+    </p>
+    <%= submit_tag 'Send reply', class: 'btn btn-primary' %>
+  <% end %>
+<% end %>
+
+<% if @other_reports.any? %>
+  <h2>Other reports for this item</h2>
+  <table class="table table-condensed">
+    <thead>
+      <tr><th>Submitted</th><th>Reason</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody>
+      <% @other_reports.each do |other| %>
+        <tr>
+          <td><%= admin_date(other.created_at) %></td>
+          <td><%= other.reason_label %></td>
+          <td><%= other.status_label %></td>
+          <td class="text-right"><%= link_to 'View', admin_external_release_report_path(other), class: 'btn btn-mini' %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

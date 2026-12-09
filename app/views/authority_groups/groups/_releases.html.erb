@@ -2,7 +2,7 @@
   <% releases.each do |release| %>
     <li>
       <%= link_to release.title, release.url, rel: 'nofollow noopener', class: 'group-page__external' %>
-      <span class="group-page__meta"><%= release.public_body.name %><%= MetaLine::GAP %><%= document_short_date(release.released_on) %></span>
+      <span class="group-page__meta"><%= release.public_body.name %><%= MetaLine::GAP %><%= document_short_date(release.released_on) %><%= MetaLine::GAP %><%= render 'authority_groups/shared/report_button', release: release %></span>
     </li>
   <% end %>
 </ul>

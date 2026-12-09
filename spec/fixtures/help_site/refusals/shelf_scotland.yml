@@ -1,0 +1,65 @@
+questions:
+- id: which
+  text: Which did they say?
+  several: [0, 1]
+  options:
+  - label: It is in the catalogue
+    next: told_where
+  - label: It is in another library
+    next: named
+  - label: They did not say
+    next: not_told
+- id: told_where
+  text: Did they tell you where to find it?
+  options:
+  - label: 'Yes'
+    next: looks_right
+  - label: 'No'
+    next: not_told
+  - label: They said it was secret
+    next: no_reason
+- id: named
+  text: Did they name the library?
+  options:
+  - label: 'Yes'
+    next: looks_right
+  - label: 'No'
+    next: ask_which
+  - label: They said it was secret
+    next: no_reason
+results:
+  not_told:
+    type: challenge
+    heading: They did not say where it is
+    explanation: They should tell you where to find it.
+    letter:
+      send: review
+      opening: I am requesting a review of your decision dated [DATE OF RESPONSE].
+      grounds: |-
+        You did not tell me where the information is published.
+
+        Please reply within 20 working days.
+  ask_which:
+    type: clarify
+    heading: Ask which library has it
+    explanation: They should name the library.
+    letter:
+      send: reply
+      opening: I am writing about your response dated [DATE OF RESPONSE].
+      grounds: |-
+        Please tell me which library holds the book.
+
+        Please reply within 20 working days.
+  no_reason:
+    type: challenge
+    heading: They gave no reason for the secrecy
+    explanation: They have to say why.
+    letter:
+      send: review
+      opening: I am requesting a review of your decision dated [DATE OF RESPONSE].
+      grounds: You did not say why this is secret.
+  looks_right:
+    type: correct
+    heading: The refusal looks right
+    explanation: They told you where to find it.
+    next_steps: Ask the other library.

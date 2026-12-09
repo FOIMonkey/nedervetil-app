@@ -134,7 +134,8 @@ class Admin::GeneralController < AdminController
                        @new_body_count.positive? ||
                        @body_update_count.positive?
     @authority_queue_count = @blank_contact_count + @new_body_count +
-                             @body_update_count + @map_count
+                             @body_update_count + @map_count +
+                             @open_release_report_count
   end
 
   def reset_authority_queues
@@ -145,6 +146,8 @@ class Admin::GeneralController < AdminController
     @new_body_requests = []
     @body_update_requests = []
     @map_count = 0
+    @open_release_report_count = 0
+    @urgent_release_report_count = 0
   end
 
   def fetch_authority_queues
@@ -156,6 +159,9 @@ class Admin::GeneralController < AdminController
     load_authority_queue_records
     @map = AuthorityGroups::Map.check
     @map_count = @map.not_on_map.size + @map.old_codes.size + @map.shared.size
+    @open_release_report_count = AuthorityGroups::ReleaseReport.open.count
+    @urgent_release_report_count =
+      AuthorityGroups::ReleaseReport.open.urgent.count
   end
 
   def load_authority_queue_records

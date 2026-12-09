@@ -1,0 +1,14 @@
+<%# A GET form, not an <a href>: crawlers harvest links across hundreds of
+    thousands of rows, while humans still get a one-click, no-JS report button. %>
+<% release = local_assigns[:release] %>
+<% document = local_assigns[:document] %>
+<% label = local_assigns[:label] || _('Report') %>
+<%= form_tag new_content_report_path, method: :get, enforce_utf8: false, class: 'release-report-form' do %>
+  <% if document %>
+    <input type="hidden" name="document_id" value="<%= document.public_id %>">
+  <% elsif release %>
+    <input type="hidden" name="release_id" value="<%= release.id %>">
+  <% end %>
+  <input type="hidden" name="return_to" value="<%= request.fullpath %>">
+  <button type="submit" class="release-report-link"><%= label %><% if release && !local_assigns[:label] %><span class="visually-hidden"> <%= _('“{{title}}”', title: release.title) %></span><% end %></button>
+<% end %>

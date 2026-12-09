@@ -352,6 +352,9 @@ Rails.application.routes.draw do
   get '/help' => 'help_site#show', as: :help
   get '/help/search' => 'help_site#search', defaults: { format: 'json' },
       as: :help_search
+  # The pack's refusal checker (HelpSite::Refusals).
+  get '/help/refusals' => 'help_refusals#index', as: :help_refusals
+  get '/help/refusals/:reason' => 'help_refusals#show', as: :help_refusal
   get '/help/:section(/:answer)' => 'help_site#show',
       constraints: HelpSite::PageConstraint
 

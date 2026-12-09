@@ -1,0 +1,55 @@
+<%# Where the answers led: what the public body got wrong and wording to send
+    it, or that the refusal looks right and what else to try. A letter that
+    gave several parts has a finding for each, and one letter for them all. %>
+<% wording = letter && (@info_request ? letter.grounds : refusal_letter_text(letter)) %>
+<div class="refusal-outcome">
+  <% if findings.one? %>
+    <% outcome = findings.first.outcome %>
+    <h2 tabindex="-1" data-refusal-step-target="heading"><%= outcome.heading %></h2>
+    <%= help_markdown(outcome.explanation) if outcome.explanation.present? %>
+  <% else %>
+    <h2 tabindex="-1" data-refusal-step-target="heading"><%= _('What your answers show') %></h2>
+    <% findings.each do |finding| %>
+      <section class="refusal-finding">
+        <h3><%= finding.part %></h3>
+        <p class="refusal-finding__heading"><%= finding.outcome.heading %></p>
+        <%= help_markdown(finding.outcome.explanation) if finding.outcome.explanation.present? %>
+        <%= help_markdown(finding.outcome.next_steps) if finding.outcome.next_steps.present? %>
+      </section>
+    <% end %>
+  <% end %>
+
+  <% if letter %>
+    <h3><%= _('What you can send them') %></h3>
+    <% deadline = letter.send_as == 'review' ? refusal_deadline_note(@law, @info_request) : refusal_clarify_deadline_note(@law, @info_request) %>
+    <% if deadline %>
+      <p class="refusal-deadline"><%= deadline %></p>
+    <% end %>
+    <blockquote class="refusal-letter"><%= simple_format(wording) %></blockquote>
+    <% if wording.include?('[') %><p class="refusal-brackets"><%= _('Fill in anything in [square brackets] before you send it.') %></p><% end %>
+    <% if @info_request %>
+      <p class="refusal-actions">
+        <%= link_to letter.send_as == 'review' ? _('Use in review') : _('Use in reply'),
+                    refusal_letter_path(@info_request, @tree, letter),
+                    class: 'help-button', data: { turbo_frame: '_top' } %>
+      </p>
+    <% else %>
+      <p class="refusal-actions refusal-copy">
+        <button type="button" class="help-button" data-controller="clipboard" data-action="clipboard#copy" data-clipboard-text-value="<%= wording %>" data-clipboard-success-value="<%= _('Copied') %>"><%= _('Copy wording') %></button>
+      </p>
+    <% end %>
+  <% end %>
+
+  <% if findings.one? && findings.first.outcome.next_steps.present? %>
+    <h3><%= _('What else you can do') %></h3>
+    <%= help_markdown(findings.first.outcome.next_steps) %>
+  <% end %>
+
+  <%= render 'trail', trail: trail, open: false %>
+
+  <p class="refusal-actions refusal-actions--after">
+    <%= link_to _('Back'), refusal_here(a: refusal_answers(@answers[0...-1]), was: refusal_back_was(trail.last)) %>
+    <%= link_to _('Check another reason'), help_refusals_path(refusal_params(law: nil, a: nil)), data: { turbo_frame: '_top' } %>
+    <%= link_to _('How to challenge'), refusal_unhappy_path, data: { turbo_frame: '_top' } %>
+  </p>
+</div>

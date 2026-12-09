@@ -23,6 +23,17 @@ scope 'deadlines/:request_id',
   post ':stage/restore', to: 'adjustments#destroy', as: 'restore'
 end
 
+# Public search of external disclosure-log releases, search safety information,
+# and no-login reporting/complaints for documents and releases (OSA 2023).
+get 'report', to: 'authority_groups/release_reports#new',
+              as: :new_content_report
+post 'report', to: 'authority_groups/release_reports#create',
+               as: :content_reports
+scope 'releases', module: 'authority_groups' do
+  get '', to: 'releases#index', as: :external_releases
+  get 'about', to: 'releases#about', as: :external_releases_about
+end
+
 # Authority groups; the admin pages are behind the admin sign-in.
 get 'groups', to: 'authority_groups/groups#index', as: :authority_groups
 scope 'groups/:tag',
@@ -58,6 +69,15 @@ scope 'admin', module: 'admin/authority_groups', as: 'admin' do
       post 'apply'
       post 'hide_releases'
       post 'unhide_releases'
+    end
+  end
+  resources :external_release_reports, controller: 'release_reports',
+                                       only: %i[index show] do
+    member do
+      post 'hide_release'
+      post 'restore_release'
+      post 'dismiss'
+      post 'reply'
     end
   end
 end

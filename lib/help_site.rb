@@ -54,6 +54,9 @@ module HelpSite
       @search_json = Concurrent::Delay.new do
         JSON.generate(search_index).freeze
       end
+      @refusals = Concurrent::Delay.new do
+        Refusals.new(reasons, File.join(root.to_s, 'refusals'))
+      end
       @html = Concurrent::Map.new
     end
 
@@ -73,6 +76,9 @@ module HelpSite
     def search_index = @search_index.value!
 
     def search_json = @search_json.value!
+
+    # The refusal checker's reasons and questions (HelpSite::Refusals).
+    def refusals = @refusals.value!
 
     # An answer's HTML, rendered the first time its page is shown, so a
     # mistake in one answer breaks only its own page.
@@ -195,6 +201,9 @@ module HelpSite
   # Whether a theme has a pack, without reading it: a mistake in a pack
   # breaks its own pages, not the menu on every other page.
   def self.pack? = !root.nil?
+
+  # Whether the pack has a refusal checker, without reading it.
+  def self.refusals? = pack? && File.directory?(File.join(root, 'refusals'))
 
   # Names the folder outright, for a spec. Use `reset_root!` to go back to
   # the loaded themes' pack.

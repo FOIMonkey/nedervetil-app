@@ -1,0 +1,57 @@
+<%# A reason with questions under both the Act and the environmental rules.
+    When the visitor is unsure which law applies, ask a plain-language
+    question about what they requested before choosing a route. %>
+<% if @law_unsure %>
+  <% eir_law = @laws.find { %w[eir eisr].include?(_1) } %>
+  <% foi_law = (@laws - [eir_law]).first %>
+  <h2 tabindex="-1" data-refusal-step-target="heading"><%= _('What is the withheld information about?') %></h2>
+  <p class="refusal-where-hint"><%= _('Environmental information includes financial, cost or contract records about environmental measures (such as waste disposal, planning, energy or transport), even if you asked under FOI. If your request covers both environmental and non-environmental information, check each part separately under the law that applies to it.') %></p>
+  <ul class="refusal-choices">
+    <% if eir_law %>
+      <li>
+        <%= link_to refusal_here(law: eir_law), class: 'refusal-choice' do %>
+          <b class="refusal-choice__label"><%= _('The environment, land, planning, water, air, waste, energy or wildlife') %></b>
+          <small><%= _('Includes pollution, emissions, noise, building and planning decisions, transport, climate, environmental effects on health and safety, and costs, contracts or administrative records about those measures.') %></small>
+        <% end %>
+      </li>
+    <% end %>
+    <% if foi_law %>
+      <li>
+        <%= link_to refusal_here(law: foi_law), class: 'refusal-choice' do %>
+          <b class="refusal-choice__label"><%= _('Something else, or still not sure') %></b>
+          <small><%= _('Most other public-body information, such as general budgets, policies, policing, healthcare or schools. If your request covers both, come back to check the environmental part separately.') %></small>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+  <p class="refusal-actions">
+    <%= link_to _('Back'), refusal_here(law: nil) %>
+  </p>
+<% else %>
+  <% has_numbers = @laws.any? { refusal_number(@reason, _1) } %>
+  <h2 tabindex="-1" data-refusal-step-target="heading"><%= has_numbers ? _('Which law did their reply mention?') : _('Which law applies to your request?') %></h2>
+  <ul class="refusal-choices">
+    <% @laws.each do |law| %>
+      <li>
+        <%= link_to refusal_here(law: law), class: 'refusal-choice' do %>
+          <% if (num = refusal_number(@reason, law)) %>
+            <b class="refusal-choice__label"><%= num %></b>
+            <small><%= refusal_law_label(law) %></small>
+          <% else %>
+            <b class="refusal-choice__label"><%= refusal_law_label(law) %></b>
+            <small><%= refusal_law_hint(law) %></small>
+          <% end %>
+        <% end %>
+      </li>
+    <% end %>
+    <li>
+      <%= link_to refusal_here(law: 'unsure'), class: 'refusal-choice' do %>
+        <b class="refusal-choice__label"><%= _('I’m not sure') %></b>
+        <small><%= _('Answer one quick question about what you requested') %></small>
+      <% end %>
+    </li>
+  </ul>
+  <p class="refusal-actions">
+    <%= link_to _('Back'), help_refusals_path(refusal_params(law: nil, a: nil)), data: { turbo_frame: '_top' } %>
+  </p>
+<% end %>

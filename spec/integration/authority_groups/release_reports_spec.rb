@@ -1,0 +1,543 @@
+require 'spec_helper'
+
+RSpec.describe 'Content and external release reports and admin triage' do
+  include ActiveJob::TestHelper
+  include DisclosuresHelpers
+  include_context 'with document OCR off'
+
+  let(:admin) { FactoryBot.create(:admin_user) }
+  let(:user) do
+    FactoryBot.create(:user, email: 'reporter@example.org', trusted: true)
+  end
+  let(:body) { FactoryBot.create(:public_body, name: 'Alderford Council') }
+  let!(:release) do
+    AuthorityGroups::ExternalRelease.create!(
+      public_body: body,
+      title: 'Procurement card spend 2026',
+      url: 'https://alderford.example.invalid/foi/card-spend-2026',
+      log_url: 'https://alderford.example.invalid/disclosure-log',
+      released_on: Date.new(2026, 4, 1)
+    )
+  end
+
+  def page
+    Nokogiri::HTML(response.body)
+  end
+
+  def make_published_document(title: 'Staff expenses ledger')
+    req = FactoryBot.create(:info_request, user: user, public_body: body)
+    doc = delivered_document(req, 'expenses.txt', 'text/plain',
+                             "Expenses summary\n")
+    publish(doc, by: admin).tap { _1.update!(title: title) }
+  end
+
+  describe 'public reporting without login' do
+    it 'renders Turnstile for signed-out visitors, validates it, notifies admins, and honours return_to' do
+      allow(Turnstile).to receive_messages(configured?: true,
+                                           site_key: 'site-key')
+      get '/report',
+          params: { release_id: release.id, return_to: '/documents?q=card' }
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['x-robots-tag']).to eq('noindex, nofollow')
+      expect(page.text).to include('Procurement card spend 2026',
+                                   'Alderford Council',
+                                   'https://alderford.example.invalid/disclosure-log')
+      widget = page.at_css('.cf-turnstile')
+      expect(widget).to be_present
+      expect(widget['data-sitekey']).to eq('site-key')
+      expect(widget['data-action']).to eq('external_release_report')
+
+      allow(Turnstile).to receive(:check).and_return(:failed)
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'illegal',
+          details: 'Contains unlawful material.'
+        }
+      }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(AuthorityGroups::ReleaseReport.count).to eq(0)
+
+      allow(Turnstile).to receive(:check).and_return(:unavailable)
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'illegal',
+          details: 'Contains unlawful material.'
+        }
+      }
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.text).to include("can't check this form")
+      expect(AuthorityGroups::ReleaseReport.count).to eq(0)
+
+      expect(Turnstile).to receive(:check).
+        with(anything, hash_including(action: 'external_release_report')).
+        and_return(:passed)
+      post '/report', params: {
+        return_to: '/documents?q=card',
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'illegal',
+          details: 'Contains unlawful material.',
+          reporter_email: 'anon@example.org'
+        }
+      }
+      expect(response).to redirect_to('/documents?q=card')
+      report = AuthorityGroups::ReleaseReport.last
+      expect(report).to have_attributes(
+        external_release_id: release.id,
+        reason: 'illegal',
+        details: 'Contains unlawful material.',
+        reporter_email: 'anon@example.org',
+        reported_url: release.url,
+        reported_title: release.title,
+        status: 'open'
+      )
+      mail = ActionMailer::Base.deliveries.last
+      expect(mail.subject).to start_with('[URGENT] Content report')
+    end
+
+    it 'ignores unsafe external return_to values' do
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      post '/report', params: {
+        return_to: '//evil.example/phish',
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'broken_link',
+          details: 'Returns 404.'
+        }
+      }
+      expect(response).to redirect_to('/releases')
+    end
+
+    it 'ignores a return_to that a browser would read as another site' do
+      ['/\\evil.example/phish', "/\t/evil.example/phish"].each do |value|
+        get '/report', params: { release_id: release.id, return_to: value }
+        expect(page.css('.page-band__back a').pluck('href')).
+          not_to include(value)
+      end
+
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      post '/report', params: {
+        return_to: '/\\evil.example/phish',
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'broken_link',
+          details: 'Returns 404.'
+        }
+      }
+      expect(response).to redirect_to('/releases')
+    end
+
+    it 'keeps what a report was about when it stopped being public first' do
+      doc = make_published_document
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      release.hide!(reason: 'First report')
+      Disclosures::Publication.new(doc, user: admin).
+        withdraw!(reason: 'First report')
+
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'illegal',
+          details: 'Second person reporting the same link.'
+        }
+      }
+      expect(AuthorityGroups::ReleaseReport.last).to have_attributes(
+        external_release_id: nil,
+        reported_url: release.url,
+        reported_title: 'Procurement card spend 2026'
+      )
+
+      post '/report', params: {
+        external_release_report: {
+          document_id: doc.public_id,
+          reason: 'illegal',
+          details: 'Second person reporting the same document.'
+        }
+      }
+      expect(AuthorityGroups::ReleaseReport.last).to have_attributes(
+        disclosure_document_id: nil,
+        reported_url: "http://www.example.com/documents/#{doc.public_id}",
+        reported_title: 'Staff expenses ledger'
+      )
+    end
+
+    it 'does not show a hidden release back when its report fails to save' do
+      release.hide!(reason: 'Personal data')
+      allow(Turnstile).to receive(:check).and_return(:passed)
+
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id, reason: 'other', details: ''
+        }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.body).not_to include('Procurement card spend 2026')
+      expect(response.body).not_to include('card-spend-2026')
+    end
+
+    it 'refuses a reason that is not offered for a document' do
+      doc = make_published_document
+      allow(Turnstile).to receive(:check).and_return(:passed)
+
+      post '/report', params: {
+        external_release_report: {
+          document_id: doc.public_id,
+          reason: 'removal_appeal',
+          details: 'Not a document reason.'
+        }
+      }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(AuthorityGroups::ReleaseReport.count).to eq(0)
+    end
+
+    it 'rate-limits repeated GET requests to the report form' do
+      20.times { get '/report', params: { release_id: release.id } }
+      expect(response).to have_http_status(:ok)
+
+      get '/report', params: { release_id: release.id }
+      expect(response).to have_http_status(:too_many_requests)
+    end
+
+    it 'silently drops submissions that fill the honeypot' do
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'broken_link',
+          details: 'Spam bot',
+          website: 'https://spam.example.invalid'
+        }
+      }
+      expect(response).to redirect_to('/releases')
+      expect(AuthorityGroups::ReleaseReport.count).to eq(0)
+    end
+
+    it 'does not reveal or attach a hidden release by release_id' do
+      release.hide!(reason: 'Personal data')
+
+      get '/report', params: { release_id: release.id }
+      expect(response).to have_http_status(:ok)
+      expect(response.body).not_to include('Procurement card spend 2026')
+
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'other',
+          details: 'General inquiry about search.'
+        }
+      }
+      expect(AuthorityGroups::ReleaseReport.last.external_release_id).to be_nil
+    end
+
+    it 'lets visitors report a published document from its page without revealing drafts' do
+      doc = make_published_document
+      draft_req = FactoryBot.create(:info_request, user: user,
+                                                   public_body: body)
+      draft = delivered_document(draft_req, 'secret.txt', 'text/plain',
+                                 "Draft body\n")
+      draft.update!(title: 'Unpublished secret draft')
+
+      get "/documents/#{doc.public_id}"
+      expect(response).to have_http_status(:ok)
+      form = page.at_css('.document-report form.release-report-form')
+      expect(form['action']).to eq('/report')
+      expect(form.at_css('input[name="document_id"]')['value']).
+        to eq(doc.public_id)
+
+      # Draft document_id must not be revealed.
+      get '/report', params: { document_id: draft.public_id }
+      expect(response.body).not_to include('Unpublished secret draft')
+
+      get '/report', params: { document_id: doc.public_id }
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include('Staff expenses ledger', 'Alderford Council')
+
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      post '/report', params: {
+        external_release_report: {
+          document_id: doc.public_id,
+          reason: 'personal_data',
+          details: 'Contains an unredacted home address on page 1.'
+        }
+      }
+      expect(response).to redirect_to("/documents/#{doc.public_id}")
+      report = AuthorityGroups::ReleaseReport.last
+      expect(report).to have_attributes(
+        disclosure_document_id: doc.id,
+        reason: 'personal_data',
+        reported_title: 'Staff expenses ledger',
+        status: 'open'
+      )
+    end
+
+    it 'accepts removal appeals for hidden listings without a release_id' do
+      allow(Turnstile).to receive(:check).and_return(:passed)
+      post '/report', params: {
+        external_release_report: {
+          reason: 'removal_appeal',
+          reported_url: 'https://alderford.example.invalid/foi/card-spend-2026',
+          details: 'We redacted the personal data at source; please restore.'
+        }
+      }
+      expect(response).to redirect_to('/releases')
+      report = AuthorityGroups::ReleaseReport.last
+      expect(report).to have_attributes(
+        external_release_id: nil,
+        reason: 'removal_appeal',
+        reported_url: 'https://alderford.example.invalid/foi/card-spend-2026',
+        status: 'open'
+      )
+    end
+
+    it 'skips Turnstile and pre-fills email for signed-in users' do
+      allow(Turnstile).to receive_messages(configured?: true,
+                                           site_key: 'site-key')
+      sign_in(user)
+      get '/report', params: { release_id: release.id }
+      expect(page.at_css('.cf-turnstile')).to be_nil
+      email_input =
+        page.at_css('input[name="external_release_report[reporter_email]"]')
+      expect(email_input['value']).to eq('reporter@example.org')
+
+      expect(Turnstile).not_to receive(:check)
+      post '/report', params: {
+        external_release_report: {
+          external_release_id: release.id,
+          reason: 'broken_link',
+          details: 'Link returns 404.',
+          reporter_email: 'reporter@example.org'
+        }
+      }
+      expect(response).to redirect_to('/releases')
+      expect(AuthorityGroups::ReleaseReport.count).to eq(1)
+    end
+  end
+
+  describe 'admin triage and access control' do
+    let!(:other_report) do
+      AuthorityGroups::ReleaseReport.create!(
+        external_release: release,
+        reason: 'broken_link',
+        details: 'Returns 404',
+        created_at: 2.days.ago
+      )
+    end
+    let!(:urgent_report) do
+      AuthorityGroups::ReleaseReport.create!(
+        external_release: release,
+        reason: 'illegal',
+        details: 'Urgent unlawful content report',
+        reporter_email: 'alert@example.org',
+        created_at: 1.hour.ago
+      )
+    end
+
+    it 'blocks non-admin visitors from all admin report endpoints' do
+      allow(AlaveteliConfiguration).to receive(:skip_admin_auth).
+        and_return(false)
+      sign_in(user)
+
+      get admin_external_release_reports_path
+      expect(response).not_to have_http_status(:ok)
+
+      get admin_external_release_report_path(urgent_report)
+      expect(response).not_to have_http_status(:ok)
+
+      post hide_release_admin_external_release_report_path(urgent_report)
+      expect(release.reload.hidden?).to be(false)
+
+      post restore_release_admin_external_release_report_path(urgent_report)
+      expect(urgent_report.reload.open?).to be(true)
+
+      post dismiss_admin_external_release_report_path(urgent_report)
+      expect(urgent_report.reload.open?).to be(true)
+
+      post reply_admin_external_release_report_path(urgent_report),
+           params: { reply_body: 'Hi' }
+      expect(response).not_to have_http_status(:ok)
+    end
+
+    it 'surfaces open and urgent reports on Today and orders illegal reports first' do
+      sign_in(admin)
+      get '/admin'
+      expect(page.text).to include('2 content or release reports need review',
+                                   '1 illegal/harmful')
+
+      get admin_external_release_reports_path
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('.alert-error').text).
+        to include('1 open report flagged as illegal or harmful content')
+      rows = page.css('tbody tr')
+      expect(rows.first.text).to include('Illegal or harmful content')
+      expect(rows.last.text).to include('Broken or wrong link')
+    end
+
+    it 'withdraws a reported published document in one click from admin triage' do
+      doc = make_published_document
+      doc_report = AuthorityGroups::ReleaseReport.create!(
+        disclosure_document: doc,
+        reason: 'personal_data',
+        details: 'Unredacted home address.',
+        reported_url: "http://test.host/documents/#{doc.public_id}"
+      )
+
+      sign_in(admin)
+      get admin_external_release_report_path(doc_report)
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include('Staff expenses ledger')
+      expect(page.at_css('input[value="Withdraw document & resolve"]')).
+        to be_present
+
+      post hide_release_admin_external_release_report_path(doc_report),
+           params: { resolution_note: 'Withdrawn due to personal address' }
+      expect(response).to redirect_to(admin_external_release_reports_path)
+      expect(doc.reload.withdrawn?).to be(true)
+      expect(doc.withdrawal_reason).to eq('Withdrawn due to personal address')
+      expect(doc.withdrawn_by).to eq(admin)
+      expect(doc.foi_attachment.reload.prominence).to eq('requester_only')
+      expect(doc.pages).to be_empty
+      expect(doc.events.where(action: 'withdrawn').count).to eq(1)
+      expect(doc_report.reload).
+        to have_attributes(status: 'hidden', resolved_by: admin)
+
+      get "/documents/#{doc.public_id}"
+      expect(response).to have_http_status(:gone)
+    end
+
+    it 'withdraws a reported document that is published but not public' do
+      doc = make_published_document
+      doc_report = AuthorityGroups::ReleaseReport.create!(
+        disclosure_document: doc,
+        reason: 'illegal',
+        details: 'Unlawful content.'
+      )
+      doc.foi_attachment.make_requester_only!
+
+      sign_in(admin)
+      get admin_external_release_report_path(doc_report)
+      expect(page.at_css('input[value="Withdraw document & resolve"]')).
+        to be_present
+      post hide_release_admin_external_release_report_path(doc_report)
+
+      expect(doc.reload.withdrawn?).to be(true)
+      expect(doc.withdrawal_reason).to eq('Illegal or harmful content')
+      expect(doc_report.reload.status).to eq('hidden')
+    end
+
+    it 'hides a release, persists hiding across re-import, restores on appeal, and sends replies' do
+      sign_in(admin)
+      get admin_external_release_report_path(urgent_report)
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include('Urgent unlawful content report',
+                                   'Other reports for this item')
+
+      post hide_release_admin_external_release_report_path(urgent_report),
+           params: { resolution_note: 'Removed under OSA review' }
+      expect(response).to redirect_to(admin_external_release_reports_path)
+
+      expect(release.reload.hidden?).to be(true)
+      expect(release.hidden_reason).to eq('Removed under OSA review')
+      expect(urgent_report.reload).to have_attributes(
+        status: 'hidden',
+        resolved_by: admin,
+        resolution_note: 'Removed under OSA review'
+      )
+
+      # Re-importing the same link never unhides it.
+      csv = "authority,title,url,date\n" \
+            "#{body.url_name},Procurement card spend 2026," \
+            "#{release.url},2026-04-01\n"
+      import = AuthorityGroups::ReleaseImport.create!(
+        user: admin, filename: 'reimport.csv', csv: csv
+      )
+      import.apply!
+      expect(release.reload.hidden?).to be(true)
+
+      # Admin can email a reply to the reporter and have it logged.
+      post reply_admin_external_release_report_path(urgent_report),
+           params: { reply_subject: 'Update on your report',
+                     reply_body: 'We have removed this link.' }
+      expect(response).
+        to redirect_to(admin_external_release_report_path(urgent_report))
+      expect(ActionMailer::Base.deliveries.last.to).to eq(['alert@example.org'])
+      expect(urgent_report.reload.replies.last).
+        to include('subject' => 'Update on your report',
+                   'body' => 'We have removed this link.')
+      get admin_external_release_report_path(urgent_report)
+      expect(page.text).to include('Replies sent', 'We have removed this link.')
+
+      # Hidden release disappears from public search.
+      get '/releases', params: { q: 'procurement' }
+      expect(response.body).not_to include('Procurement card spend 2026')
+
+      # Removal appeal by URL auto-matches the hidden release and restores it.
+      appeal = AuthorityGroups::ReleaseReport.create!(
+        reason: 'removal_appeal',
+        reported_url: release.url,
+        details: 'Source PDF updated and redacted.'
+      )
+      get admin_external_release_report_path(appeal)
+      expect(page.text).to include('Matched by URL')
+      expect(page.at_css('input[value="Restore (unhide) release & resolve"]')).
+        to be_present
+      post restore_release_admin_external_release_report_path(appeal),
+           params: { resolution_note: 'Verified redaction at source' }
+      expect(release.reload.hidden?).to be(false)
+      expect(release.hidden_reason).to be_nil
+      expect(appeal.reload.status).to eq('restored')
+
+      # Re-resolving an already-resolved report is refused safely.
+      post dismiss_admin_external_release_report_path(urgent_report),
+           params: { resolution_note: 'Too late' }
+      expect(response).
+        to redirect_to(admin_external_release_report_path(urgent_report))
+      expect(urgent_report.reload.status).to eq('hidden')
+    end
+
+    it 'dismisses a report without hiding the release' do
+      sign_in(admin)
+      post dismiss_admin_external_release_report_path(other_report),
+           params: { resolution_note: 'Link checked and opens normally' }
+      expect(response).to redirect_to(admin_external_release_reports_path)
+      expect(other_report.reload).to have_attributes(
+        status: 'dismissed',
+        resolved_by: admin,
+        resolution_note: 'Link checked and opens normally'
+      )
+      expect(release.reload.hidden?).to be(false)
+    end
+
+    it 'escapes HTML in report details, notes, and replies on the admin page' do
+      html_report = AuthorityGroups::ReleaseReport.create!(
+        external_release: release,
+        reason: 'other',
+        details: 'Look <img src="https://evil.example/pixel.png"> ' \
+                 '<a href="https://evil.example/phish">click</a>',
+        reporter_email: 'reporter@example.org'
+      )
+
+      sign_in(admin)
+      post reply_admin_external_release_report_path(html_report),
+           params: { reply_body: 'Checked <img src="https://evil.example/2">' }
+      post dismiss_admin_external_release_report_path(html_report),
+           params: {
+             resolution_note: 'Note <a href="https://evil.example">x</a>'
+           }
+
+      get admin_external_release_report_path(html_report)
+      expect(response).to have_http_status(:ok)
+      expect(page.css('.well img')).to be_empty
+      expect(page.css('a[href*="evil.example"]')).to be_empty
+      expect(page.text).to include(
+        '<img src="https://evil.example/pixel.png">',
+        '<img src="https://evil.example/2">',
+        '<a href="https://evil.example">x</a>'
+      )
+    end
+  end
+end

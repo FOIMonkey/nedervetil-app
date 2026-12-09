@@ -131,8 +131,10 @@ RSpec.describe 'Authority groups' do
       expect(response).to have_http_status(:ok)
       expect(response.headers['Cache-Control']).to eq('private, no-store')
       expect(page.css('section[aria-labelledby="group-elsewhere"] ' \
-                      '.group-page__list a').map(&:text)).
+                      '.group-page__list a.group-page__external').map(&:text)).
         to eq(['Pinned release', 'Newer release', 'Older release'])
+      expect(page.css('section[aria-labelledby="group-elsewhere"] ' \
+                      '.release-report-link').size).to eq(3)
       expect(page.css('.body-tabs a').map(&:text)).
         to eq(%w[Overview Authorities Documents])
       expect(page.at_css('.page-band__figures')).to be_nil
@@ -192,7 +194,8 @@ RSpec.describe 'Authority groups' do
       end
 
       get '/groups/south_east/releases', params: { page: 2 }
-      expect(page.css('.group-page__list a').map(&:text)).to eq(['Release 0'])
+      expect(page.css('.group-page__list a.group-page__external').map(&:text)).
+        to eq(['Release 0'])
       expect(page.at_css('a[rel="prev"]')['href']).
         to eq('/groups/south_east/releases?page=1')
 

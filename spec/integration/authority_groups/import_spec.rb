@@ -120,6 +120,27 @@ RSpec.describe 'Authority groups: external release imports' do
     expect(releases.visible.count).to eq(1)
   end
 
+  it 'leaves a link hidden for a recorded reason hidden when showing an import' do
+    import = upload(
+      "body,title,url,published_date\n" \
+      "#{westmoor.url_name},Parking,https://w.example.invalid/1,2026-07-20\n" \
+      "#{westmoor.url_name},Bins,https://w.example.invalid/2,2026-07-21\n"
+    )
+    post "/admin/external_release_imports/#{import.id}/apply"
+    reported = releases.find_by!(title: 'Parking')
+    reported.hide!(reason: 'Unlawful content')
+    post "/admin/external_release_imports/#{import.id}/hide_releases"
+    expect(releases.visible.count).to eq(0)
+
+    post "/admin/external_release_imports/#{import.id}/unhide_releases"
+
+    expect(flash[:notice]).
+      to eq('1 shown. 1 hidden for a recorded reason left hidden.')
+    expect(releases.visible.pluck(:title)).to eq(['Bins'])
+    expect(reported.reload).
+      to have_attributes(hidden?: true, hidden_reason: 'Unlawful content')
+  end
+
   it 'reads a spreadsheet’s Windows-1252 or byte-order-marked file' do
     text = "body,title,url,published_date\n#{westmoor.url_name}," \
            "Caf\xE9 licences,https://w.example.invalid/1,2026-07-20\n"

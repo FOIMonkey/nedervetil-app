@@ -33,6 +33,8 @@ Disallow: /documents/*?
 Disallow: /documents/*/thumbnail
 Disallow: /documents/*/pages/
 Disallow: /search?
+Disallow: /releases?
+Disallow: /report
 Disallow: /topics?*step=
 Disallow: /topics/*step=
 Disallow: /topics/*view=

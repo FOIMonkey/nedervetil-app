@@ -25,6 +25,60 @@ RSpec.describe 'Help pages', type: :request do
         to include(a_string_including('Not happy with a reply?'))
       expect(response.body).not_to include('About your request')
       expect(response.body).not_to include('Ask for an internal review</a>')
+      expect(page.text).to include(
+        '40 working days of when their reply was due',
+        '40 working days of receiving their reply (even if it arrived early)'
+      )
+      expect(page.text).to include(
+        'within six weeks of the final response or your last substantive ' \
+        'contact'
+      )
+    end
+
+    it 'narrows to Scottish FOISA when law=foisa is passed' do
+      get help_unhappy_path(where: 'scotland', law: 'foisa')
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include(
+        '40 working days of when their reply was due',
+        'an early reply gives you longer',
+        'late review at its discretion',
+        'section 48 of FOISA'
+      )
+      expect(page.text).not_to include('Information Commission (ICO)')
+    end
+
+    it 'narrows to Scottish EIRs when law=eisr is passed' do
+      get help_unhappy_path(where: 'scotland', law: 'eisr')
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include(
+        'Environmental Information (Scotland) Regulations',
+        '40 working days of receiving their reply (even if it arrived early)',
+        'They have 20 working days to answer'
+      )
+      expect(page.text).to include('section 48 of FOISA', 'procurator fiscal')
+      expect(page.text).not_to include('Information Commission (ICO)')
+    end
+
+    it 'narrows to UK EIR when law=eir is passed' do
+      get help_unhappy_path(where: 'uk', law: 'eir')
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include(
+        'statutory 40 working day limit',
+        'when you believe they failed to comply',
+        'make written representations',
+        'They must answer as soon as possible and within 40 working days'
+      )
+      expect(page.text).not_to include('Scottish Information Commissioner')
+    end
+
+    it 'labels the UK FOI review window as Code of Practice guidance' do
+      get help_unhappy_path(where: 'uk', law: 'foi')
+      expect(response).to have_http_status(:ok)
+      expect(page.text).to include(
+        'section 45 Code of Practice guidance',
+        'don’t need an internal review before complaining'
+      )
+      expect(page.text).not_to include('Scottish Information Commissioner')
     end
 
     context 'when a url_title param is supplied' do

@@ -157,8 +157,10 @@ See [`SANDBOX.md`](SANDBOX.md) for `AlaveteliSandbox::Job`, bubblewrap + seccomp
   * Stores topics, questions, holders, datasets, sources, routes, and guides in PostgreSQL with reference validation (`TopicLinkValidator`, `TopicNationsValidator`, `TopicUrlValidator`) and audit logging (`TopicChange`).
   * Serves `/`, `/topics`, `/topics/:slug`, `/topics/:slug/who-holds-it`, and `/topics/:slug/:question`, with invented demo topics provided by `SampleData::Topics`.
   * Admin CRUD (`Admin::Topic*Controller`) manages topic pages, holders, questions, sources, routes, datasets, guides, and audit history under `/admin/topics`, `/admin/datasets`, `/admin/topic_guides`, and `/admin/topic_history` with `Current.user` attribution via `Admin::TopicContentEditing`.
-* **Authority groups & external releases (`AuthorityGroups`):**
-  * Groups public bodies by category or tag (`/groups`, `/groups/:tag`), renders theme geography maps (`AuthorityGroups::Map`), adds admin-editable one-line descriptions (`AuthorityGroups::WhoLine`), and supports CSV import, review, pinning, and hiding of external proactive releases (`AuthorityGroups::ExternalRelease`, `ReleaseImport`, `ReleaseCsv`).
+* **Authority groups, external releases & content reporting (`AuthorityGroups`):**
+  * Groups public bodies by category or tag (`/groups`, `/groups/:tag`), renders theme geography maps (`AuthorityGroups::Map`), adds admin-editable one-line descriptions (`AuthorityGroups::WhoLine`), and supports CSV import, review, pinning, and hiding (with recorded `hidden_reason` preserved across re-imports) of external proactive releases (`AuthorityGroups::ExternalRelease`, `ReleaseImport`, `ReleaseCsv`).
+  * Indexes external disclosure-log releases with PostgreSQL full-text search (`AuthorityGroups::ReleaseSearch`, stored `tsvector` + GIN index, facets, and relevance/newest sorting) at `/releases`, `/releases/about`, `/documents`, `/search`, authority Documents tabs, and `RequestJourney` suggestions.
+  * Provides unified no-login reporting and removal appeals at `/report` (`AuthorityGroups::ReleaseReport`, `ReleaseReportMailer`, `/admin/external_release_reports`) covering both published documents and external disclosure-log releases, with Turnstile, honeypot, rate limiting, priority alerts, document withdrawal / release hide-unhide triage, and logged reporter replies.
 * **External feeds & FOI statistics (`AuthorityFeeds`, `FoiStatistics`):**
   * Adds authority feed definitions, CSV and remote fetch imports, authority name mappings, link templates, `/body/:url_name/{documents,foi-record}` tabs, and `FoiStatistics` parsing and display.
 * **Public documents catalogue & JSON feed (`/documents`, `/documents.json`, `/body/:url_name`):**
@@ -169,10 +171,10 @@ See [`SANDBOX.md`](SANDBOX.md) for `AlaveteliSandbox::Job`, bubblewrap + seccomp
 
 ## Core Help Engine & Admin Workspace
 
-* **Theme-supplied Markdown/YAML help engine (`HelpSite`, `HelpSiteController`):**
-  * Serves `/help`, `/help/:section`, `/help/:section/:answer`, `/help/words`, and JSON search (`/help/search`) from the first loaded theme's `lib/help_site/` pack (`sections.yml`, `answers/<section>/<id>.md`, and optional `glossary.yml`, `signs.yml`, `guide.yml`, and `refusal_reasons.yml`).
-  * Falls back cleanly to `app/views/help_site/fallback.html.erb` and legacy `/help/*` views when no theme or help pack is loaded (`THEME_URLS: []`).
-  * Includes accessible client-side search (`help_find_controller.js`), glossary term popovers and jumps (`help_words_controller.js`), and `TurnstileCheck` protection on signed-out contact submissions (`HelpController`).
+* **Theme-supplied Markdown/YAML help engine (`HelpSite`, `HelpSiteController`, `HelpRefusalsController`):**
+  * Serves `/help`, `/help/:section`, `/help/:section/:answer`, `/help/words`, JSON search (`/help/search`), and an optional interactive refusal checker (`/help/refusals`, `/help/refusals/:slug`) from the first loaded theme's `lib/help_site/` pack (`sections.yml`, `answers/<section>/<id>.md`, and optional `glossary.yml`, `signs.yml`, `guide.yml`, `refusal_reasons.yml`, and `refusals/<name>.yml`).
+  * Falls back cleanly to `app/views/help_site/fallback.html.erb` and legacy `/help/*` views when no theme or help pack is loaded (`THEME_URLS: []`), returning `404` for `/help/refusals` when no `refusals/` pack is present.
+  * Includes accessible client-side search (`help_find_controller.js`), glossary term popovers and jumps (`help_words_controller.js`), stateless URL-encoded refusal-checker navigation (`HelpSite::Refusals`, `refusal_filter`/`refusal_parts`/`refusal_step` Stimulus controllers, prefilling requester review/reply forms from the pack), regime-aware challenge guidance on `/help/unhappy`, and `TurnstileCheck` protection on signed-out contact submissions (`HelpController`).
 * **Turbo deadline checker (`Deadlines::Checker`):**
   * Renders `app/views/help_site/extras/_date_tool.html.erb` inside help answers declaring `extra: date-tool`, calculating statutory FOI/EIR reply dates across UK jurisdictions and bank holidays inside a Turbo Frame without full-page reloads.
 * **Namespaced queue-first `/admin` workspace:**
