@@ -60,7 +60,7 @@
           <div class="request-sheet">
             <div class="request-sheet__letter">
               <%= render partial: 'general/letter_sheet',
-                         locals: { greeting: greeting, label: _('Your reply'), text: posted, rows: 8,
+                         locals: { greeting: greeting, label: _('Your reply'), text: posted || @refusal_grounds, rows: 8,
                                    signoff: signoff, signer: @user.name } %>
             </div>
           </div>
@@ -79,31 +79,45 @@
                 <div class="request-sheet__letter">
                   <%= render partial: 'general/letter_sheet',
                              locals: { greeting: greeting, label: _('Your review letter'),
-                                       text: posted || Deadlines::FollowupLetter.review(request, answered&.created_at),
-                                       rows: 10, signoff: signoff, signer: @user.name } %>
+                                       text: posted || [Deadlines::FollowupLetter.review(request, answered&.created_at), @refusal_grounds].compact.join("\n\n"),
+                                       rows: (@refusal_grounds ? 14 : 10), signoff: signoff, signer: @user.name } %>
                 </div>
               </div>
             <% else %>
-              <% chosen = params[:review_reason].to_s %>
-              <fieldset class="followup-choices">
-                <legend><%= _('What’s wrong with their answer?') %></legend>
-                <% Deadlines::FollowupLetter::REASONS.each do |key, (label, sentence)| %>
-                  <label class="followup-choice">
-                    <%= radio_button_tag :review_reason, key, chosen == key, data: { sentence: (_(sentence) if sentence).to_s } %> <%= _(label) %>
-                  </label>
-                <% end %>
-              </fieldset>
-              <div class="followup-more">
-                <label for="review_more"><%= _('Anything to add?') %></label>
-                <%= text_area_tag :review_more, params[:review_more], rows: 3, data: { review_letter_target: 'input', action: 'review-letter#copy' }, placeholder: _('They sent 2024 but not 2025') %>
-              </div>
+              <%# Wording from the refusal checker replaces the standard reason radios unless the requester chose one. %>
+              <% from_checker = @refusal_grounds.present? && !params.key?(:review_reason) %>
+              <% chosen = params[:review_reason].presence || (@refusal_grounds ? 'other' : '') %>
+              <% more = params.key?(:review_more) ? params[:review_more] : @refusal_grounds %>
+              <% if from_checker %>
+                <%= hidden_field_tag :review_reason, 'other', id: nil %>
+                <div class="followup-more">
+                  <label for="review_more"><%= _('Why you’re asking for a review') %></label>
+                  <%= text_area_tag :review_more, more, rows: 10, data: { review_letter_target: 'input', action: 'review-letter#copy' } %>
+                </div>
+                <p class="request-flow__quiet"><%= link_to _('Use standard reasons'), new_request_followup_path(request.url_title, internal_review: 1, anchor: 'followup') %></p>
+              <% else %>
+                <fieldset class="followup-choices">
+                  <legend><%= _('What’s wrong with their answer?') %></legend>
+                  <% Deadlines::FollowupLetter::REASONS.each do |key, (label, sentence)| %>
+                    <label class="followup-choice">
+                      <%= radio_button_tag :review_reason, key, chosen == key, data: { sentence: (_(sentence) if sentence).to_s } %> <%= _(label) %>
+                    </label>
+                  <% end %>
+                </fieldset>
+                <div class="followup-more">
+                  <label for="review_more"><%= _('Anything to add?') %></label>
+                  <%= text_area_tag :review_more, more, rows: (@refusal_grounds ? 8 : 3), data: { review_letter_target: 'input', action: 'review-letter#copy' }, placeholder: _('They sent 2024 but not 2025') %>
+                </div>
+              <% end %>
+              <%# "Something else" has no sentence of its own: the letter says only what the requester adds. %>
               <% sentence = Deadlines::FollowupLetter::REASONS.dig(chosen, 1) %>
+              <% sentence = '' if Deadlines::FollowupLetter::REASONS.key?(chosen) && sentence.nil? %>
               <div class="request-sheet followup-letter" aria-label="<%= _('Your review letter') %>">
                 <div class="request-sheet__letter">
                   <p class="request-sheet__fixed"><%= greeting %></p>
                   <p><%= Deadlines::FollowupLetter.scottish_opening(request) %></p>
-                  <p><span data-review-letter-target="sentence" class="<%= 'followup-letter__gap' unless sentence %>"><%= sentence ? _(sentence) : _('Your reason, from your choice above.') %></span></p>
-                  <p data-review-letter-target="more"><%= params[:review_more] %></p>
+                  <p><span data-review-letter-target="sentence" class="<%= 'followup-letter__gap' unless sentence %>"><%= sentence ? (_(sentence) if sentence.present?) : _('Your reason, from your choice above.') %></span></p>
+                  <p data-review-letter-target="more"><%= more %></p>
                   <p class="request-sheet__fixed"><%= signoff %><br><b><%= @user.name %></b></p>
                 </div>
               </div>
@@ -112,11 +126,19 @@
           <aside class="request-flow__side request-flow__check">
             <ul class="flow-facts">
               <% if kind == :review %>
-                <li><span class="flow-facts__value"><%= _('The standard letter') %></span><span class="flow-facts__note"><%= _('It’s all a review needs. Nothing to write.') %></span></li>
+                <% if @refusal_grounds %>
+                  <li><span class="flow-facts__value"><%= _('Check the wording') %></span><span class="flow-facts__note"><%= @refusal_grounds.include?('[') ? _('Fill in anything in [square brackets] before sending.') : _('Edit it to fit your request before sending.') %></span></li>
+                <% else %>
+                  <li><span class="flow-facts__value"><%= _('The standard letter') %></span><span class="flow-facts__note"><%= _('It’s all a review needs. Nothing to write.') %></span></li>
+                <% end %>
                 <% if ask_by %><li><span class="flow-facts__value"><%= _('Ask by <b>{{date}}</b>', date: fmt.(ask_by)) %></span><span class="flow-facts__note"><%= regime == 'foi' ? _('After that, they can refuse to review it.') : _('40 working days after their reply.') %></span></li><% end %>
                 <li><span class="flow-facts__value"><%= _('Worth asking') %></span><span class="flow-facts__note"><%= _('About 2 in 5 reviews release something.') %></span></li>
               <% else %>
-                <li><span class="flow-facts__value"><%= _('One question') %></span><span class="flow-facts__note"><%= _('In Scotland, a review has to say what’s wrong. We fill in the rest.') %></span></li>
+                <% if @refusal_grounds && !params.key?(:review_reason) %>
+                  <li><span class="flow-facts__value"><%= _('Check the wording') %></span><span class="flow-facts__note"><%= @refusal_grounds.include?('[') ? _('Fill in anything in [square brackets] before sending.') : _('Edit it to fit your request before sending.') %></span></li>
+                <% else %>
+                  <li><span class="flow-facts__value"><%= _('One question') %></span><span class="flow-facts__note"><%= _('In Scotland, a review has to say what’s wrong. We fill in the rest.') %></span></li>
+                <% end %>
                 <% if ask_by %><li><span class="flow-facts__value"><%= _('Ask by <b>{{date}}</b>', date: fmt.(ask_by)) %></span><span class="flow-facts__note"><%= _('40 working days, by law.') %></span></li><% end %>
                 <li><span class="flow-facts__value"><%= _('Reply due <b>{{date}}</b>', date: fmt.(Deadlines::Calendar.working_days_after(Time.zone.today, Deadlines.review_days.fetch(regime, 20), regime))) %></span><span class="flow-facts__note"><%= _('20 working days, by law.') %></span></li>
               <% end %>

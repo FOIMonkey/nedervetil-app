@@ -10,6 +10,7 @@ module Admin::AuthorityGroups
       @releases = filtered.includes(public_body: :translations).newest_first.
                   paginate(page: params[:page].to_i.clamp(1, 10_000),
                            per_page: PER_PAGE)
+      @open_reports_count = ::AuthorityGroups::ReleaseReport.open.count
       @title = 'External releases'
     end
 
@@ -53,11 +54,13 @@ module Admin::AuthorityGroups
     end
 
     def hide
-      curate(hidden_at: Time.current)
+      @release.hide!(reason: params[:hidden_reason])
+      redirect_back_or_to admin_external_releases_path
     end
 
     def unhide
-      curate(hidden_at: nil)
+      @release.unhide!
+      redirect_back_or_to admin_external_releases_path
     end
 
     def pin

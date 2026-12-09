@@ -1,0 +1,43 @@
+<% content_for :body_class, 'band-view' %>
+<div class="releases-about">
+  <header class="page-band">
+    <p class="page-band__back"><%= link_to _('Documents'), disclosure_documents_path %><%= MetaLine::GAP %><%= link_to _('Disclosure log releases'), external_releases_path %></p>
+    <h1 class="page-band__title"><%= _('Search, safety and reporting') %></h1>
+    <p class="page-band__summary"><%= _('How {{site_name}} indexes published documents and public authorities’ disclosure logs, how results are ordered, and how to report content or make a complaint.', site_name: site_name) %></p>
+  </header>
+  <%= band_notice %>
+
+  <div class="releases-about__body">
+    <section aria-labelledby="about-sources">
+      <h2 id="about-sources"><%= _('What our search covers') %></h2>
+      <p><%= _('Our search covers two kinds of freedom of information material: documents published on {{site_name}} from requests made by account holders, and titles, release dates and links published by UK public authorities in their own disclosure logs. Every external source is a curated public body; we do not crawl the wider web and we do not re-host externally linked files.', site_name: site_name) %></p>
+    </section>
+
+    <section aria-labelledby="about-ranking">
+      <h2 id="about-ranking"><%= _('How results are ordered') %></h2>
+      <p><%= _('When you enter search terms, results are ordered by how closely they match your query, with newer releases shown first when matches score equally (and you can switch to newest first). Without a search query, documents and releases are listed newest first. Results are never personalised, profiled or paid for.') %></p>
+    </section>
+
+    <section aria-labelledby="about-reporting">
+      <h2 id="about-reporting"><%= _('Reporting illegal, harmful or wrong content') %></h2>
+      <p><%= _('Anyone can report a published document or disclosure log link without creating an account. Use the “Report” button on any document page or next to any disclosure log release, or submit a report directly:') %></p>
+      <p><%= link_to _('Report content or links'), new_content_report_path, class: 'button', rel: 'nofollow' %></p>
+      <p><%= _('Reports of illegal or harmful content are prioritised for review and trigger an immediate alert to administrators. When a document hosted on {{site_name}} should not be public, an administrator can withdraw it immediately. When an external disclosure log link should not be shown, an administrator hides it from search and authority pages, and hidden links stay hidden across future imports.', site_name: site_name) %></p>
+      <p><%= _('For external disclosure log links, hiding removes the listing from {{site_name}} only. The original file remains on the public authority’s own website; to have it removed at source, contact the authority directly.', site_name: site_name) %></p>
+    </section>
+
+    <section aria-labelledby="about-complaints">
+      <h2 id="about-complaints"><%= _('Appealing a removal or making a complaint') %></h2>
+      <p><%= _('If you represent a public authority or have a direct interest in a document or release and believe it has been wrongly hidden or withdrawn, or if you want to complain about how we meet our safety duties, you can submit a review request or complaint using the form below or through our contact page.') %></p>
+      <p>
+        <%= link_to _('Appeal a hidden listing'), new_content_report_path(reason: 'removal_appeal'), rel: 'nofollow' %><%= MetaLine::GAP %><%= link_to _('Contact us'), help_contact_path %>
+      </p>
+      <p><%= _('Include an email address if you would like a written response explaining the outcome.') %></p>
+    </section>
+
+    <section aria-labelledby="about-records">
+      <h2 id="about-records"><%= _('Records and privacy') %></h2>
+      <p><%= _('We keep a written record of reports, complaints, decisions and replies sent so our moderation is auditable. Giving an email address is optional and is used only to reply to your report or complaint.') %></p>
+    </section>
+  </div>
+</div>

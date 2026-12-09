@@ -1,0 +1,115 @@
+<% content_for :body_class, 'band-view' %>
+<div class="release-report">
+  <header class="page-band">
+    <p class="page-band__back">
+      <% if @document %>
+        <%= link_to _('Back to document'), disclosure_document_path(@document) %>
+      <% elsif @return_to %>
+        <%= link_to _('Back'), @return_to %>
+      <% else %>
+        <%= link_to _('Documents'), disclosure_documents_path %>
+      <% end %><%= MetaLine::GAP %><%= link_to _('Search and reporting'), external_releases_about_path %>
+    </p>
+    <h1 class="page-band__title"><%= @title %></h1>
+    <p class="page-band__summary"><%= _('No account is required. Reports of illegal or harmful content are prioritised for review.') %></p>
+  </header>
+  <%= band_notice %>
+
+  <div class="release-report__body">
+    <% if @document %>
+      <section class="guide-card release-report__context" aria-labelledby="report-target-heading">
+        <h2 id="report-target-heading"><%= _('Document you are reporting') %></h2>
+        <p class="release-report__title"><%= @document.title %></p>
+        <p class="group-page__meta">
+          <% if @document.authority %><%= @document.authority.name %><% end %>
+          <% if (date = @document.document_date || @document.released_on) %><%= MetaLine::GAP if @document.authority %><%= document_short_date(date) %><% end %>
+        </p>
+        <p class="group-page__source"><%= _('An administrator will review your report and can withdraw this document from {{site_name}} if needed.', site_name: site_name) %></p>
+      </section>
+    <% elsif @release %>
+      <section class="guide-card release-report__context" aria-labelledby="report-target-heading">
+        <h2 id="report-target-heading"><%= _('Listing you are reporting') %></h2>
+        <p class="release-report__title"><%= @release.title %></p>
+        <p class="group-page__meta">
+          <%= @release.public_body.name %><%= MetaLine::GAP %><%= document_short_date(@release.released_on) %>
+        </p>
+        <p class="release-report__url">
+          <%= link_to @release.url, @release.url, rel: 'nofollow noopener' %>
+          <% if @release.log_url.present? %>
+            <br><%= _('Disclosure log:') %> <%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener' %>
+          <% end %>
+        </p>
+        <p class="group-page__source"><%= _('Hiding removes this link from {{site_name}}. The original file remains on {{authority}}’s own website.', site_name: site_name, authority: @release.public_body.name) %></p>
+      </section>
+    <% end %>
+
+    <% if @report.errors.any? %>
+      <div class="errorExplanation" id="errorExplanation" role="alert">
+        <h2><%= _('Please fix the following before sending:') %></h2>
+        <ul>
+          <% @report.errors.full_messages.each do |message| %>
+            <li><%= message %></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <%= form_with model: @report, scope: :external_release_report, url: content_reports_path, class: 'release-report__form' do |f| %>
+      <% if @document %>
+        <%= f.hidden_field :document_id, value: @document.public_id %>
+      <% elsif @release %>
+        <%= f.hidden_field :external_release_id, value: @release.id %>
+      <% end %>
+      <% if @return_to %>
+        <%= hidden_field_tag :return_to, @return_to %>
+      <% end %>
+
+      <% reasons = AuthorityGroups::ReleaseReport.reasons_for(document: @document, release: @release) %>
+      <fieldset class="release-report__reasons">
+        <legend><%= _('What is the issue?') %></legend>
+        <ul>
+          <% reasons.each do |value| %>
+            <li>
+              <label>
+                <%= f.radio_button :reason, value, required: true %>
+                <span><%= _(AuthorityGroups::ReleaseReport::REASON_LABELS.fetch(value)) %></span>
+              </label>
+            </li>
+          <% end %>
+        </ul>
+      </fieldset>
+
+      <% unless @document || @release %>
+        <p class="release-report__field">
+          <%= f.label :reported_url, _('Link to the document or release (required if asking to restore a hidden listing)'), class: 'form_label' %>
+          <%= f.url_field :reported_url, maxlength: AuthorityGroups::ExternalRelease::URL_MAX, placeholder: 'https://...' %>
+        </p>
+      <% end %>
+
+      <p class="release-report__field">
+        <%= f.label :details, _('Details'), class: 'form_label' %>
+        <%= f.text_area :details, rows: 7, required: true, maxlength: AuthorityGroups::ReleaseReport::DETAILS_MAX %>
+        <span class="form_item_note"><%= _('Explain what is wrong with the document or listing, or why a hidden listing should be restored.') %></span>
+      </p>
+
+      <p class="release-report__field">
+        <%= f.label :reporter_email, _('Your email (optional)'), class: 'form_label' %>
+        <%= f.email_field :reporter_email, autocomplete: 'email' %>
+        <span class="form_item_note"><%= _('Only needed if you would like a reply about what we did.') %></span>
+      </p>
+
+      <% if @turnstile_required %>
+        <%= turnstile_box('external_release_report') %>
+      <% end %>
+
+      <p style="display:none;">
+        <%= label_tag 'external_release_report_website', _('Do not fill in this field') %>
+        <%= text_field_tag 'external_release_report[website]', nil, id: 'external_release_report_website', tabindex: -1, autocomplete: 'off' %>
+      </p>
+
+      <div class="form_button">
+        <%= f.submit _('Send report'), class: 'button' %>
+      </div>
+    <% end %>
+  </div>
+</div>

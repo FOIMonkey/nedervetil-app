@@ -201,6 +201,40 @@ RSpec.describe 'Whole-site search' do
     expect(page.at_css('.site-search__jump')).to be_nil
   end
 
+  it 'lists visible disclosure log releases, never hidden ones, with report links and a see-all link' do
+    body = FactoryBot.create(:public_body, name: 'Fenshire County Council')
+    releases = Array.new(SiteSearch::SHOWN_RELEASES + 1) do |n|
+      AuthorityGroups::ExternalRelease.create!(
+        public_body: body,
+        title: "Narwhal crossing scheme #{n}",
+        url: "https://fenshire.example.invalid/foi/#{n}",
+        released_on: Date.new(2026, 5, n + 1)
+      )
+    end
+    AuthorityGroups::ExternalRelease.create!(
+      public_body: body,
+      title: 'Narwhal crossing hidden',
+      url: 'https://fenshire.example.invalid/foi/hidden',
+      released_on: Date.new(2026, 6, 1),
+      hidden_at: Time.current
+    )
+
+    get '/search', params: { q: 'narwhal' }
+    expect(titles(:releases).size).to eq(SiteSearch::SHOWN_RELEASES)
+    expect(group(:releases).text).not_to include('Narwhal crossing hidden')
+    expect(group(:releases).css('a[href^="/report?"]')).to be_empty
+    forms = group(:releases).css('form.release-report-form')
+    expect(forms.size).to eq(SiteSearch::SHOWN_RELEASES)
+    expect(forms.first.at_css('input[name="release_id"]')['value']).
+      to eq(releases.last.id.to_s)
+    expect(group(:releases).at_css('.site-search__title mark').text).
+      to eq('Narwhal')
+    expect(see_all(:releases)).to eq(
+      ["See all #{SiteSearch::SHOWN_RELEASES + 1} releases",
+       '/releases?q=narwhal']
+    )
+  end
+
   it 'searches everything from the home page box' do
     get '/'
     form = page.at_css('#topics-q').ancestors('form').first

@@ -44,15 +44,22 @@ module Admin::AuthorityGroups
     def hide_releases
       count = @import.releases.visible.update_all(hidden_at: Time.current,
                                                   updated_at: Time.current)
+      ::AuthorityGroups::ReleaseSearch.clear_facet_cache!
       redirect_to admin_external_release_import_path(@import),
                   notice: "#{count} hidden."
     end
 
     def unhide_releases
-      count = @import.releases.where.not(hidden_at: nil).
+      hidden = @import.releases.where.not(hidden_at: nil)
+      count = hidden.where(hidden_reason: nil).
               update_all(hidden_at: nil, updated_at: Time.current)
-      redirect_to admin_external_release_import_path(@import),
-                  notice: "#{count} shown."
+      kept = hidden.count
+      ::AuthorityGroups::ReleaseSearch.clear_facet_cache!
+      notice = "#{count} shown."
+      if kept.positive?
+        notice += " #{kept} hidden for a recorded reason left hidden."
+      end
+      redirect_to admin_external_release_import_path(@import), notice: notice
     end
 
     private

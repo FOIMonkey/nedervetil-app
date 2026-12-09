@@ -18,7 +18,8 @@ class FollowupsController < ApplicationController
                 :set_params,
                 :set_internal_review,
                 :set_outgoing_message,
-                :set_refusal_advice
+                :set_refusal_advice,
+                :set_refusal_grounds
 
   before_action :check_reedit, only: [:preview, :create]
 
@@ -295,6 +296,18 @@ class FollowupsController < ApplicationController
       internal_review: @internal_review,
       user: current_user
     )
+  end
+
+  # Wording from the refusal checker (HelpSite::Refusals). The link that
+  # brought the requester here names the questions and their answers, never
+  # the wording: review wording for a review, reply wording for a reply.
+  # Answers the pack's questions don't lead anywhere with add nothing.
+  def set_refusal_grounds
+    return unless params[:point] && HelpSite.refusals?
+
+    letter = HelpSite.content.refusals.letter(params[:point])
+    wanted = @internal_review ? 'review' : 'reply'
+    @refusal_grounds = letter.grounds if letter&.send_as == wanted
   end
 
   def set_params

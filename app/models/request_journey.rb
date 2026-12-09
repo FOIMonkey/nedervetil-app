@@ -115,7 +115,7 @@ module RequestJourney
         else
           AuthorityGroups::ExternalRelease.visible.
             where(public_body_id: body.id).
-            where("to_tsvector('english', title) @@ ?::tsquery", query).
+            where('external_releases.search_vector @@ ?::tsquery', query).
             newest_first.limit(LIMIT).
             select(:title, :url, :released_on).to_a
         end

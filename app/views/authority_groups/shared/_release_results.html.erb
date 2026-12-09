@@ -1,0 +1,10 @@
+<ol class="releases__list">
+  <% releases.each do |release| %>
+    <li class="releases__item">
+      <%= link_to release.url, rel: 'nofollow noopener', class: 'releases__title' do %><%= search.highlighted_title(release) %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
+      <span class="releases__meta">
+        <%= link_to release.public_body.name, public_body_documents_path(release.public_body), class: 'releases__authority' %><%= MetaLine::GAP %><%= document_short_date(release.released_on) %><%= MetaLine::GAP %><%= render 'authority_groups/shared/report_button', release: release %>
+      </span>
+    </li>
+  <% end %>
+</ol>

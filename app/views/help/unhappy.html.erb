@@ -1,7 +1,7 @@
 <% @title = _('Not happy with a reply?') %>
-<% regime = @info_request && Deadlines.regime(@info_request) %>
-<% show_uk = regime.nil? || !Deadlines.scottish?(regime) %>
-<% show_scotland = regime.nil? || Deadlines.scottish?(regime) %>
+<% regime = @regime %>
+<% show_uk = @where.nil? || @where == 'uk' %>
+<% show_scotland = @where.nil? || @where == 'scotland' %>
 <% both = show_uk && show_scotland %>
 <% step = ->(id, text) { content_tag(both ? :h3 : :h2, text, id: id) } %>
 <% review_link = ->(words) { link_to words, new_request_followup_path(@info_request.url_title, internal_review: 1, anchor: 'followup') } %>
@@ -30,13 +30,20 @@
   <% end %>
 
   <% if show_uk %>
-    <% if both %><h2><%= _('England, Wales and Northern Ireland') %></h2><% end %>
+    <% if both %><h2><%= _('UK-wide bodies and authorities in England, Wales or Northern Ireland') %></h2><% end %>
     <%= step.('internal_review', _('1. Ask for an internal review')) %>
-    <p><%= _("Ask them to look at their answer again, within 40 working days of their reply. They should answer within 20 working days, or 40 if it's complicated. For environmental information the law gives them 40.") %></p>
+    <% if regime == 'eir' %>
+      <p><%= _('Under the Environmental Information Regulations, you have a statutory 40 working day limit from when you believe they failed to comply (for example, receiving their reply or the date it was due) to make written representations for an internal review. They must answer as soon as possible and within 40 working days.') %></p>
+    <% elsif regime == 'foi' %>
+      <p><%= _('Under the section 45 Code of Practice guidance, ask them to look at their answer again within 40 working days of receiving their reply. They should answer within 20 working days, or up to 40 if it’s complicated. If they haven’t replied at all after a reminder, you don’t need an internal review before complaining to the Information Commission.') %></p>
+    <% else %>
+      <p><%= _('For a refusal under FOI, section 45 Code of Practice guidance is to ask for an internal review within 40 working days of receiving their reply; they should answer within 20 working days, or up to 40 if it’s complicated. Under the Environmental Information Regulations, there is a statutory 40 working day limit for making written representations from when you believe they failed to comply (including a missed deadline), and the law gives them up to 40 working days to answer.') %></p>
+    <% end %>
     <% if @info_request %><p><%= review_link.(_('Ask for an internal review')) %></p><% end %>
+    <% if (check = refusal_check_path('uk', @info_request)) %><p><%= _('Not sure what to say?') %> <%= link_to _('Check their refusal'), check %>.</p><% end %>
 
-    <%= step.('complaining', _('2. Complain to the ICO')) %>
-    <p><%= _("If you're still unhappy, or they haven't replied at all after a reminder, the ICO can decide. It's free. It asks for complaints within 6 weeks of their last reply.") %></p>
+    <%= step.('complaining', _('2. Complain to the Information Commission (ICO)')) %>
+    <p><%= _('If you’re still unhappy, or they haven’t replied at all after a reminder, the Information Commission (ICO) can decide. It’s free. The ICO normally asks for complaints within six weeks of the final response or your last substantive contact with the authority (if more time has passed, explain why when you complain).') %></p>
     <% if case_file %>
       <%= case_file %>
       <p><%= link_to 'https://ico.org.uk/make-a-complaint/foi-and-eir-complaints/foi-and-eir-complaints/' do %><%= _('Complain on their website') %><%= external %><% end %>. <%= _('Decisions take months.') %></p>
@@ -46,13 +53,21 @@
   <% end %>
 
   <% if show_scotland %>
-    <% if both %><h2><%= _('Scotland') %></h2><% end %>
+    <% if both %><h2><%= _('Scottish public authorities') %></h2><% end %>
     <%= step.('review', _('1. Ask for a review')) %>
-    <p><%= _("In Scotland the Commissioner can only act after a review. Say what you're unhappy with. Ask within 40 working days of when their reply was due, or of their reply if it came late. If they never replied, ask for a review of that. They have 20 working days to answer.") %></p>
+    <% if regime == 'eisr' %>
+      <p><%= _('In Scotland the Commissioner can only act after a review. Say what you’re unhappy with. Under the Environmental Information (Scotland) Regulations, make written representations within 40 working days of receiving their reply (even if it arrived early), or of the date it was due if they did not reply. They have 20 working days to answer.') %></p>
+    <% elsif regime == 'foisa' %>
+      <p><%= _('In Scotland the Commissioner can only act after a review. Say what you’re unhappy with. Under FOISA, ask within 40 working days of when their reply was due, or of receiving their reply if they replied late (so an early reply gives you longer). An authority may still accept a late review at its discretion, and has 20 working days to answer.') %></p>
+    <% else %>
+      <p><%= _('In Scotland the Commissioner can only act after a review. Say what you’re unhappy with. Under FOISA, ask within 40 working days of when their reply was due, or of receiving their reply if they replied late (an authority may also accept a late review at its discretion). Under the Scottish EIRs, ask within 40 working days of receiving their reply (even if it arrived early), or of when it was due if they did not reply. They have 20 working days to answer under both laws.') %></p>
+    <% end %>
     <% if @info_request %><p><%= review_link.(_('Ask for a review')) %></p><% end %>
+    <% if (check = refusal_check_path('scotland', @info_request)) %><p><%= _('Not sure what to say?') %> <%= link_to _('Check their refusal'), check %>.</p><% end %>
 
     <%= step.('appeal', _('2. Apply to the Scottish Information Commissioner')) %>
     <p><%= _("If you're still unhappy, or they don't answer the review, apply within six months of their review answer, or of when it was due. It's free.") %></p>
+    <p><%= _('Some reviews are excluded from appeal under section 48 of FOISA, including reviews sent to a procurator fiscal, the Commissioner, or the Lord Advocate regarding criminal prosecutions and death investigations.') %> <%= link_to 'https://www.foi.scot/appeal' do %><%= _('Check who can appeal') %><%= external %><% end %>.</p>
     <%= case_file %>
     <p><%= link_to 'https://www.foi.scot/appeal' do %><%= _('Apply on their website') %><%= external %><% end %>.<% if case_file %> <%= _('Decisions take months.') %><% end %></p>
   <% end %>

@@ -1,0 +1,7 @@
+<%# A reason the pack lists but has no questions for under this law. %>
+<h2 tabindex="-1" data-refusal-step-target="heading"><%= _('We don’t have questions for this reason yet') %></h2>
+<p><%= _('You can still ask the public body to look at its answer again.') %></p>
+<p class="refusal-actions">
+  <%= link_to _('How to challenge'), refusal_unhappy_path, data: { turbo_frame: '_top' } %>
+  <%= link_to _('Check another reason'), help_refusals_path(refusal_params(law: nil, a: nil)), data: { turbo_frame: '_top' } %>
+</p>

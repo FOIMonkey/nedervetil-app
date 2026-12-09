@@ -1,0 +1,17 @@
+<ul class="site-search__list">
+  <% group.items.each do |release| %>
+    <li class="site-search__item">
+      <%= link_to release.url, rel: 'nofollow noopener', class: 'site-search__title' do %><%= search.releases_search.highlighted_title(release) %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
+      <span class="site-search__from">
+        <%= release.public_body.name %><%= MetaLine::GAP %><%= document_short_date(release.released_on) %><%= MetaLine::GAP %><%= render 'authority_groups/shared/report_button', release: release %>
+      </span>
+    </li>
+  <% end %>
+</ul>
+<% if group.more? %>
+  <p class="site-search__all"><%= link_to _('See all {{count}} releases', count: number_with_delimiter(group.total)), external_releases_path(q: search.query) %></p>
+<% end %>
+<p class="group-page__source">
+  <%= _('From public authorities’ own disclosure logs.') %>
+  <%= link_to _('Search and reporting'), external_releases_about_path %>
+</p>

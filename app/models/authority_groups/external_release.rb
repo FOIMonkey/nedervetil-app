@@ -11,8 +11,10 @@
 #  released_on                :date             not null
 #  log_url                    :text
 #  hidden_at                  :datetime
+#  hidden_reason              :text
 #  pinned_at                  :datetime
 #  edited_at                  :datetime
+#  search_vector              :tsvector
 #  created_at                 :datetime         not null
 #  updated_at                 :datetime         not null
 #
@@ -32,13 +34,22 @@ module AuthorityGroups
                         foreign_key: :external_release_import_id,
                         optional: true,
                         inverse_of: :releases
+    has_many :reports, class_name: 'AuthorityGroups::ReleaseReport',
+                       foreign_key: :external_release_id,
+                       inverse_of: :external_release,
+                       dependent: :nullify
 
     scope :visible, -> { where(hidden_at: nil) }
     scope :pinned, -> { where.not(pinned_at: nil) }
     scope :unpinned, -> { where(pinned_at: nil) }
     scope :newest_first, -> { order(released_on: :desc, id: :desc) }
+    scope :search, ->(query) {
+      where("external_releases.search_vector @@ " \
+            "websearch_to_tsquery('english', ?)", query)
+    }
 
     before_validation :normalise
+    after_commit :clear_release_facet_cache
 
     validates :title, presence: true,
                       length: { maximum: AuthorityFeeds::TITLE_MAX }
@@ -74,7 +85,28 @@ module AuthorityGroups
       pinned_at.present?
     end
 
+    def hide!(reason: nil)
+      now = Time.current
+      changes = { updated_at: now }
+      changes[:hidden_at] = now unless hidden?
+      if !hidden? || hidden_reason.blank?
+        changes[:hidden_reason] = reason.to_s.strip.presence
+      end
+      update_columns(changes)
+      ReleaseSearch.clear_facet_cache!
+    end
+
+    def unhide!
+      update_columns(hidden_at: nil, hidden_reason: nil,
+                     updated_at: Time.current)
+      ReleaseSearch.clear_facet_cache!
+    end
+
     private
+
+    def clear_release_facet_cache
+      ReleaseSearch.clear_facet_cache!
+    end
 
     def normalise
       self.title = title.to_s.squish.presence

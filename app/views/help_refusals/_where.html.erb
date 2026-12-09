@@ -1,0 +1,12 @@
+<%# The first question for a visitor who didn't come from a request: the law
+    and section numbers depend on the type of public body. %>
+<h2 tabindex="-1" data-refusal-step-target="heading"><%= _('Which type of public body did you write to?') %></h2>
+<p class="refusal-where-hint"><%= _('UK government departments follow UK FOI law, even if they have an office in Scotland or you live in Scotland.') %></p>
+<ul class="help-rows refusal-rows">
+  <li>
+    <%= link_to refusal_here(where: 'uk') do %><span class="refusal-rows__title"><%= _('UK-wide bodies and authorities in England, Wales or Northern Ireland') %></span> <small><%= _('Government departments, UK agencies, and councils, NHS or police in England, Wales or Northern Ireland') %></small><% end %>
+  </li>
+  <li>
+    <%= link_to refusal_here(where: 'scotland') do %><span class="refusal-rows__title"><%= _('Scottish public authorities') %></span> <small><%= _('Scottish Government, Scottish councils, NHS Scotland, Police Scotland and other devolved Scottish bodies') %></small><% end %>
+  </li>
+</ul>

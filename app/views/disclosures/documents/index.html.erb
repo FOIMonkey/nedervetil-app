@@ -1,47 +1,78 @@
 <%# Plain links and a GET form: works without JavaScript, sets no visitor cookies. %>
 <% search = @search %>
+<% releases_search = @releases_search %>
+<% releases_only = @releases_only %>
 <% kind_labels = { 'decision_letter' => _('Decision letters'), 'released_records' => _('Released records') } %>
 <% kinds = search.facet(:kind).map(&:first) %>
+<% has_releases = releases_search&.total.to_i.positive? %>
+<% show_inline_releases = !releases_only && search.filters[:kind].nil? && search.page == 1 && has_releases %>
+<% active_search = releases_only ? releases_search : search %>
 <% content_for :body_class, 'band-view has-page-search' %>
 <div class="documents">
   <div class="documents__header page-band">
-    <% if search.query? %>
+    <% if active_search.query? %>
       <h1 class="page-band__title"><%= _('Search results') %></h1>
     <% else %>
       <h1 class="page-band__title"><%= _('Documents') %></h1>
     <% end %>
     <%= form_tag disclosure_documents_path, method: :get, class: 'documents__search band-search', role: 'search', enforce_utf8: false do %>
-      <label for="documents-q" class="visually-hidden"><%= _('Search every page of every document') %></label>
-      <input type="search" id="documents-q" name="q" value="<%= search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Search every page') %>">
-      <% filter_params(search, :q, nil).except(:request_choice).each do |key, value| %>
-        <input type="hidden" name="<%= key %>" value="<%= value %>">
+      <label for="documents-q" class="visually-hidden"><%= _('Search every page of every document and disclosure log') %></label>
+      <input type="search" id="documents-q" name="q" value="<%= active_search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Search every page') %>">
+      <% if releases_only %>
+        <input type="hidden" name="kind" value="disclosure_log">
+        <% releases_search.params_with(:q, nil).each do |key, value| %>
+          <input type="hidden" name="<%= key %>" value="<%= value %>">
+        <% end %>
+      <% else %>
+        <% filter_params(search, :q, nil).except(:request_choice).each do |key, value| %>
+          <input type="hidden" name="<%= key %>" value="<%= value %>">
+        <% end %>
       <% end %>
       <%= request_journey_hidden_fields %>
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
-    <% if current_user %>
-      <p class="page-band__figures"><%= link_to _('Your documents'), disclosure_your_documents_path %></p>
+    <% if current_user || has_releases %>
+      <p class="page-band__figures">
+        <% if current_user %><%= link_to _('Your documents'), disclosure_your_documents_path %><% end %>
+        <% if current_user && has_releases %><%= MetaLine::GAP %><% end %>
+        <% if has_releases %><%= link_to _('Search and reporting'), external_releases_about_path %><% end %>
+      </p>
     <% end %>
   </div>
   <%= band_notice %>
 
-  <% if search.query? && search.page == 1 %>
-    <%= render partial: 'disclosures/documents/answers', locals: { query: search.query } %>
+  <% if active_search.query? && active_search.page == 1 %>
+    <%= render partial: 'disclosures/documents/answers', locals: { query: active_search.query } %>
   <% end %>
 
-  <% if kinds.any? %>
+  <% if kinds.any? || has_releases || releases_only %>
   <div class="documents__bar">
     <ul class="documents-kinds" aria-label="<%= _('Type') %>">
       <li>
-        <%= link_to _('All'), disclosure_documents_path(filter_params(search, :kind, nil)), 'aria-current': (search.filters[:kind] ? nil : 'true') %>
+        <%= link_to _('All'), disclosure_documents_path(filter_params(search, :kind, nil)), 'aria-current': (!releases_only && search.filters[:kind].nil? ? 'true' : nil) %>
       </li>
       <% kind_labels.select { |value, _| kinds.include?(value) }.each do |value, label| %>
         <li>
-          <%= link_to label, disclosure_documents_path(filter_params(search, :kind, value)), 'aria-current': (search.filters[:kind] == value ? 'true' : nil) %>
+          <%= link_to label, disclosure_documents_path(filter_params(search, :kind, value)), 'aria-current': (!releases_only && search.filters[:kind] == value ? 'true' : nil) %>
+        </li>
+      <% end %>
+      <% if has_releases || releases_only %>
+        <li>
+          <% log_params = (releases_only ? releases_search.params_with(:page, nil) : filter_params(search, :kind, nil).slice(:q, :group, :body, :year)).merge(kind: 'disclosure_log') %>
+          <%= link_to _('Disclosure logs'), disclosure_documents_path(log_params), 'aria-current': (releases_only ? 'true' : nil) %>
         </li>
       <% end %>
     </ul>
-    <% unless search.query? %>
+    <% if releases_only && releases_search.query? %>
+      <p class="documents-sort">
+        <%= _('Sort:') %>
+        <% if releases_search.sort == 'newest' %>
+          <%= link_to _('Relevance'), disclosure_documents_path(releases_search.params_with(:sort, nil).merge(kind: 'disclosure_log')) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Newest') %></strong>
+        <% else %>
+          <strong aria-current="true"><%= _('Relevance') %></strong><%= MetaLine::GAP %><%= link_to _('Newest'), disclosure_documents_path(releases_search.params_with(:sort, 'newest').merge(kind: 'disclosure_log')) %>
+        <% end %>
+      </p>
+    <% elsif !releases_only && !search.query? && kinds.any? %>
       <p class="documents-sort">
         <%= _('Sort:') %>
         <% if search.sort == 'date' %>
@@ -54,80 +85,180 @@
   </div>
   <% end %>
 
-  <div class="documents__layout">
-    <section class="documents__results" aria-labelledby="documents-count">
-      <h2 id="documents-count" class="documents__count<%= ' visually-hidden' unless search.filtered? %>">
-        <%= n_('{{count}} document', '{{count}} documents', search.total, count: search.total) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
-      </h2>
-      <% if search.query? %>
-        <p class="documents__clear"><%= link_to _('Clear search'), disclosure_documents_path(filter_params(search, :q, nil)), class: 'documents__remove' %></p>
-      <% end %>
-
-      <% active = search.filters.except(:kind) %>
-      <% if active.any? %>
-        <ul class="documents__active" aria-label="<%= _('Filters in use') %>">
-          <% active.each do |key, value| %>
-            <li>
-              <span class="documents__active-label"><%= search.title_for(key) %>:</span>
-              <strong><%= search.label_for(key, value) %></strong>
-              <%= link_to disclosure_documents_path(filter_params(search, key, nil)), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: search.title_for(key).downcase) %></span><% end %>
-            </li>
-          <% end %>
-          <li><%= link_to _('Clear everything'), request_journey_link_path(disclosure_documents_path), class: 'documents__remove' %></li>
-        </ul>
-      <% end %>
-
-      <% shown = search.shown_facets %>
-      <% if shown.any? %>
-        <details class="documents-filters-toggle">
-          <summary><%= _('Filter') %> <span><%= shown.map { |key, _| search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
-          <div class="documents-filters-toggle__inner">
-            <%= render partial: 'disclosures/documents/facets', locals: { search: search, facets: shown } %>
-          </div>
-        </details>
-      <% end %>
-
-      <% if search.results.empty? && !search.filtered? %>
-        <section class="guide-card documents__empty">
-          <h2><%= _('Shared replies appear here') %></h2>
-          <p><%= _('When people share the replies they get, you’ll find them here. Until then, see who holds what.') %></p>
-          <p><%= link_to _('Browse topics'), request_journey_destination('topics') %><%= MetaLine::GAP %><%= link_to _('Find an authority'), request_journey_destination('authorities') %></p>
-        </section>
-      <% elsif search.results.empty? %>
-        <p class="documents__empty">
-          <%= search.query? ? _('No published documents match this search.') : _('No published documents match.') %>
-          <%= link_to _('See every document'), request_journey_link_path(disclosure_documents_path) %>.
-        </p>
-        <p class="documents__next"><%= _('Try a {{topic}}, or {{find}}.', topic: link_to(_('topic'), request_journey_destination('topics')), find: link_to(_('find who holds it'), request_journey_destination('authorities'))) %></p>
-      <% else %>
-        <ol class="documents__list">
-          <% search.groups.each do |group| %>
-            <% if group.several? %>
-              <%= render partial: 'disclosures/documents/release_group', locals: { group: group, search: search } %>
-            <% else %>
-              <%= render partial: 'disclosures/documents/result', locals: { document: group.documents.first, search: search, in_batch: false } %>
-            <% end %>
-          <% end %>
-        </ol>
-
-        <% if search.pages > 1 %>
-          <nav class="documents__pager" aria-label="<%= _('Pages of results') %>">
-            <% if search.page > 1 %>
-              <%= link_to _('Previous'), disclosure_documents_path(filter_params(search, :page, search.page - 1)), rel: 'prev' %>
-            <% end %>
-            <% if search.page < search.pages %>
-              <%= link_to _('Next'), disclosure_documents_path(filter_params(search, :page, search.page + 1)), rel: 'next' %>
-            <% end %>
-          </nav>
+  <% if releases_only %>
+    <% shown = releases_search.shown_facets %>
+    <div class="documents__layout">
+      <section class="documents__results" aria-labelledby="documents-count">
+        <h2 id="documents-count" class="documents__count">
+          <%= n_('{{count}} disclosure log release', '{{count}} disclosure log releases', releases_search.total, count: number_with_delimiter(releases_search.total)) %><% if releases_search.query? %> <%= _('matching “{{query}}”', query: releases_search.query) %><% end %>
+        </h2>
+        <% if releases_search.query? %>
+          <p class="documents__clear"><%= link_to _('Clear search'), disclosure_documents_path(releases_search.params_with(:q, nil).merge(kind: 'disclosure_log')), class: 'documents__remove' %></p>
         <% end %>
-      <% end %>
-    </section>
 
-    <% if shown.any? %>
-      <aside class="documents__filters" aria-labelledby="documents-filters-title">
-        <h2 id="documents-filters-title" class="documents__filters-title"><%= _('Filter') %></h2>
-        <%= render partial: 'disclosures/documents/facets', locals: { search: search, facets: shown } %>
-      </aside>
-    <% end %>
-  </div>
+        <% if releases_search.filters.any? %>
+          <ul class="documents__active" aria-label="<%= _('Filters in use') %>">
+            <% releases_search.filters.each do |key, value| %>
+              <li>
+                <span class="documents__active-label"><%= releases_search.title_for(key) %>:</span>
+                <strong><%= releases_search.label_for(key, value) %></strong>
+                <%= link_to disclosure_documents_path(releases_search.params_with(key, nil).merge(kind: 'disclosure_log')), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: releases_search.title_for(key).downcase) %></span><% end %>
+              </li>
+            <% end %>
+            <li><%= link_to _('Clear everything'), disclosure_documents_path(kind: 'disclosure_log'), class: 'documents__remove' %></li>
+          </ul>
+        <% end %>
+
+        <% if shown.any? %>
+          <details class="documents-filters-toggle">
+            <summary><%= _('Filter') %> <span><%= shown.map { |key, _| releases_search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
+            <div class="documents-filters-toggle__inner">
+              <%= render partial: 'authority_groups/releases/facets', locals: { search: releases_search, facets: shown, path: disclosure_documents_path, extra: { kind: 'disclosure_log' } } %>
+            </div>
+          </details>
+        <% end %>
+
+        <% if releases_search.results.empty? %>
+          <p class="documents__empty">
+            <%= releases_search.query? ? _('No disclosure log releases match this search.') : _('No disclosure log releases match.') %>
+            <%= link_to _('See all releases'), disclosure_documents_path(kind: 'disclosure_log') %>.
+          </p>
+        <% else %>
+          <%= render 'authority_groups/shared/release_results', releases: releases_search.results, search: releases_search %>
+
+          <% if releases_search.pages > 1 %>
+            <nav class="documents__pager" aria-label="<%= _('Pages of results') %>">
+              <% if releases_search.page > 1 %>
+                <%= link_to _('Previous'), disclosure_documents_path(releases_search.params_with(:page, releases_search.page - 1).merge(kind: 'disclosure_log')), rel: 'prev' %>
+              <% end %>
+              <% if releases_search.page < releases_search.pages %>
+                <%= link_to _('Next'), disclosure_documents_path(releases_search.params_with(:page, releases_search.page + 1).merge(kind: 'disclosure_log')), rel: 'next' %>
+              <% end %>
+            </nav>
+          <% end %>
+        <% end %>
+
+        <p class="releases__safety">
+          <%= _('These links go to public authorities’ own websites; we do not re-host the files.') %>
+          <%= link_to _('How this search works'), external_releases_about_path %><%= MetaLine::GAP %><%= link_to _('Report or appeal'), new_content_report_path, rel: 'nofollow' %>
+        </p>
+      </section>
+
+      <% if shown.any? %>
+        <aside class="documents__filters" aria-labelledby="documents-filters-title">
+          <h2 id="documents-filters-title" class="documents__filters-title"><%= _('Filter') %></h2>
+          <%= render partial: 'authority_groups/releases/facets', locals: { search: releases_search, facets: shown, path: disclosure_documents_path, extra: { kind: 'disclosure_log' } } %>
+        </aside>
+      <% end %>
+    </div>
+  <% else %>
+    <% shown = search.shown_facets %>
+    <% release_facets = shown.empty? && show_inline_releases ? releases_search.shown_facets : [] %>
+    <div class="documents__layout">
+      <section class="documents__results" aria-labelledby="documents-count">
+        <h2 id="documents-count" class="documents__count<%= ' visually-hidden' unless search.filtered? %>">
+          <%= n_('{{count}} document', '{{count}} documents', search.total, count: search.total) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
+        </h2>
+        <% if search.query? %>
+          <p class="documents__clear"><%= link_to _('Clear search'), disclosure_documents_path(filter_params(search, :q, nil)), class: 'documents__remove' %></p>
+        <% end %>
+
+        <% active = search.filters.except(:kind) %>
+        <% if active.any? %>
+          <ul class="documents__active" aria-label="<%= _('Filters in use') %>">
+            <% active.each do |key, value| %>
+              <li>
+                <span class="documents__active-label"><%= search.title_for(key) %>:</span>
+                <strong><%= search.label_for(key, value) %></strong>
+                <%= link_to disclosure_documents_path(filter_params(search, key, nil)), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: search.title_for(key).downcase) %></span><% end %>
+              </li>
+            <% end %>
+            <li><%= link_to _('Clear everything'), request_journey_link_path(disclosure_documents_path), class: 'documents__remove' %></li>
+          </ul>
+        <% end %>
+
+        <% if shown.any? %>
+          <details class="documents-filters-toggle">
+            <summary><%= _('Filter') %> <span><%= shown.map { |key, _| search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
+            <div class="documents-filters-toggle__inner">
+              <%= render partial: 'disclosures/documents/facets', locals: { search: search, facets: shown } %>
+            </div>
+          </details>
+        <% elsif release_facets.any? %>
+          <details class="documents-filters-toggle">
+            <summary><%= _('Filter') %> <span><%= release_facets.map { |key, _| releases_search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
+            <div class="documents-filters-toggle__inner">
+              <%= render partial: 'authority_groups/releases/facets', locals: { search: releases_search, facets: release_facets, path: disclosure_documents_path, extra: {} } %>
+            </div>
+          </details>
+        <% end %>
+
+        <% if search.results.empty? && !show_inline_releases && !search.filtered? %>
+          <section class="guide-card documents__empty">
+            <h2><%= _('Shared replies appear here') %></h2>
+            <p><%= _('When people share the replies they get, you’ll find them here. Until then, see who holds what.') %></p>
+            <p><%= link_to _('Browse topics'), request_journey_destination('topics') %><%= MetaLine::GAP %><%= link_to _('Find an authority'), request_journey_destination('authorities') %></p>
+          </section>
+        <% elsif search.results.empty? && !show_inline_releases %>
+          <p class="documents__empty">
+            <%= search.query? ? _('No published documents match this search.') : _('No published documents match.') %>
+            <%= link_to _('See every document'), request_journey_link_path(disclosure_documents_path) %>.
+          </p>
+          <p class="documents__next"><%= _('Try a {{topic}}, or {{find}}.', topic: link_to(_('topic'), request_journey_destination('topics')), find: link_to(_('find who holds it'), request_journey_destination('authorities'))) %></p>
+        <% elsif search.results.any? %>
+          <ol class="documents__list">
+            <% search.groups.each do |group| %>
+              <% if group.several? %>
+                <%= render partial: 'disclosures/documents/release_group', locals: { group: group, search: search } %>
+              <% else %>
+                <%= render partial: 'disclosures/documents/result', locals: { document: group.documents.first, search: search, in_batch: false } %>
+              <% end %>
+            <% end %>
+          </ol>
+
+          <% if search.pages > 1 %>
+            <nav class="documents__pager" aria-label="<%= _('Pages of results') %>">
+              <% if search.page > 1 %>
+                <%= link_to _('Previous'), disclosure_documents_path(filter_params(search, :page, search.page - 1)), rel: 'prev' %>
+              <% end %>
+              <% if search.page < search.pages %>
+                <%= link_to _('Next'), disclosure_documents_path(filter_params(search, :page, search.page + 1)), rel: 'next' %>
+              <% end %>
+            </nav>
+          <% end %>
+        <% end %>
+
+        <% if show_inline_releases %>
+          <section class="documents__releases" id="documents-releases" aria-labelledby="documents-releases-title">
+            <h2 id="documents-releases-title" class="documents__releases-heading">
+              <%= _('From authorities’ disclosure logs') %>
+              <span class="site-search__count">(<%= number_with_delimiter(releases_search.total) %>)</span>
+            </h2>
+            <%= render 'authority_groups/shared/release_results', releases: releases_search.results, search: releases_search %>
+            <% if releases_search.total > releases_search.results.size %>
+              <p class="site-search__all">
+                <%= link_to _('See all {{count}} releases', count: number_with_delimiter(releases_search.total)), disclosure_documents_path(releases_search.params_with(:page, nil).merge(kind: 'disclosure_log')) %>
+              </p>
+            <% end %>
+            <p class="group-page__source">
+              <%= _('Links to public authorities’ own websites.') %>
+              <%= link_to _('Search and reporting'), external_releases_about_path %>
+            </p>
+          </section>
+        <% end %>
+      </section>
+
+      <% if shown.any? %>
+        <aside class="documents__filters" aria-labelledby="documents-filters-title">
+          <h2 id="documents-filters-title" class="documents__filters-title"><%= _('Filter') %></h2>
+          <%= render partial: 'disclosures/documents/facets', locals: { search: search, facets: shown } %>
+        </aside>
+      <% elsif release_facets.any? %>
+        <aside class="documents__filters" aria-labelledby="documents-filters-title">
+          <h2 id="documents-filters-title" class="documents__filters-title"><%= _('Filter') %></h2>
+          <%= render partial: 'authority_groups/releases/facets', locals: { search: releases_search, facets: release_facets, path: disclosure_documents_path, extra: {} } %>
+        </aside>
+      <% end %>
+    </div>
+  <% end %>
 </div>

@@ -67,11 +67,17 @@
     <% if @section == 'documents' %>
       <%= render 'authority_groups/groups/documents', documents: @items %>
     <% else %>
+      <%= form_tag external_releases_path, method: :get, class: 'body-search', role: 'search', enforce_utf8: false do %>
+        <label class="visually-hidden" for="group-releases-q"><%= _('Search releases from {{group}}', group: group.title) %></label>
+        <input type="hidden" name="group" value="<%= group.tag %>">
+        <input type="search" id="group-releases-q" name="q" placeholder="<%= _('Parking fines') %>" maxlength="200">
+        <button type="submit" class="button"><%= _('Search') %></button>
+      <% end %>
       <% if @items.current_page == 1 %>
         <%= render 'authority_groups/groups/releases', releases: group.pinned_releases %>
       <% end %>
       <%= render 'authority_groups/groups/releases', releases: @items %>
-      <p class="group-page__source"><%= _('From the authorities’ disclosure logs.') %></p>
+      <p class="group-page__source"><%= _('From the authorities’ disclosure logs.') %> <%= link_to _('Search and reporting'), external_releases_about_path %></p>
     <% end %>
     <%= render 'authority_groups/groups/pager', items: @items %>
   </div>

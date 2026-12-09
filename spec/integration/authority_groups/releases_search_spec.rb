@@ -1,0 +1,179 @@
+require 'spec_helper'
+
+RSpec.describe 'External release search and safety page' do
+  include ActiveJob::TestHelper
+  include DisclosuresHelpers
+  include_context 'with document OCR off'
+
+  let(:admin) { FactoryBot.create(:admin_user) }
+  let(:owner) { FactoryBot.create(:user, trusted: true) }
+  let(:root) { PublicBody.category_root }
+  let(:places) do
+    Category.create!(title: 'Place', description: '', parent_ids: [root.id])
+  end
+  let!(:south_east) do
+    Category.create!(title: 'South East', description: '',
+                     category_tag: 'south_east', parent_ids: [places.id])
+  end
+  let(:westmoor) do
+    FactoryBot.create(:public_body,
+                      name: 'Westmoor Borough Council',
+                      tag_string: 'south_east')
+  end
+  let(:northshire) do
+    FactoryBot.create(:public_body,
+                      name: 'Northshire County Council',
+                      tag_string: 'north_east')
+  end
+
+  def page
+    Nokogiri::HTML(response.body)
+  end
+
+  def make_release(body, title, date, **attrs)
+    AuthorityGroups::ExternalRelease.create!(
+      public_body: body,
+      title: title,
+      url: "https://example.invalid/#{body.id}/#{title.parameterize}-#{date}",
+      released_on: date,
+      **attrs
+    )
+  end
+
+  it 'lists visible releases newest first with report forms and stays indexable unfiltered' do
+    older = make_release(westmoor, 'Cycle lanes budget', Date.new(2025, 5, 1))
+    newer = make_release(northshire, 'Library opening hours',
+                         Date.new(2026, 6, 1))
+    make_release(westmoor, 'Hidden budget', Date.new(2026, 7, 1),
+                 hidden_at: Time.current)
+
+    get '/releases'
+    expect(response).to have_http_status(:ok)
+    expect(response.headers['x-robots-tag']).to be_nil
+    expect(page.css('.releases__title').map { _1.text.squish }).
+      to eq(['Library opening hours (another site)',
+             'Cycle lanes budget (another site)'])
+    expect(response.body).not_to include('Hidden budget')
+    expect(page.css('a[href^="/report?release_id="]')).to be_empty
+    forms = page.css('form.release-report-form[action="/report"]')
+    expect(forms.map { _1.at_css('input[name="release_id"]')['value'] }).
+      to eq([newer.id.to_s, older.id.to_s])
+    expect(page.at_css('a[href="/releases/about"]')).to be_present
+    expect(page.at_css('a[href="/report"]')['rel']).to eq('nofollow')
+  end
+
+  it 'searches by full text, highlights terms, sorts newest, filters by facet, and sets noindex' do
+    make_release(westmoor, 'School transport contracts', Date.new(2026, 3, 1))
+    make_release(northshire, 'School transport spending', Date.new(2025, 3, 1))
+    make_release(westmoor, 'Pothole repairs', Date.new(2026, 4, 1))
+
+    get '/releases', params: { q: 'school transport' }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers['x-robots-tag']).to eq('noindex, nofollow')
+    expect(page.css('.releases__title').map { _1.text.squish }).
+      to eq(['School transport contracts (another site)',
+             'School transport spending (another site)'])
+    expect(page.css('.releases__title mark').map(&:text)).
+      to include('School', 'transport')
+
+    get '/releases', params: { q: 'school transport', sort: 'newest' }
+    expect(page.at_css('.documents-sort strong').text).to eq('Newest')
+
+    get '/releases', params: { q: 'school transport', group: 'south_east' }
+    expect(page.css('.releases__title').map { _1.text.squish }).
+      to eq(['School transport contracts (another site)'])
+    expect(page.at_css('.documents__active').text).to include('South East')
+
+    get '/releases', params: { q: 'school transport', year: '2025' }
+    expect(page.css('.releases__title').map { _1.text.squish }).
+      to eq(['School transport spending (another site)'])
+  end
+
+  it 'filters external releases directly into regular /documents search and Disclosure logs tab' do
+    request = FactoryBot.create(:info_request, user: owner,
+                                               public_body: westmoor)
+    doc = delivered_document(request, 'parking.txt', 'text/plain',
+                             "Parking permits policy\n",
+                             kind: 'decision_letter')
+    publish(doc, by: admin).update!(title: 'Parking permits decision')
+    make_release(westmoor, 'Parking permits revenue', Date.new(2026, 2, 1))
+    make_release(northshire, 'Parking permits north', Date.new(2025, 2, 1))
+
+    get '/documents', params: { q: 'parking' }
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css('.document-result__title').text).
+      to include('Parking permits decision')
+    expect(page.css('#documents-releases .releases__title').
+             map { _1.text.squish }).
+      to eq(['Parking permits revenue (another site)',
+             'Parking permits north (another site)'])
+    expect(page.css('.documents-kinds a').map(&:text)).
+      to include('Disclosure logs')
+
+    # Filtering by group narrows both published documents and disclosure logs.
+    get '/documents', params: { q: 'parking', group: 'south_east' }
+    expect(page.css('#documents-releases .releases__title').
+             map { _1.text.squish }).
+      to eq(['Parking permits revenue (another site)'])
+
+    # Switching to Disclosure logs shows only external releases with facets.
+    get '/documents',
+        params: { kind: 'disclosure_log', q: 'parking', sort: 'newest' }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers['x-robots-tag']).to eq('noindex, nofollow')
+    expect(page.css('.document-result')).to be_empty
+    expect(page.css('.releases__title').map { _1.text.squish }).
+      to eq(['Parking permits revenue (another site)',
+             'Parking permits north (another site)'])
+    expect(page.at_css('.documents-sort strong').text).to eq('Newest')
+
+    # Document-specific kind tabs keep external releases out.
+    get '/documents', params: { kind: 'decision_letter', q: 'parking' }
+    expect(page.at_css('#documents-releases')).to be_nil
+    expect(page.css('.document-result').size).to eq(1)
+  end
+
+  it 'shows matching disclosure log releases on /documents even when no local document matches' do
+    make_release(westmoor, 'Harbour dredging tender', Date.new(2026, 2, 1))
+
+    get '/documents', params: { q: 'dredging' }
+    expect(response).to have_http_status(:ok)
+    expect(page.css('#documents-releases .releases__title').
+             map { _1.text.squish }).
+      to eq(['Harbour dredging tender (another site)'])
+    expect(page.text).
+      not_to include('No published documents match this search.')
+  end
+
+  it 'shows disclosure logs when the address also carries a document filter' do
+    make_release(westmoor, 'Parking fines by ward', Date.new(2026, 5, 1))
+
+    ['file_type=pdf', 'sector=health'].each do |extra|
+      get "/documents?kind=disclosure_log&#{extra}"
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include('Parking fines by ward')
+    end
+  end
+
+  it 'publishes the search safety, ranking, reporting and appeals statement' do
+    get '/releases/about'
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css('#content h1').text).
+      to eq('Search, safety and reporting')
+    expect(page.at_css('a[href="/report"]')['rel']).to eq('nofollow')
+    appeal = page.at_css('a[href="/report?reason=removal_appeal"]')
+    expect(appeal['rel']).to eq('nofollow')
+    expect(page.text).to include('How results are ordered')
+    expect(page.text).to include('Reporting illegal, harmful or wrong content')
+    expect(page.text).to include('Appealing a removal')
+  end
+
+  it 'lets group release pages search within the group' do
+    make_release(westmoor, 'Parking permits', Date.new(2026, 2, 1))
+
+    get '/groups/south_east/releases'
+    form = page.at_css('form.body-search')
+    expect(form['action']).to eq('/releases')
+    expect(form.at_css('input[name="group"]')['value']).to eq('south_east')
+  end
+end

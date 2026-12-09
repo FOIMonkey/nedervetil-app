@@ -1,0 +1,87 @@
+<div class="admin-list-head">
+  <h1><%= @title %></h1>
+  <div class="admin-summary__tools">
+    <%= link_to 'External releases', admin_external_releases_path, class: 'btn btn-small' %>
+    <%= link_to 'Imports', admin_external_release_imports_path, class: 'btn btn-small' %>
+    <%= link_to 'Groups', admin_authority_groups_path, class: 'btn btn-small' %>
+  </div>
+</div>
+
+<% if @urgent_count.positive? %>
+  <div class="alert alert-error">
+    <strong><%= pluralize(@urgent_count, 'open report') %></strong> flagged as illegal or harmful content.
+    <%= link_to 'Show illegal/harmful', admin_external_release_reports_path(status: 'open', reason: 'illegal') %>
+  </div>
+<% end %>
+
+<nav class="admin-filter-pills" aria-label="Filter reports">
+  <%= link_to "Open (#{@open_count})", admin_external_release_reports_path(status: 'open', reason: @reason), class: 'admin-pill', 'aria-current': (@filter == 'open' ? 'page' : nil) %>
+  <%= link_to "Resolved (#{@resolved_count})", admin_external_release_reports_path(status: 'resolved', reason: @reason), class: 'admin-pill', 'aria-current': (@filter == 'resolved' ? 'page' : nil) %>
+  <%= link_to 'All', admin_external_release_reports_path(status: 'all', reason: @reason), class: 'admin-pill', 'aria-current': (@filter == 'all' ? 'page' : nil) %>
+</nav>
+
+<%= form_tag admin_external_release_reports_path, method: :get, class: 'admin-search-bar' do %>
+  <%= hidden_field_tag :status, @filter %>
+  <%= select_tag :reason, options_for_select([['Any reason', '']] + ::AuthorityGroups::ReleaseReport::REASONS.map { |r| [_(::AuthorityGroups::ReleaseReport::REASON_LABELS.fetch(r)), r] }, @reason) %>
+  <%= submit_tag 'Filter', class: 'btn btn-primary', name: nil %>
+  <% if @reason %>
+    <%= link_to 'Clear reason', admin_external_release_reports_path(status: @filter), class: 'btn' %>
+  <% end %>
+<% end %>
+
+<p class="muted"><%= pluralize(@reports.total_entries, 'report') %></p>
+
+<% if @reports.any? %>
+  <table class="table table-condensed">
+    <thead>
+      <tr>
+        <th>Submitted</th>
+        <th>Reason</th>
+        <th>Item</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @reports.each do |report| %>
+        <% document = report.disclosure_document %>
+        <% release = report.external_release %>
+        <tr>
+          <td><%= admin_date(report.created_at) %></td>
+          <td>
+            <% if report.priority? %>
+              <span class="label label-important"><%= report.reason_label %></span>
+            <% elsif report.reason == 'removal_appeal' %>
+              <span class="label label-info"><%= report.reason_label %></span>
+            <% else %>
+              <span class="label"><%= report.reason_label %></span>
+            <% end %>
+          </td>
+          <td>
+            <%= link_to report.display_title, admin_external_release_report_path(report) %>
+            <% if document %>
+              <br><span class="label label-info">Published document</span>
+              <% if document.authority %><span class="muted"><%= document.authority.name %></span><% end %>
+              <% if document.withdrawn? %><span class="label">Withdrawn</span><% end %>
+            <% elsif release %>
+              <br><span class="muted"><%= release.public_body.name %></span>
+              <% if release.hidden? %><span class="label">Hidden</span><% end %>
+            <% end %>
+          </td>
+          <td>
+            <%= report.status_label %>
+            <% if report.resolved_at %>
+              <br><span class="muted"><%= admin_date(report.resolved_at, ago_only: true) %></span>
+            <% end %>
+          </td>
+          <td class="text-right">
+            <%= link_to(report.open? ? 'Review' : 'View', admin_external_release_report_path(report), class: 'btn btn-mini') %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <%= will_paginate(@reports) %>
+<% else %>
+  <p class="admin-clear">No reports match this filter.</p>
+<% end %>

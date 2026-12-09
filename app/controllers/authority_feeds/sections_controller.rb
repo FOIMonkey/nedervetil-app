@@ -15,13 +15,12 @@ module AuthorityFeeds
       return overview unless @page.tab?('documents')
 
       @query = params[:q].to_s.strip.first(200)
-      releases = @page.releases
-      if @query.present?
-        releases = releases.where(
-          'title ILIKE ?',
-          "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
-        )
+      if @query.present? || params[:page].present? ||
+         params[:releases_page].present?
+        set_no_crawl_headers
       end
+      releases = @page.releases
+      releases = releases.search(@query) if @query.present?
       # Releases page separately; beside documents they are a shorter list.
       @releases =
         releases.order(Arel.sql('pinned_at IS NULL'),

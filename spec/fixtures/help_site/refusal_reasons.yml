@@ -1,0 +1,37 @@
+# The library's reasons for saying no, for the refusal checker's specs.
+- group: Cost
+  reasons:
+  - name: It would cost too much
+    means: Finding the book would cost more than the limit.
+    uk: '12'
+    scotland: '12'
+    scotland_eir: 10(4)(b)
+    public_interest: 'No'
+    common: true
+    slug: cost
+    keywords:
+    - manifestly unreasonable
+    - excessive cost
+    check:
+      foisa: cost_scotland
+      eisr: unreasonable_scotland
+- group: Other reasons
+  reasons:
+  - name: It is already on the shelf
+    means: You can get the book another way.
+    uk: '21'
+    scotland: '25'
+    public_interest: 'No'
+    slug: on-the-shelf
+    check:
+      foisa: shelf_scotland
+  - name: They did not reply
+    means: The deadline has passed and you have no answer.
+    slug: no-reply
+    check:
+      foisa: shelf_scotland
+  - name: Only the head librarian may say
+    means: A reason with no page of its own.
+    uk: '34'
+    scotland: None
+    public_interest: 'No'

@@ -44,6 +44,7 @@ module Admin::NavHelper
       ['Authority pages', admin_authority_pages_path],
       ['Groups', admin_authority_groups_path],
       ['External releases', admin_external_releases_path],
+      ['Release reports', admin_external_release_reports_path],
       ['Authority categories',
        admin_categories_path(model_type: 'PublicBody')],
       ['Authority tags', admin_tags_path(model_type: 'PublicBody')]
@@ -222,6 +223,7 @@ module Admin::NavHelper
       ['Groups', admin_authority_groups_path],
       ['Authority pages', admin_authority_pages_path],
       ['External releases', admin_external_releases_path],
+      ['Release reports', admin_external_release_reports_path],
       ['Categories', admin_categories_path(model_type: 'PublicBody')],
       ['Tags', admin_tags_path(model_type: 'PublicBody')]
     ]

@@ -6,6 +6,8 @@
 <% reported_count = @reported_count.to_i %>
 <% authority_count = @authority_queue_count.to_i %>
 <% map_count = @map_count.to_i %>
+<% release_reports_count = @open_release_report_count.to_i %>
+<% urgent_release_reports_count = @urgent_release_report_count.to_i %>
 <% drafts = queue ? queue.drafts.group_by(&:waiting) : {} %>
 <% for_requester = drafts[:requester] || [] %>
 <% total = documents_count + holding_pen_count + reported_count + authority_count %>
@@ -198,10 +200,15 @@
                                    selected_triage: @initial_triage } %>
             </div>
           <% end %>
+          <% if release_reports_count.positive? %>
+            <p class="admin-flag">
+              <%= link_to pluralize(release_reports_count, 'content or release report needs', plural: 'content or release reports need'), admin_external_release_reports_path %> review<% if urgent_release_reports_count.positive? %> (<strong><%= urgent_release_reports_count %> illegal/harmful</strong>)<% end %>.
+            </p>
+          <% end %>
           <% if map_count.positive? %>
             <p class="admin-flag"><%= link_to pluralize(map_count, 'area code needs', plural: 'area codes need'), admin_authority_groups_path %> fixing for the map.</p>
           <% end %>
-          <% unless @authority_tasks || map_count.positive? %>
+          <% unless @authority_tasks || map_count.positive? || release_reports_count.positive? %>
             <p class="admin-clear">No authority tasks waiting.</p>
           <% end %>
         </section>

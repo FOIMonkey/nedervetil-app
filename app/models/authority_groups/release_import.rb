@@ -42,6 +42,7 @@ module AuthorityGroups
 
     def save_rows(result)
       upsert(result.rows)
+      ReleaseSearch.clear_facet_cache!
       { added: result.new_count, updated: result.existing_count }
     end
 

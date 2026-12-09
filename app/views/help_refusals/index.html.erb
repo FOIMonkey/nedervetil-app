@@ -1,0 +1,78 @@
+<% @title = _('Check a refusal') %>
+<div class="help-site">
+  <div class="help-wrap help-main">
+    <header class="page-band help-head">
+      <div>
+        <p class="page-band__back"><%= link_to _('Help'), help_home_path %></p>
+        <h1 class="page-band__title"><%= @title %></h1>
+        <p class="page-band__summary"><%= _('Answer a few questions about a refusal to see if you can challenge it, and get suggested wording for a reply.') %></p>
+      </div>
+    </header>
+    <%= help_after_band %>
+    <%= turbo_frame_tag 'refusal-list', data: { turbo_action: 'advance' } do %>
+      <% if @where.nil? %>
+        <%= render 'where' %>
+      <% else %>
+        <% if @info_request %>
+          <%= render 'about' %>
+        <% else %>
+          <nav class="refusal-switch" aria-label="<%= _('Type of public body') %>">
+            <%= link_to _('UK-wide, England, Wales, NI'), help_refusals_path(where: 'uk'),
+                        class: 'refusal-switch__tab',
+                        aria: ({ current: 'page' } if @where == 'uk') %>
+            <%= link_to _('Scottish authorities'), help_refusals_path(where: 'scotland'),
+                        class: 'refusal-switch__tab',
+                        aria: ({ current: 'page' } if @where == 'scotland') %>
+          </nav>
+        <% end %>
+        <% if !@refusals.written?(@where) %>
+          <div class="refusal-unwritten">
+            <h2><%= _('We don’t have questions for public bodies there yet') %></h2>
+            <p><%= _('You can still ask the public body to look at its answer again.') %></p>
+            <p><%= link_to _('How to challenge'), refusal_unhappy_path, data: { turbo_frame: '_top' } %></p>
+          </div>
+        <% else %>
+          <div class="refusal-reasons" data-controller="refusal-filter" data-refusal-filter-where-value="<%= @where %>">
+            <h2><%= _('What reason did they give?') %></h2>
+            <p class="refusal-find" data-refusal-filter-target="box" hidden>
+              <label for="refusal-find"><%= _('Find a reason or section number') %></label>
+              <input type="search" id="refusal-find" autocomplete="off" placeholder="<%= _('commercial, s43, manifestly unreasonable, 12') %>" data-refusal-filter-target="input" data-action="input->refusal-filter#filter">
+            </p>
+            <% if @common.any? %>
+              <section class="help-group refusal-common" data-refusal-filter-target="common" aria-labelledby="refusal-common-heading">
+                <h3 id="refusal-common-heading"><%= _('Most common') %></h3>
+                <ul class="help-rows refusal-rows">
+                  <% @common.each do |reason| %>
+                    <li>
+                      <%= link_to help_refusal_path(reason.slug, refusal_params), data: { turbo_frame: '_top' } do %><span class="refusal-rows__title"><%= reason.name %></span><% if (nums = refusal_numbers(reason, @where)).any? %> <small><%= nums.to_sentence(two_words_connector: _(' or '), last_word_connector: _(' or ')) %></small><% end %><% end %>
+                    </li>
+                  <% end %>
+                </ul>
+              </section>
+            <% end %>
+            <% @groups.each do |title, reasons| %>
+              <section class="help-group refusal-group" data-refusal-filter-target="group">
+                <h3><%= title %></h3>
+                <ul class="help-rows refusal-rows">
+                  <% reasons.each do |reason| %>
+                    <li data-refusal-filter-target="row" data-search="<%= refusal_search_text(reason, @where) %>">
+                      <%= link_to help_refusal_path(reason.slug, refusal_params), data: { turbo_frame: '_top' } do %><span class="refusal-rows__title"><%= reason.name %></span><% if (nums = refusal_numbers(reason, @where)).any? %> <small><%= nums.to_sentence(two_words_connector: _(' or '), last_word_connector: _(' or ')) %></small><% end %><% end %>
+                    </li>
+                  <% end %>
+                </ul>
+              </section>
+            <% end %>
+            <p class="help-none" data-refusal-filter-target="none" hidden>
+              <%= _('No reason matches. Try a different word or section number from their reply.') %>
+              <% if @refusals.reason('no-reason')&.laws_in(@where)&.any? %>
+                <%= _('If their reply didn’t name a legal exemption, try') %>
+                <%= link_to _('no legal reason given'), help_refusal_path('no-reason', refusal_params), data: { turbo_frame: '_top' } %>.
+              <% end %>
+            </p>
+          </div>
+        <% end %>
+      <% end %>
+    <% end %>
+    <%= render 'help_site/stuck' %>
+  </div>
+</div>

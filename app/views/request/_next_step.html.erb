@@ -57,6 +57,7 @@
       <% end %>
       <div class="next-step__actions">
         <%= link_to action.scottish? ? _('Ask for a review') : _('Ask for an internal review'), new_request_followup_path(request.url_title, internal_review: '1', anchor: 'followup'), class: 'button' %>
+        <% if (check = refusal_check_path(action.scottish? ? 'scotland' : 'uk', request)) %><%= link_to _('Check their refusal'), check, class: 'next-step__minor' %><% end %>
         <%= write %>
         <% if step.completable? %><%= render partial: 'deadlines/complete_form', locals: { request: request, return_to: 'request' } %><% end %>
       </div>

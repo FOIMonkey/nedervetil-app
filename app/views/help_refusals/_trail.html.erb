@@ -1,0 +1,16 @@
+<%# The answers given so far, each with a link back to change it. It sits
+    under the step, so a longer list never moves the question above it: open
+    under a question, closed under a result. %>
+<% if trail.any? %>
+  <%= tag.details(class: 'refusal-trail-details', open: open) do %>
+    <summary><%= _('Your answers') %></summary>
+    <ol class="refusal-trail">
+      <% trail.each do |step| %>
+        <li>
+          <span class="refusal-trail__q"><% if step.part %><span class="refusal-trail__part"><%= step.part %>:</span> <% end %><%= step.question.text %></span>
+          <span class="refusal-trail__a"><b><%= step.answer %></b> <%= link_to _('Change'), refusal_here(a: refusal_answers(step.before), was: refusal_back_was(step)) %></span>
+        </li>
+      <% end %>
+    </ol>
+  <% end %>
+<% end %>

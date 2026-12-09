@@ -1,0 +1,98 @@
+/* The refusal checker in the help pages (HelpRefusalsController). It sits
+   inside .help-site and uses the help pages' rows and column; this file adds
+   only the switcher, question steps, trail and letter. It is separate from
+   responsive/features/help because a theme replaces that file. */
+
+@use "responsive/features/tokens" as *;
+@use "responsive/features/buttons" as *;
+@use "responsive/features/motion" as *;
+
+/* The help pages set margins on every p and heading (.help-site p, .help-site
+   h2) and the site underlines every link (a:link), so a rule here that sets a
+   margin, or a link's colour or underline, starts with .help-site to count
+   over them. */
+
+.help-site .refusal-about { margin: var(--space-4) 0 0; color: var(--color-text-soft); font-size: var(--text-md); }
+.refusal-about a { color: var(--color-link); }
+.refusal-where-hint { max-width: var(--measure); color: var(--color-text-soft); }
+
+/* Inline UK / Scotland nation switch, matching .nation-tabs */
+.refusal-switch { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-4); }
+.help-site .refusal-switch__tab { @include button-size-small; border: var(--border) solid var(--color-rule); font-weight: var(--weight-medium); text-decoration: none; color: var(--color-text); background: var(--color-page); }
+@media (hover: hover) { .refusal-switch__tab:hover { text-decoration: underline; text-underline-offset: .2em; } }
+.help-site .refusal-switch__tab[aria-current],
+.help-site .refusal-switch__tab[aria-current]:hover { border-color: var(--color-highlight-edge); background: var(--color-highlight); color: var(--color-on-highlight); font-weight: var(--weight-bold); text-decoration: none; }
+
+.refusal-reasons > h2, .refusal-unwritten > h2, .refusal-check h2 { margin-top: var(--space-5); font-size: var(--text-2xl); font-weight: var(--weight-bold); }
+.refusal-unwritten > h2, .refusal-check h2 { margin-bottom: var(--space-2); }
+.help-site .refusal-find { margin: var(--space-3) 0 var(--space-4); }
+.refusal-find label { display: block; margin-bottom: var(--space-1); color: inherit; font-weight: 700; font-size: 1rem; }
+.help-site .refusal-find input { width: 100%; max-width: 30rem; min-height: 2.75rem; margin: 0; padding: var(--space-2) var(--space-3); border: 2px solid currentColor; border-radius: 0; background: transparent; color: inherit; font: inherit; box-shadow: none; }
+.refusal-group > h3, .refusal-common > h3 { max-width: 46rem; margin-top: var(--space-6); padding-bottom: var(--space-2); border-bottom: var(--border-rule) solid var(--color-rule); font-size: var(--text-xl); font-weight: var(--weight-bold); }
+.refusal-reasons [hidden] { display: none; }
+
+/* Underline only the row title, not the detail line (<small>) beneath it. */
+.help-site .refusal-rows a { text-decoration: none; }
+.refusal-rows__title { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+@media (hover: hover) { .refusal-rows a:hover .refusal-rows__title { text-decoration-thickness: 2px; } }
+.refusal-rows a:focus-visible .refusal-rows__title { text-decoration-thickness: 2px; }
+
+.refusal-check { max-width: 41rem; }
+.refusal-check h3 { margin-top: var(--space-5); margin-bottom: var(--space-2); font-size: 1.1875rem; font-weight: var(--weight-bold); }
+.refusal-check [tabindex="-1"]:focus { outline: none; }
+.refusal-check [tabindex="-1"]:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+
+/* The answers so far, under the step, so the question above stays where it is as they grow. */
+.help-site .refusal-trail { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--color-line); font-size: var(--text-sm); }
+.refusal-trail li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-1) var(--space-4); margin: 0; padding: var(--space-2) 0; border-bottom: 1px solid var(--color-line); }
+.refusal-trail__q { color: var(--color-text-soft); flex: 1 1 16rem; }
+.refusal-trail__part { font-weight: var(--weight-medium); color: var(--color-text); }
+.refusal-trail__a { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.refusal-trail__a b { font-weight: var(--weight-medium); }
+/* A 44px target that doesn't make the row taller. */
+.refusal-trail__a a { margin-block: -.7rem; padding-block: .7rem; }
+.refusal-trail-details { @include details-opening; margin-top: var(--space-5); border-top: 1px solid var(--color-line); }
+.refusal-trail-details summary { padding: .65rem 0; cursor: pointer; font-weight: var(--weight-medium); font-size: var(--text-md); }
+
+/* Single-choice 1-click question rows, matching .triage-replies */
+.help-site .refusal-question__title { margin: var(--space-5) 0 var(--space-3); font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.2; text-wrap: balance; }
+.help-site .refusal-choices { list-style: none; margin: var(--space-4) 0 0; padding: 0; border-top: var(--border-rule) solid var(--color-rule); }
+.refusal-choices li { margin: 0; }
+.help-site .refusal-choice { display: block; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-line); font-size: var(--text-lg); font-weight: var(--weight-medium); line-height: 1.35; text-decoration: none; color: var(--color-text); }
+.refusal-choice__label { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; }
+.refusal-choice b { font-weight: var(--weight-bold); }
+.refusal-choice small { display: block; margin-top: .1rem; color: var(--color-text-soft); font-size: var(--text-sm); font-weight: var(--weight-regular); }
+@media (hover: hover) { .refusal-choice:hover .refusal-choice__label { text-decoration-thickness: 2px; } }
+.help-site .refusal-choice:focus-visible { margin-inline: calc(-1 * var(--space-2)); padding-inline: var(--space-2); background: var(--color-highlight); color: var(--color-on-highlight); }
+.refusal-choice:focus-visible .refusal-choice__label { text-decoration-thickness: 2px; }
+.refusal-choice:focus-visible small { color: var(--color-on-highlight); }
+
+/* Multi-part tick-box questions */
+.refusal-question fieldset { margin: var(--space-5) 0 0; padding: 0; border: 0; }
+.refusal-question legend { padding: 0; margin: 0 0 var(--space-3); font-size: var(--text-2xl); font-weight: var(--weight-bold); line-height: 1.2; text-wrap: balance; }
+.refusal-options { margin-top: var(--space-4); border-top: var(--border-rule) solid var(--color-rule); }
+.refusal-option { display: flex; gap: var(--space-3); align-items: flex-start; margin: 0; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-line); color: inherit; font-size: var(--text-lg); font-weight: var(--weight-medium); line-height: 1.35; cursor: pointer; }
+.refusal-option input { flex: none; width: 1.25rem; height: 1.25rem; margin: .15rem 0 0; }
+.help-site .refusal-part { margin: var(--space-5) 0 0; font-weight: var(--weight-bold); color: var(--color-text-soft); font-size: var(--text-md); }
+.refusal-question .refusal-part + .refusal-question__title,
+.refusal-question .refusal-part + fieldset { margin-top: var(--space-2); }
+.help-site .refusal-hint { margin: 0 0 var(--space-2); color: var(--color-text-soft); }
+.help-site .refusal-or { margin: var(--space-4) 0 calc(-1 * var(--space-2)); font-weight: var(--weight-bold); }
+.refusal-help { @include details-opening; margin-top: var(--space-3); }
+.refusal-help summary { padding: .5rem 0; cursor: pointer; font-weight: var(--weight-medium); font-size: var(--text-md); }
+.refusal-help[open] summary { margin-bottom: var(--space-2); }
+
+.refusal-deadline { font-size: var(--text-md); color: var(--color-text-soft); }
+.refusal-brackets { font-size: var(--text-sm); color: var(--color-text-soft); }
+
+.help-site .refusal-actions { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; margin-top: var(--space-4); }
+.help-site .refusal-actions--after { margin-top: var(--space-6); padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
+.refusal-check .help-button { display: inline-block; min-height: 2.75rem; padding: .6rem var(--space-4); border: 2px solid var(--color-highlight-edge); border-radius: 0; background: var(--color-highlight); color: var(--color-on-highlight); font: 700 1rem/1.3 var(--font-sans); text-decoration: none; cursor: pointer; }
+.no-js .refusal-copy { display: none; }
+
+.refusal-finding { margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--color-line); }
+.refusal-check .refusal-finding h3 { margin-top: 0; }
+.help-site .refusal-finding__heading { margin: 0 0 var(--space-2); font-weight: var(--weight-bold); }
+.refusal-outcome ul, .refusal-outcome ol, .refusal-help ul { margin: 0 0 var(--space-3); padding-left: 1.25rem; }
+.refusal-letter { margin: 0 0 var(--space-3); padding: var(--space-3) var(--space-4); border: 0; border-left: var(--border-rule) solid var(--color-rule); background: var(--color-panel); font: inherit; color: inherit; }
+.help-site .refusal-letter p:last-child { margin-bottom: 0; }

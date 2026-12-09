@@ -1,8 +1,10 @@
-# Public search at /search across authorities, topics, help answers, and
-# published documents (never private requests or user accounts).
+# Public search at /search across authorities, topics, help answers, published
+# documents, and external disclosure-log releases (never private requests or
+# user accounts).
 class SiteSearch
   SHOWN = 4
   SHOWN_DOCUMENTS = 3
+  SHOWN_RELEASES = 5
   STOPWORDS = %w[
     the and for how many much what who whom where when which why with from
     about are was were did does has have can not you your our their this that
@@ -22,7 +24,7 @@ class SiteSearch
   def query? = query.present?
 
   def groups
-    [authorities, topics, help, documents]
+    [authorities, topics, help, documents, releases]
   end
 
   def found
@@ -79,6 +81,21 @@ class SiteSearch
                   items: documents_search.results)
       else
         group(:documents, [], SHOWN_DOCUMENTS)
+      end
+  end
+
+  def releases_search
+    @releases_search ||=
+      AuthorityGroups::ReleaseSearch.new({ q: query }, SHOWN_RELEASES)
+  end
+
+  def releases
+    @releases ||=
+      if query?
+        Group.new(kind: :releases, total: releases_search.total,
+                  items: releases_search.results)
+      else
+        group(:releases, [], SHOWN_RELEASES)
       end
   end
 

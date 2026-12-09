@@ -1,0 +1,36 @@
+<% @title = @reason.name %>
+<div class="help-site">
+  <div class="help-wrap help-main">
+    <header class="page-band help-head">
+      <div>
+        <p class="page-band__back"><%= link_to _('Help'), help_home_path %> / <%= link_to _('Check a refusal'), help_refusals_path(refusal_params(law: nil, a: nil)) %></p>
+        <h1 class="page-band__title"><%= @reason.name %></h1>
+        <p class="page-band__summary"><%= @reason.means %></p>
+      </div>
+    </header>
+    <%= help_after_band %>
+    <%# Each answer loads the next step into this frame and moves the address
+        on, so Back returns to the question before. Without scripts the whole
+        page comes back. %>
+    <div class="refusal-check">
+      <%= turbo_frame_tag 'refusal-check', data: { turbo_action: 'advance', controller: 'refusal-step' } do %>
+        <% if @where.nil? %>
+          <%= render 'where' %>
+        <% elsif @laws.many? && @law.nil? %>
+          <%= render 'about' %>
+          <%= render 'law' %>
+        <% elsif @tree.nil? %>
+          <%= render 'about' %>
+          <%= render 'unwritten' %>
+        <% elsif @place.question %>
+          <%= render 'about' %>
+          <%= render 'question', question: @place.question, part: @place.part, trail: @place.trail %>
+        <% else %>
+          <%= render 'about' %>
+          <%= render 'outcome', findings: @place.findings, letter: @place.letter, trail: @place.trail %>
+        <% end %>
+      <% end %>
+    </div>
+    <%= render 'help_site/stuck' %>
+  </div>
+</div>
