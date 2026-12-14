@@ -50,7 +50,7 @@ RSpec.describe 'Admin assets' do
     get trix['src']
     expect(response).to have_http_status(:ok)
     expect(response.body).to start_with("/*\nTrix #{Trix::VERSION}\n")
-    expect(response.body).to include('DOMPurify 3.4.18')
+    expect(response.body).to include('DOMPurify 3.5.1')
     expect(response.body).not_to include('DOMPurify 3.4.2 ')
   end
 
