@@ -45,6 +45,11 @@ module IncomingAttention
   # choice.
   class Prediction < ApplicationRecord
     self.table_name = 'incoming_attention_predictions'
+    # Pending column drop.
+    self.ignored_columns += %w[
+      input_fingerprint state_sha256 source_revision_sha256 source_signature
+      config_fingerprint coverage_verified generation
+    ]
     belongs_to :incoming_message
     belongs_to :info_request
     belongs_to :response_event, class_name: 'InfoRequestEvent', optional: true
@@ -177,11 +182,6 @@ module IncomingAttention
                            restrictions: [],
                            attention_override: nil,
                            attempts: 0,
-                           input_fingerprint: nil,
-                           state_sha256: nil,
-                           source_revision_sha256: nil,
-                           source_signature: nil,
-                           config_fingerprint: nil,
                            error_code: reason,
                            lease_token: nil,
                            lease_expires_at: nil,

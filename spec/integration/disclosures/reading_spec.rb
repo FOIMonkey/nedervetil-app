@@ -122,6 +122,8 @@ RSpec.describe 'Reading a document' do
       expect(html.at_css('#document-text-view')['hidden']).not_to be_nil
       expect(html.css('.document-thumbs a').map { |link| link['href'] }).
         to eq(%w[#page-1 #page-2])
+      expect(html.css('.document-page img').map { |img| img['fetchpriority'] }).
+        to eq(['high', nil])
       expect(html.at_css('.document-download').text.squish).
         to start_with('Download PDF')
       expect(html.at_css('script[type="importmap"]')).to be_present
@@ -132,9 +134,35 @@ RSpec.describe 'Reading a document' do
                                            '/request/')
     end
 
+    it 'keeps a draft and the match when finding text and opening a report',
+       feature: :alaveteli_pro do
+      reader = FactoryBot.create(:user)
+      draft = FactoryBot.create(:draft_info_request, user: reader,
+                                                     public_body: westfold,
+                                                     title: 'PrivateMarker')
+      sign_in(reader)
+      choices = { draft_id: draft.id, step: 'subject' }
+      path = disclosure_document_path(document, request_choice: choices,
+                                                find: 'contractors')
+      get path
+      hidden = '[name="request_choice[draft_id]"]'
+      expect(html.at_css(".document-find #{hidden}")['value']).
+        to eq(draft.id.to_s)
+      expect(html.at_css(".release-report-form #{hidden}")['value']).
+        to eq(draft.id.to_s)
+      get new_content_report_path(document_id: document.public_id,
+                                  request_choice: choices, return_to: path)
+      expect(html.at_css('.page-band__back a')['href']).to eq(path)
+      expect(html.at_css('#make-request-link').text).to eq('Resume draft')
+      expect(response.body).not_to include('PrivateMarker')
+      expect(response.headers['Cache-Control']).
+        to include('private', 'no-store')
+    end
+
     it 'shows the Text view on request, and finds words in it without the page being indexed' do
       get "/documents/#{document.public_id}", params: { view: 'text' }
       expect(html.at_css('#document-pages-view')['hidden']).not_to be_nil
+      expect(html.at_css('#page-1 img')['fetchpriority']).to be_nil
       expect(html.at_css('.document-views__link[aria-current]').text).
         to eq('Text')
       expect(html.at_css('#text-2').text).to include('Zebracorn depot capacity')
@@ -154,6 +182,36 @@ RSpec.describe 'Reading a document' do
       expect(html.at_css('#document-pages-view')['hidden']).to be_nil
       expect(html.at_css('.document-find__count').text.squish).
         to eq('No matches')
+    end
+
+    it 'keeps the draft return link on related documents and their list',
+       feature: :alaveteli_pro do
+      related = publish(text_records(request_to(northmoor),
+                                     title: 'Repairs by ward'), by: admin)
+      reader = FactoryBot.create(:user)
+      draft = FactoryBot.create(:draft_info_request, user: reader,
+                                                     public_body: westfold,
+                                                     title: 'PrivateMarker')
+      sign_in(reader)
+      choices = { draft_id: draft.id, step: 'subject' }
+      get disclosure_document_path(document),
+          params: { request_choice: choices, find: 'contractors' }
+      card = html.at_css('.document-more .document-card__title')['href']
+      all = html.at_css('.document-card--all a')['href']
+      expect(card).to eq(disclosure_document_path(related,
+                                                   request_choice: choices))
+      expect(all).to eq(disclosure_documents_path(body: northmoor.url_name,
+                                                  request_choice: choices))
+      [card, all].each do |path|
+        get path
+        expect(response.body).not_to include('PrivateMarker')
+        resume = html.at_css('#make-request-link')
+        expect(resume.text).to eq('Resume draft')
+        get resume['href']
+        expect(html.at_css('#subject')['value']).to eq('PrivateMarker')
+        expect(html.at_css('.request-to__name').text).to include(westfold.name)
+      end
+      expect(reader.draft_info_requests.reload.sole).to eq(draft)
     end
 
     it 'lists more published documents from the same authority, never a draft or another authority’s' do

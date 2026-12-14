@@ -54,8 +54,7 @@ module SearchHelpers
 
   # Build a Search::Results object with the given attributes
   def build_search_results(items: [], total: nil, page: 1, per_page: 25,
-                           spelling_correction: nil, words_to_highlight: [],
-                           has_normal_search_terms: false)
+                           spelling_correction: nil, words_to_highlight: [])
     total ||= items.size
     offset = (page - 1) * per_page
 
@@ -76,8 +75,7 @@ module SearchHelpers
       per_page: per_page,
       offset: offset,
       spelling_correction: spelling_correction,
-      words_to_highlight: words_to_highlight,
-      has_normal_search_terms: has_normal_search_terms
+      words_to_highlight: words_to_highlight
     )
   end
 

@@ -37,6 +37,27 @@ RSpec.describe Search::Adapters::Postgresql::Adapter, :search_index do
     expect(typeahead('TfL').first).to eq('Transport for London')
   end
 
+  it 'prefers the exact full name over a repeated prefix' do
+    body('Home Office')
+    body('Home Office Advisory Panel', short_name: 'Home Office Advice')
+    expect(typeahead('HOME OFFICE').first).to eq('Home Office')
+  end
+
+  it 'prefers a short name in the visitor’s language' do
+    office = body('Office for Local Information')
+    body('Icon Centre')
+    AlaveteliLocalization.with_locale(:es) do
+      office.update!(name: 'Oficina de Información', short_name: 'ICO')
+      expect(typeahead('ico').first).to eq(office.name)
+    end
+  end
+
+  it 'keeps an excluded exact match out of the results' do
+    body('Old Calendar Service', short_name: 'OCS', tag_string: 'defunct')
+    body('Ocs Court')
+    expect(typeahead('OCS')).to eq(['Ocs Court'])
+  end
+
   it 'matches the last word as a prefix, and drops one under three letters' do
     body('Ministry of Defence')
     expect(typeahead('ministry of def').first).to eq('Ministry of Defence')

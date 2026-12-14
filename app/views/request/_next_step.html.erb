@@ -3,7 +3,7 @@
 <% request = @info_request %>
 <% change_status = capture do %>
   <% if step.change_status? %>
-    <details class="next-step__status" id="describe_state_form_1"<%= ' open' if @update_status %>>
+    <details class="next-step__status" id="describe_state_form_1" <% if @update_status %>open<% end %>>
       <summary><span class="receipt__label"><%= _('Change status') %></span><span class="receipt__hint"><%= _('If what happened has changed') %></span></summary>
       <%= render partial: 'request/describe_state', locals: { id_suffix: '1' } %>
     </details>

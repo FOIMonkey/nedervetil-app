@@ -4,7 +4,7 @@
     the keyboard's place; without scripts the whole page comes back. %>
 <% checker = Deadlines::Checker.new(params[:received], params[:where]) %>
 <% shown = checker.asked? ? checker.received : Time.zone.today %>
-<details class="help-date" id="help-deadline" <%= 'open' if checker.asked? %>>
+<details class="help-date" id="help-deadline" <% if checker.asked? %>open<% end %>>
   <summary><%= _('Check the reply deadline') %></summary>
   <%= form_with url: "#{answer.path}#help-deadline", method: :get,
                 data: { controller: 'auto-submit',

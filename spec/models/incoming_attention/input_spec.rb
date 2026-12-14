@@ -96,6 +96,46 @@ RSpec.describe IncomingAttention::Input do
             'images_ignored' => 3)
     expect(input.to_json).not_to include('passport')
   end
+
+  it 'applies AI masks (blue rules and default masks) to filenames while keeping extensions' do
+    FactoryBot.create(:info_request_censor_rule, censorable: request,
+                                                 colour: 'blue',
+                                                 text: 'BLUEONLY',
+                                                 replacement: '[redacted]')
+    message = receive_mail(
+      'Here is an update with documents.',
+      filenames: ['jane@example.org BLUEONLY report.pdf',
+                  'jane@example.org',
+                  'Mobile 07700 900123 notes.txt',
+                  'jane@example.org.png']
+    )
+    input = described_class.build(message).request
+    expect(input['attachments']).to include('available' => true,
+                                            'images_ignored' => 1)
+    expect(input['attachments']['filenames']).
+      to contain_exactly('[email address] [redacted] report.pdf',
+                         '[email address]',
+                         '[mobile number] notes.txt')
+    expect(input.to_json).not_to include('jane@example.org', 'BLUEONLY',
+                                         '07700 900123')
+  end
+
+  it 'applies AI masks to Outcome::Input document names without losing readable extensions' do
+    FactoryBot.create(:info_request_censor_rule, censorable: request,
+                                                 colour: 'blue',
+                                                 text: 'BLUEONLY',
+                                                 replacement: '[redacted]')
+    text = 'Synthetic disclosure document text with enough characters to ' \
+           'pass the minimum extraction length check comfortably.'
+    message = AttachmentFixtures.deliver(
+      request,
+      [['jane@example.org BLUEONLY.txt', 'text/plain', text]]
+    )
+    built = IncomingAttention::Outcome::Input.build(message)
+    names = built.request['documents'].map { |doc| doc['name'] }
+    expect(names).to eq(['[email address] [redacted].txt'])
+    expect(built.request.to_json).not_to include('jane@example.org', 'BLUEONLY')
+  end
   # With the mail cell down. The note a page shows in place of a reply's
   # text must never be read as the reply.
   describe 'while the reply’s mail can’t be read' do

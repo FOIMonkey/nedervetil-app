@@ -32,10 +32,7 @@ RSpec.describe 'Lean notification summaries' do
         to include(NotificationMailer.new.new_response_url(message.info_request,
                                                            message))
     end
-    expect(body).
-      not_to include('input_fingerprint',
-                     'coverage_verified',
-                     'SnapshotChanged')
+    expect(body).not_to include('SnapshotChanged')
   end
 
   it 'shows existing human classification separately, as a plain reply' do

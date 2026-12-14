@@ -366,17 +366,6 @@ RSpec.describe InfoRequestEvent do
       event.destroy
       expect(InfoRequestEvent.where(id: event.id)).to be_empty
     end
-
-    it 'should destroy associated user_info_request_sent_alerts' do
-      user = FactoryBot.create(:user)
-      UserInfoRequestSentAlert.create(info_request_event_id: event.id,
-                                      alert_type: 'overdue_1',
-                                      user: user,
-                                      info_request: info_request)
-      event.destroy
-      expect(UserInfoRequestSentAlert.where(info_request_event_id: event.id)).
-        to be_empty
-    end
   end
 
   describe '#resets_due_dates?' do

@@ -101,7 +101,7 @@ RSpec.describe "When creating requests" do
       using_pro_session(user_session) do
         write_request_to(public_body)
         fill_in 'outgoing_message_letter', with: 'Please send the HTML test.'
-        click_button('Check and send')
+        click_button('Review request')
 
         expect(page).to have_content("Dear Test's <sup>html</sup> authority")
       end

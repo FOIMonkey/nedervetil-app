@@ -562,6 +562,16 @@ RSpec.describe 'The refusal checker', type: :request do
             to eq('Which type of public body did you write to?')
         end
       end
+
+      it 'is the plain checker for the owner when the request is hidden' do
+        info_request.update!(prominence: 'hidden',
+                             title: 'Hidden edited request title')
+        sign_in info_request.user
+        get '/help/refusals', params: from_request
+        expect(response.body).not_to include('Hidden edited request title')
+        expect(page.at_css('h2').text).
+          to eq('Which type of public body did you write to?')
+      end
     end
   end
 end

@@ -16,6 +16,16 @@ class ApplicationController < ActionController::Base
   # Signed-in mutations use CSRF tokens; signed-out pages set no cookies
   # (StripEmptySessions), so non-GET requests check same-origin Origin/Referer
   # via SigningIn#verify_signed_out_origin.
+  if respond_to?(:forgery_protection_verification_strategy=)
+    # Rails 8.2 needs the token fallback to render tokens in forms. Its
+    # browser-header check can succeed on its own, so also require the token.
+    self.forgery_protection_verification_strategy = :header_or_legacy_token
+
+    private def verified_request_for_forgery_protection?
+      super && any_authenticity_token_valid?
+    end
+  end
+
   protect_from_forgery if: :authenticated?, with: :exception
   before_action :verify_signed_out_origin, unless: :authenticated?
 

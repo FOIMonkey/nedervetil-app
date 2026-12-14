@@ -41,7 +41,7 @@ RSpec.describe Note, type: :model do
 
     it 'requires known style' do
       expect { note.style = 'invalid' }.
-        to raise_error(ArgumentError, "'invalid' is not a valid style")
+        to raise_error(ArgumentError, /\A'invalid' is not a valid style\b/)
     end
 
     it 'requires notable or notable_tag' do

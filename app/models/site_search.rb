@@ -11,8 +11,9 @@ class SiteSearch
     there into any all
   ].freeze
 
-  Group = Struct.new(:kind, :total, :items, keyword_init: true) do
-    def more? = total > items.size
+  Group = Struct.new(:kind, :total, :items, :capped, keyword_init: true) do
+    def more? = capped || total > items.size
+    def count_label = capped ? "#{total}+" : total
   end
 
   attr_reader :query
@@ -28,7 +29,8 @@ class SiteSearch
   end
 
   def found
-    groups.select { _1.total.positive? }
+    # A count can succeed even if the results query is then cancelled.
+    groups.select { _1.items.any? }
   end
 
   # Matches the authority A-Z query so "see all" shows the same count.
@@ -56,6 +58,22 @@ class SiteSearch
     end
   end
 
+  # On a miss, suggest at most two topic pages from the loaded catalogue.
+  # Keep partial matches separate from results and never repeat the search.
+  def related_topics
+    words = Topics::Lookup.words(query) - STOPWORDS
+    return group(:topics, [], 2) if words.empty?
+
+    terms = words.map(&:singularize).uniq
+    matches = Topics::Topic.all.filter_map do |topic|
+      text = Topics::Lookup.words("#{topic.title} #{topic.summary}")
+      score = (terms & text.map(&:singularize)).size
+      [topic, score] if score.positive?
+    end
+    matches.sort_by! { |topic, score| [-score, topic.title] }
+    group(:topics, matches.first(2).map(&:first), 2)
+  end
+
   # Matches help_find_controller.js filtering so "see all" returns the same set.
   def help
     @help ||= begin
@@ -78,7 +96,8 @@ class SiteSearch
     @documents ||=
       if query?
         Group.new(kind: :documents, total: documents_search.total,
-                  items: documents_search.results)
+                  items: documents_search.results,
+                  capped: documents_search.total_capped?)
       else
         group(:documents, [], SHOWN_DOCUMENTS)
       end

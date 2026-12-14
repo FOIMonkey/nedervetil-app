@@ -8,9 +8,18 @@ class PendingRequestDraft < ApplicationRecord
   belongs_to :draft_info_request, optional: true
   encrypts :payload
 
+  MAX_TITLE_BYTES = 1_000
+  MAX_BODY_BYTES = 100_000
+
+  def self.oversized_field(title:, body:)
+    return :title if title.is_a?(String) && title.bytesize > MAX_TITLE_BYTES
+
+    :body if body.is_a?(String) && body.bytesize > MAX_BODY_BYTES
+  end
+
   def self.capture(session, title:, body:, public_body_id:)
     return unless title.is_a?(String) && body.is_a?(String)
-    return if title.bytesize > 1000 || body.bytesize > 100_000
+    return if oversized_field(title: title, body: body)
 
     authority = public_body_id.to_s
     return unless authority.match?(/\A[1-9]\d{0,18}\z/)

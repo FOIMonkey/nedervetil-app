@@ -5,7 +5,8 @@ class InfoRequestBatchMetrics
   include DownloadHelper
 
   include Rails.application.routes.url_helpers
-  default_url_options[:host] = AlaveteliConfiguration.domain
+  self.default_url_options =
+    default_url_options.merge(host: AlaveteliConfiguration.domain)
 
   attr_reader :info_request_batch, :ability
 

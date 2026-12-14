@@ -685,6 +685,7 @@ Rails.application.routes.draw do
   namespace :alaveteli_pro, path: 'pro' do
     get :dashboard, to: 'dashboard#index'
     resources :draft_info_requests, :only => [:destroy]
+    post 'info_requests/new', to: 'info_requests#new'
     resources :info_requests, only: [:new, :create, :index] do
       get :preview, on: :new # /info_request/new/preview
     end

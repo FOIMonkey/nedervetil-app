@@ -8,9 +8,6 @@ RSpec.describe IncomingAttention::Effective do
   it 'makes only a complete current bounded SKIP routine' do
     message = lean_response(request, 'SKIP')
     expect(described_class.decision(message).routine?).to eq(true)
-    expect(
-      IncomingAttention::Prediction.for_message(message).coverage_verified
-    ).to eq(false)
     expect(described_class.routine.where(id: message.id)).to exist
     expect(described_class.needs_attention.where(id: message.id)).not_to exist
     expect(request.reload.awaiting_description).to eq(true)
@@ -35,7 +32,6 @@ RSpec.describe IncomingAttention::Effective do
     message = lean_response(request, 'SKIP')
     row = IncomingAttention::Prediction.for_message(message)
     row.update!(eligible: true,
-                coverage_verified: false,
                 restrictions: %w[input_truncated truncation_quoted_history])
     expect(row).to be_truncated
     expect(row).not_to be_eligible
@@ -76,7 +72,7 @@ RSpec.describe IncomingAttention::Effective do
     expect(described_class.needs_attention.where(id: message.id)).to exist
     IncomingAttention::Prediction.for_message(
       message
-    ).update!(eligible: false, coverage_verified: false)
+    ).update!(eligible: false)
     expect(described_class.decision(message).label).
       to eq('Delivery support needed')
     expect(described_class.decision(message).needs_attention?).to eq(true)

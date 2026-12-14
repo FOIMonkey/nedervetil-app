@@ -211,6 +211,33 @@ RSpec.describe HasTagString::HasTagStringTag, 'taggable model' do
   end
 end
 
+RSpec.describe HasTagString::HasTagStringTag, 'tags on different models' do
+  # A request and an authority that share an id.
+  let(:id) { 900_042 }
+  let(:info_request) { FactoryBot.create(:info_request, id: id) }
+  let(:public_body) { FactoryBot.create(:public_body, id: id) }
+
+  it 'lets a request and an authority with the same id carry the same ' \
+     'name:value tag' do
+    expect(info_request.id).to eq(public_body.id)
+
+    info_request.tag_string = 'source:feed'
+    public_body.tag_string = 'source:feed'
+
+    expect(info_request.reload.tag_string).to eq('source:feed')
+    expect(public_body.reload.tag_string).to eq('source:feed')
+  end
+
+  it 'refuses the same name:value tag twice on one record' do
+    public_body.tag_string = 'source:feed'
+
+    expect do
+      described_class.create!(model_type: 'PublicBody', model_id: id,
+                              name: 'source', value: 'feed')
+    end.to raise_error(ActiveRecord::RecordNotUnique)
+  end
+end
+
 RSpec.describe HasTagString::HasTagStringTag, " when fiddling with tag strings" do
   it "should be able to make a new tag and save it" do
     @tag = HasTagString::HasTagStringTag.new

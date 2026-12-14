@@ -3,6 +3,7 @@
 @use "responsive/utils" as *;
 @use "responsive/features/tokens" as *;
 @use "responsive/features/buttons" as *;
+@use "responsive/features/header_options" as header;
 
 
 // Kept as a mixin so scoped admin uses preserve parent-selector semantics.
@@ -27,8 +28,10 @@
 
 // A page with its own search in the band hides the masthead's, so there is
 // one search box per screen.
-.has-page-search .navigation_search {
-  display: none;
+@if header.$search-form {
+  .has-page-search .navigation_search {
+    display: none;
+  }
 }
 
 // Full-bleed band using border-image to avoid horizontal overflow.
@@ -156,9 +159,11 @@
   min-height: 2.75rem;
 }
 
-.navigation_search_form input[type="search"],
-.navigation_search_form button {
-  min-height: 2.75rem;
+@if header.$search-form {
+  .navigation_search_form input[type="search"],
+  .navigation_search_form button {
+    min-height: 2.75rem;
+  }
 }
 
 .account-link {

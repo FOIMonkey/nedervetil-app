@@ -25,6 +25,13 @@
     <%= f.label :log_url, 'Disclosure log', class: 'control-label' %>
     <div class="controls"><%= f.url_field :log_url, class: 'span6' %></div>
   </div>
+  <% if @release.persisted? %>
+    <div class="control-group">
+      <span class="control-label">Search keywords</span>
+      <div class="controls"><%= @release.keywords.presence || 'None' %></div>
+    </div>
+    <p>Saving removes imported search keywords. Future imports keep your title and date and leave the keywords blank.</p>
+  <% end %>
   <div class="form-actions">
     <%= f.submit 'Save', class: 'btn btn-primary' %>
     <%= link_to 'Cancel', admin_external_releases_path, class: 'btn' %>

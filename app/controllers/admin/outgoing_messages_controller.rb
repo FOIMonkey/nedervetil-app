@@ -27,13 +27,7 @@ class Admin::OutgoingMessagesController < AdminController
   end
 
   def destroy
-    if !@is_initial_message && @outgoing_message.destroy
-      @outgoing_message.info_request.log_event(
-        'destroy_outgoing',
-        editor: admin_current_user,
-        deleted_outgoing_message_id: @outgoing_message.id
-      )
-
+    if !@is_initial_message && destroy_and_log
       flash[:notice] = 'Outgoing message successfully destroyed.'
       redirect_to admin_request_url(@outgoing_message.info_request)
     else
@@ -93,6 +87,18 @@ class Admin::OutgoingMessagesController < AdminController
   end
 
   private
+
+  def destroy_and_log
+    OutgoingMessage.transaction(requires_new: true) do
+      raise ActiveRecord::Rollback unless @outgoing_message.destroy
+
+      @info_request.log_event(
+        'destroy_outgoing',
+        editor: admin_current_user,
+        deleted_outgoing_message_id: @outgoing_message.id
+      )
+    end
+  end
 
   # Newest first, as the admin lists of events and imports are. A search has
   # an order of its own.

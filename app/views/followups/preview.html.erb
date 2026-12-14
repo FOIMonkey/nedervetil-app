@@ -24,7 +24,14 @@
 
         <div class="correspondence_text">
           <p><%= @outgoing_message.get_body_for_html_display %></p>
-          <%= o.hidden_field(:body) %>
+          <% if @review_more %>
+            <%= hidden_field_tag :review_reason, params[:review_reason] %>
+            <%= hidden_field_tag :review_more, @review_more %>
+          <% elsif @followup_letter %>
+            <%= hidden_field_tag 'outgoing_message[letter]', @followup_letter %>
+          <% else %>
+            <%= o.hidden_field(:body) %>
+          <% end %>
         </div>
 
         <p class="event_actions"></p>

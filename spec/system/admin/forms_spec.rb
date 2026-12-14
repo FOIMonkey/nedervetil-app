@@ -72,6 +72,20 @@ RSpec.describe 'Admin form helpers', js: true do
         expect(page).to have_css('.note--rich_body', visible: :visible)
       end
     end
+
+    it 'saves what is typed into the rich text editor' do
+      body = FactoryBot.create(:public_body)
+      using_session(login(admin)) do
+        visit new_admin_note_path(notable_id: body.id,
+                                  notable_type: 'PublicBody')
+        select Note.style_labels.key('red').to_s, from: 'Style'
+        expect(page).to have_css('trix-toolbar button[data-trix-attribute]')
+        find('trix-editor').click.send_keys('Closed on Fridays')
+        click_button 'Create'
+        expect(page).to have_content('Note successfully created')
+      end
+      expect(Note.last.rich_body.to_plain_text).to eq('Closed on Fridays')
+    end
   end
 
   describe 'censor rules' do

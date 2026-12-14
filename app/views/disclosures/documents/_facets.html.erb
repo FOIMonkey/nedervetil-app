@@ -14,7 +14,7 @@
       <ul class="documents-facet__list">
         <% choices.each do |value, label| %>
           <li class="documents-facet__item">
-            <label><input type="radio" name="<%= key %>" value="<%= value %>"<%= ' checked' if value == current %>> <span><%= label %></span></label>
+            <label><input type="radio" name="<%= key %>" value="<%= value %>" <% if value == current %>checked<% end %>> <span><%= label %></span></label>
           </li>
         <% end %>
       </ul>

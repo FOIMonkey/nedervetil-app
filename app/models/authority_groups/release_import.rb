@@ -41,12 +41,19 @@ module AuthorityGroups
     end
 
     def save_rows(result)
-      upsert(result.rows)
+      upsert(result.rows, result.notes.fetch(:keyword_column))
       ReleaseSearch.clear_facet_cache!
       { added: result.new_count, updated: result.existing_count }
     end
 
-    def upsert(rows)
+    def upsert(rows, keyword_column)
+      # A legacy file omits this column entirely. An explicit blank in a new
+      # export withdraws the old terms. Never undo an admin correction.
+      keywords = if keyword_column
+                   'EXCLUDED.keywords'
+                 else
+                   'external_releases.keywords'
+                 end
       now = Time.current
       rows.each_slice(AuthorityFeeds::BATCH) do |slice|
         ExternalRelease.upsert_all(
@@ -56,7 +63,9 @@ module AuthorityGroups
               url: row.url,
               url_key: row.url_key,
               released_on: row.released_on,
+              date_source: row.date_source,
               log_url: row.log_url,
+              keywords: row.keywords,
               external_release_import_id: id,
               created_at: now,
               updated_at: now }
@@ -67,6 +76,9 @@ module AuthorityGroups
             released_on = CASE WHEN external_releases.edited_at IS NULL THEN EXCLUDED.released_on
                                ELSE external_releases.released_on END,
             log_url = COALESCE(EXCLUDED.log_url, external_releases.log_url),
+            date_source = CASE WHEN external_releases.edited_at IS NULL THEN EXCLUDED.date_source
+                               ELSE external_releases.date_source END,
+            keywords = CASE WHEN external_releases.edited_at IS NULL THEN #{keywords} END,
             updated_at = EXCLUDED.updated_at
           SQL
         )

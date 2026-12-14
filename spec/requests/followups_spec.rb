@@ -89,17 +89,15 @@ RSpec.describe 'Follow ups', type: :request do
     end
 
     it 'does not ask a visitor to sign in to send a follow up' do
-      post_redirects = PostRedirect.count
-      get new_path(info_request, message_id)
+      expect { get new_path(info_request, message_id) }.
+        not_to change(AuthenticationReturn, :count)
       expect(response).to have_http_status(:not_found)
-      expect(PostRedirect.count).to eq(post_redirects)
     end
 
     it 'does not ask a visitor to sign in to send a reply' do
-      post_redirects = PostRedirect.count
-      get new_path(info_request)
+      expect { get new_path(info_request) }.
+        not_to change(AuthenticationReturn, :count)
       expect(response).to have_http_status(:not_found)
-      expect(PostRedirect.count).to eq(post_redirects)
     end
 
     context 'logged in as the request owner' do
@@ -199,6 +197,76 @@ RSpec.describe 'Follow ups', type: :request do
         get new_path(info_request)
         expect(response).to have_http_status(:ok)
         expect(given).to contain_exactly(an_instance_of(RefusalAdvice))
+      end
+    end
+  end
+
+  describe 'the character limit' do
+    include_context 'with request limits on'
+
+    let(:letter) { ("Café 🚍 9.\n" * 999) + 'Park 2025.' }
+
+    before do
+      sign_in request_user
+      info_request
+    end
+
+    [false, true].each do |review|
+      it "allows 10,000 editable characters and rejects one more (review: #{review})" do
+        fields = { what_doing: 'normal_sort', letter: letter + '🚍' }
+        data = { outgoing_message: fields, incoming_message_id: message_id }
+        data[:internal_review] = 1 if review
+        expect do
+          post create_path(info_request), params: data
+        end.not_to change(RequestLimits::Send, :count)
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(error_messages.join).to include('1 character over', '10,000')
+        expect(page.at_css('#outgoing_message_letter').text.strip).
+          to eq(letter + '🚍')
+        expect(info_request.outgoing_messages.followup).to be_empty
+        expect(ActionMailer::Base.deliveries).to be_empty
+
+        fields[:letter] = letter.gsub("\n", "\r\n")
+        expect do
+          post create_path(info_request), params: data
+        end.to change(RequestLimits::Send, :count).by(1)
+        expect(response).to be_redirect
+        expect(info_request.outgoing_messages.followup.sole.body).
+          to include(letter)
+      end
+    end
+
+    it 'keeps the editable portion through preview' do
+      post preview_path(info_request), params: {
+        outgoing_message: { letter: letter, what_doing: 'normal_sort' }
+      }
+      expect(response).to have_http_status(:ok)
+      preview = page.at_css('form#preview_form')
+      expect(preview.at_css('[name="outgoing_message[letter]"]')['value']).
+        to eq(letter)
+      expect(preview.at_css('[name="outgoing_message[body]"]')).to be_nil
+      post create_path(info_request), params: {
+        outgoing_message: { letter: letter, what_doing: 'normal_sort' }
+      }
+      expect(response).to be_redirect
+      expect(info_request.outgoing_messages.followup.sole.body).
+        to include(letter)
+    end
+
+    [:preview_path, :create_path].each do |route|
+      it "also checks and restores a whole-letter post to #{route}" do
+        # Use production parameter filtering. The client cannot nominate a
+        # shorter field to count instead of the letter being sent.
+        allow(ActionController::Parameters).
+          to receive(:action_on_unpermitted_parameters).and_return(false)
+        post public_send(route, info_request), params: {
+          outgoing_message: { body: letter + 'AB', what_doing: 'normal_sort',
+                              editable_body: 'Short value' }
+        }
+        expect(response).to have_http_status(:unprocessable_content)
+        expect(error_messages.join).to include('2 characters over')
+        expect(followup_form.at_css('textarea').text.strip).to eq(letter + 'AB')
+        expect(info_request.outgoing_messages.followup).to be_empty
       end
     end
   end

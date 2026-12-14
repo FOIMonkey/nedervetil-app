@@ -233,6 +233,52 @@
     {
       "warning_type": "SQL Injection",
       "warning_code": 0,
+      "fingerprint": "fa06bc25ca5d90272afb262666af15573f3f045d4f785503500e1bda7bcf47d9",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/disclosures/search.rb",
+      "line": 463,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "Arel.sql(\"row_number() OVER (ORDER BY #{order_sql}) AS position\")",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Disclosures::Search",
+        "method": "bounded_ids"
+      },
+      "user_input": "order_sql",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "False positive: order_sql interpolates only fixed column names, a sanitize_sql_array-escaped tsquery expression, and probe.to_sql from a sanitized relation, never raw request input."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
+      "fingerprint": "a6f514bc36d18a2d9e384a03509188d8adc7232289fe7014bb407866e48d187d",
+      "check_name": "SQL",
+      "message": "Possible SQL injection",
+      "file": "app/models/disclosures/search_entry.rb",
+      "line": 25,
+      "link": "https://brakemanscanner.org/docs/warning_types/sql_injection/",
+      "code": "connection.select_values(\"(#{Document.listed.select(\"disclosure_documents.id\").to_sql} EXCEPT SELECT document_id FROM disclosure_search_entries)\\nUNION\\n(SELECT document_id FROM disclosure_search_entries EXCEPT #{Document.listed.select(\"disclosure_documents.id\").to_sql})\\nUNION\\nSELECT entries.document_id\\nFROM disclosure_search_entries entries\\nJOIN disclosure_documents documents ON documents.id = entries.document_id\\nWHERE (entries.public_body_id, entries.kind, entries.format,\\n       entries.date_sort, entries.released_sort, entries.published_at,\\n       entries.head_tsv)\\n      IS DISTINCT FROM\\n      (documents.public_body_id, documents.kind, documents.format,\\n       #{Search::DATE_SQL.gsub(\"disclosure_documents\", \"documents\")},\\n       #{Search::RELEASED_SQL.gsub(\"disclosure_documents\", \"documents\")},\\n       documents.published_at, documents.search_vector)\\n\".squish)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "Disclosures::SearchEntry",
+        "method": "Disclosures::SearchEntry.drifted_ids"
+      },
+      "user_input": "Search::DATE_SQL.gsub(\"disclosure_documents\", \"documents\")",
+      "confidence": "Medium",
+      "cwe_id": [
+        89
+      ],
+      "note": "False positive: drifted_ids interpolates only Document.listed.select('disclosure_documents.id').to_sql and the frozen Search::DATE_SQL and Search::RELEASED_SQL constants, never request input."
+    },
+    {
+      "warning_type": "SQL Injection",
+      "warning_code": 0,
       "fingerprint": "2067e6b03a9e5ce1ae4ceb6c88a40002a9fbca5c835ded2d40951c41ccf8c724",
       "check_name": "SQL",
       "message": "Possible SQL injection",

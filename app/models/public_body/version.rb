@@ -23,6 +23,8 @@
 # after each save that changed the body.
 class PublicBody::Version < ApplicationRecord
   self.table_name = 'public_body_versions'
+  # Pending column drop.
+  self.ignored_columns += %w[charity_number]
 
   belongs_to :public_body, inverse_of: :versions
 

@@ -2,6 +2,7 @@
 <% form_path = local_assigns.fetch(:path, external_releases_path) %>
 <% extra_fields = local_assigns.fetch(:extra, {}) %>
 <%= form_tag form_path, method: :get, class: 'documents-facets', enforce_utf8: false do %>
+  <%= request_journey_hidden_fields(draft_only: true) %>
   <% extra_fields.each do |key, value| %>
     <input type="hidden" name="<%= key %>" value="<%= value %>">
   <% end %>

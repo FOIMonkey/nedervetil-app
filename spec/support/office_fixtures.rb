@@ -146,9 +146,10 @@ module OfficeFixtures
   # A workbook of one sheet unless sheets says otherwise ({ name => xml }).
   # states: { sheet number => 'hidden' or 'veryHidden' }.
   def workbook(sheets: nil, parts: {}, workbook_rels: [], sheet_rels: {},
-               workbook_extra: '', core: CORE, defaults: {}, states: {})
+               workbook_extra: '', core: CORE, defaults: {}, states: {},
+               main_type: "#{CT}spreadsheetml.sheet.main+xml")
     sheets ||= { 'xl/worksheets/sheet1.xml' => sheet_xml }
-    overrides = { 'xl/workbook.xml' => "#{CT}spreadsheetml.sheet.main+xml" }
+    overrides = { 'xl/workbook.xml' => main_type }
     sheets.each_key do |name|
       overrides[name] = "#{CT}spreadsheetml.worksheet+xml"
     end

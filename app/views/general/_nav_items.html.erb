@@ -1,17 +1,20 @@
+<% section = main_nav_section %>
 <% if @user %>
-  <li><%= link_to _('Make request'), make_request_path, id: 'make-request-link' %></li>
+  <li><%= link_to nav_label(_('Make request')), make_request_path, id: 'make-request-link' %></li>
 <% end %>
-<li class="<%= 'selected' if controller?('topics/topics') %>"><%= link_to _('Topics'), topics_path %></li>
-<li class="<%= 'selected' if controller?('disclosures/documents', 'disclosures/versions', 'authority_groups/releases', 'authority_groups/release_reports') %>">
-  <%= link_to _('Documents'), disclosure_documents_path %>
+<li class="<%= 'selected' if section == :topics %>">
+  <%= link_to nav_label(_('Topics')), topics_path, 'aria-current': ('true' if section == :topics) %>
 </li>
-<li class="<%= 'selected' if controller?('public_body', 'authority_groups/groups') %>">
-  <%= link_to _('Authorities'), authority_groups_path %>
+<li class="<%= 'selected' if section == :documents %>">
+  <%= link_to nav_label(_('Documents')), disclosure_documents_path, 'aria-current': ('true' if section == :documents) %>
 </li>
-<li class="<%= 'selected' if controller?('help', 'help_site') %>">
+<li class="<%= 'selected' if section == :authorities %>">
+  <%= link_to nav_label(_('Authorities')), authority_groups_path, 'aria-current': ('true' if section == :authorities) %>
+</li>
+<li class="<%= 'selected' if section == :help %>">
   <% if HelpSite.pack? %>
-    <%= link_to _('Help'), help_home_path %>
+    <%= link_to nav_label(_('Help')), help_home_path, 'aria-current': ('true' if section == :help) %>
   <% else %>
-    <%= link_to _('About'), help_about_path %>
+    <%= link_to nav_label(_('About')), help_about_path, 'aria-current': ('true' if section == :help) %>
   <% end %>
 </li>

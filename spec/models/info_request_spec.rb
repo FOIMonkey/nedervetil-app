@@ -1208,15 +1208,6 @@ RSpec.describe InfoRequest do
       info_request.destroy
       expect(MailServerLog.where(info_request_id: info_request.id)).to be_empty
     end
-
-    it 'destroys associated user_info_request_sent_alerts' do
-      UserInfoRequestSentAlert.create(info_request: info_request,
-                                      user: info_request.user,
-                                      alert_type: 'overdue_1')
-      info_request.destroy
-      expect(UserInfoRequestSentAlert.where(info_request_id: info_request.id)).
-        to be_empty
-    end
   end
 
   describe '#expire' do

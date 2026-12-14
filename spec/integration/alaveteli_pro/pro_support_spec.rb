@@ -290,11 +290,11 @@ RSpec.describe 'Pro support', feature: :alaveteli_pro do
 
     it 'hides the private ZIP login reason from anonymous and other-account callers' do
       expect { get download_entire_request_path(info_request.url_title) }.
-        not_to change(PostRedirect, :count)
+        not_to change(AuthenticationReturn, :count)
       expect_hidden_metadata(supplied_slug: true)
       sign_in(other_user)
       expect { get download_entire_request_path(info_request.url_title) }.
-        not_to change(PostRedirect, :count)
+        not_to change(AuthenticationReturn, :count)
       expect_hidden_metadata(supplied_slug: true)
     end
 
@@ -304,7 +304,7 @@ RSpec.describe 'Pro support', feature: :alaveteli_pro do
       events = [incoming_event, outgoing_event, generic_event]
       events.each do |event|
         expect { get info_request_event_path(event.id) }.
-          not_to change(PostRedirect, :count)
+          not_to change(AuthenticationReturn, :count)
         expect_hidden_metadata
       end
       sign_in(other_user)

@@ -5,13 +5,19 @@ module AuthorityGroups
       body: %w[body url_name], gss_code: %w[gss_code gss],
       authority: %w[authority authority_name], title: %w[title],
       url: %w[url link], published_date: %w[released_on published_date date],
-      received_date: %w[received_date], log_url: %w[log_url]
+      received_date: %w[received_date], log_url: %w[log_url],
+      keywords: %w[keywords]
     }.freeze
 
     Row = Struct.new(:line, :public_body_id, :title, :url, :url_key,
-                     :released_on, :log_url, keyword_init: true)
+                     :released_on, :date_source, :log_url, :keywords,
+                     keyword_init: true)
 
     private
+
+    def columns_for(headers)
+      super.tap { |columns| @keyword_column = columns[:keywords].present? }
+    end
 
     def required
       %i[title url published_date]
@@ -32,7 +38,8 @@ module AuthorityGroups
       end
       AuthorityFeeds::Result.new(rows: rows.values, problems: problems,
                                  existing_count: existing_count(rows.keys),
-                                 unmatched: [], notes: {})
+                                 unmatched: [],
+                                 notes: { keyword_column: @keyword_column })
     end
 
     def row_for(record, line, bodies, problems)
@@ -40,8 +47,8 @@ module AuthorityGroups
                             record[:authority])
       title = record[:title]&.squish&.truncate(AuthorityFeeds::TITLE_MAX)
       url = ExternalRelease.normalise_url(record[:url])
-      released_on = date(record[:published_date]) ||
-                    date(record[:received_date])
+      published = date(record[:published_date])
+      released_on = published || date(record[:received_date])
       problem =
         if body_id.nil?
           'No authority matches.'
@@ -63,7 +70,17 @@ module AuthorityGroups
               url: url,
               url_key: ExternalRelease.url_key(url),
               released_on: released_on,
-              log_url: ExternalRelease.normalise_url(record[:log_url]))
+              date_source: published ? 'published' : 'received',
+              log_url: ExternalRelease.normalise_url(record[:log_url]),
+              keywords: normalise_keywords(record[:keywords]))
+    end
+
+    def normalise_keywords(value)
+      text = value.to_s.squish.presence
+      return nil unless text
+
+      text.truncate(ExternalRelease::KEYWORDS_MAX,
+                    separator: ' ', omission: '').presence
     end
 
     def existing_count(keys)

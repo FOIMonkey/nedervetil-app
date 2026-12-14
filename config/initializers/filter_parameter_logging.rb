@@ -7,5 +7,6 @@
 # and behaviors.
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp,
-  :ssn, :cvv, :cvc, :draft_claim, :text, :body
+  :ssn, :cvv, :cvc, :draft_claim, :text, :body, :subject, :question, :letter,
+  'info_request.title', :external_release_report
 ]

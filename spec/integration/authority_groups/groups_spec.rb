@@ -142,7 +142,7 @@ RSpec.describe 'Authority groups' do
       expect(response.body).not_to include("/documents/#{draft.public_id}",
                                            'Northern Council', 'Hidden release')
       expect(page.at_css('.group-page__external')['rel']).
-        to eq('nofollow noopener')
+        to eq('nofollow noopener noreferrer')
 
       get '/groups/south_east/authorities'
       expect(page.css('.members__list a').map(&:text)).

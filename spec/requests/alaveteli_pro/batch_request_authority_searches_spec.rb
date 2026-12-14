@@ -2,7 +2,10 @@ require 'spec_helper'
 
 RSpec.describe 'Batch request authority searches', type: :request do
   let(:pro_user) { FactoryBot.create(:pro_user) }
-  let(:page) { Nokogiri::HTML(response.body) }
+
+  def page
+    Nokogiri::HTML(response.body)
+  end
 
   def result_names
     page.css('.js-batch-authority-search-results-list-item ' \
@@ -103,6 +106,27 @@ RSpec.describe 'Batch request authority searches', type: :request do
         )
         expect(response).to have_http_status(:not_found)
       end
+    end
+
+    it 'keeps exact initials on page one ahead of shorter prefixes', :search_index do
+      ico = FactoryBot.create(:public_body,
+                              name: "Information Commissioner's Office",
+                              short_name: 'ICO')
+      25.times { |i| FactoryBot.create(:public_body, name: "Icon Centre #{i}") }
+
+      get alaveteli_pro_batch_request_authority_searches_path(
+        authority_query: ' ico '
+      )
+      first_page = result_names
+      expect(first_page.size).to eq(25)
+      expect(first_page.first).to eq(ico.name)
+
+      get alaveteli_pro_batch_request_authority_searches_path(
+        authority_query: ' ico ', page: 2
+      )
+      second_page = result_names
+      expect(second_page.size).to eq(1)
+      expect(second_page & first_page).to be_empty
     end
 
     context 'when more were found than fit on a page' do

@@ -73,9 +73,6 @@ class InfoRequestEvent < ApplicationRecord
   has_one :request_classification,
           inverse_of: :info_request_event
 
-  has_many :user_info_request_sent_alerts,
-           inverse_of: :info_request_event,
-           dependent: :destroy
   has_many :notifications,
            inverse_of: :info_request_event,
            dependent: :destroy

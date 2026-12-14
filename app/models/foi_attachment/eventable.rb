@@ -7,13 +7,15 @@ module FoiAttachment::Eventable
   end
 
   def update_and_log_event(event: {}, **params)
-    return false unless update(params)
+    update_and_log_event!(event: event, **params)
+  rescue ActiveRecord::RecordInvalid => error
+    raise unless error.record.equal?(self)
 
-    log_prominence_event(event)
+    false
   end
 
   def update_and_log_event!(event: {}, **params)
-    transaction do
+    transaction(requires_new: true) do
       update!(params)
       log_prominence_event(event)
     end

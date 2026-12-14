@@ -29,7 +29,7 @@
       <% @releases.each do |release| %>
         <tr class="<%= 'muted' if release.hidden? %>">
           <td><%= release.released_on.iso8601 %></td>
-          <td><%= link_to release.title, release.url, rel: 'nofollow noopener' %></td>
+          <td><%= link_to release.title, release.url, rel: 'nofollow noopener noreferrer' %></td>
           <td><%= link_to release.public_body.name, admin_external_releases_path(body: release.public_body.url_name) %></td>
           <td>
             <% if release.hidden? %>

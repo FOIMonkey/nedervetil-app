@@ -35,6 +35,6 @@
   </div>
 <% end %>
 
-<% if request_journey_pro? %>
+<% if request_journey_pro? && request_journey_draft_params.empty? %>
   <p class="search-request"><%= link_to _('Make request'), make_request_path %></p>
 <% end %>

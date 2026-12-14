@@ -233,15 +233,6 @@ module Disclosures
       end
     end
 
-    def unreadable_pages(version)
-      version.pages.
-        select { |page| page.kind == 'image' && page.text_source == 'none' }
-    end
-
-    def needles_for(user)
-      rules_for(user).map { |pattern, what, _kind| [pattern, what] }
-    end
-
     def rules_for(user)
       rules(names_of(user), user.email)
     end

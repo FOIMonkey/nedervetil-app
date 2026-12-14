@@ -105,10 +105,7 @@ RSpec.describe 'Prediction on the existing correspondence page' do
       page.at_css("#incoming-#{row.incoming_message_id}")['data-routine-update']
     ).to eq('true')
     expect(response.body).
-      not_to include('input_fingerprint',
-                     'Prediction scores',
-                     'SKIP',
-                     'coverage_verified')
+      not_to include('Prediction scores', 'SKIP')
     expect(response.body).to include('SYNTHETIC PRIVATE DISPLAY BODY')
     expect(@transport_calls.size).to eq(1)
   end
@@ -131,7 +128,7 @@ RSpec.describe 'Prediction on the existing correspondence page' do
       page.at_css("#incoming-#{row.incoming_message_id}")['data-routine-update']
     ).to eq('false')
     expect(response.body).
-      not_to include('Prediction scores', 'input_fingerprint')
+      not_to include('Prediction scores')
   end
 
   # A suspended requester may not change the status, so has no choice to
@@ -162,7 +159,7 @@ RSpec.describe 'Prediction on the existing correspondence page' do
       page.at_css("#incoming-#{row.incoming_message_id}")['data-routine-update']
     ).to eq('false')
     expect(response.body).to include('SYNTHETIC PRIVATE DISPLAY BODY')
-    expect(response.body).not_to include('input_fingerprint', 'input_truncated')
+    expect(response.body).not_to include('input_truncated')
   end
 
   it 'keeps pending and failed correspondence readable without technical status or errors' do
@@ -191,7 +188,7 @@ RSpec.describe 'Prediction on the existing correspondence page' do
       expect(response).not_to have_http_status(:ok)
       expect(page.css('.incoming-reply-type')).to be_empty
       expect(response.body).
-        not_to include('input_fingerprint', 'SYNTHETIC PRIVATE DISPLAY BODY')
+        not_to include('SYNTHETIC PRIVATE DISPLAY BODY')
     end
   end
 
@@ -203,7 +200,7 @@ RSpec.describe 'Prediction on the existing correspondence page' do
     expect(page.at_css('.incoming-reply-type').text).
       to include('Acknowledgement')
     expect(response.body).
-      not_to include('input_fingerprint', 'Prediction scores')
+      not_to include('Prediction scores')
   end
 
   it 'rechecks hidden-message and reassigned-request permissions' do
@@ -213,7 +210,7 @@ RSpec.describe 'Prediction on the existing correspondence page' do
     message.update!(prominence: 'hidden')
     get "/request/#{info_request.url_title}"
     expect(response.body).
-      not_to include('SYNTHETIC PRIVATE DISPLAY BODY', 'input_fingerprint')
+      not_to include('SYNTHETIC PRIVATE DISPLAY BODY')
     expect(page.css('.incoming-reply-type')).to be_empty
     info_request.update_columns(user_id: synthetic_user.id)
     get "/request/#{info_request.url_title}"

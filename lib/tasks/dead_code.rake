@@ -71,7 +71,7 @@ namespace :dead_code do
 
   desc 'Methods whose name appears nowhere but their own definition'
   task :methods do
-    files = read.call(app_globs + %w[spec/**/*.rb])
+    files = read.call(app_globs + %w[gems/*/lib/**/*])
     counts = Hash.new(0)
     definitions = Hash.new(0)
     files.each_value do |text|

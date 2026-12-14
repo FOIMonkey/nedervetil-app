@@ -129,15 +129,48 @@ RSpec.describe 'A connected request journey', feature: :alaveteli_pro do
                                              url: 'https://example.invalid/shetland',
                                              released_on: Date.new(2026, 1, 1))
     sign_in(owner)
-    get new_alaveteli_pro_info_request_path(public_body: council.url_name,
-                                            subject: 'Table tennis grants',
-                                            check: 1)
+    post new_alaveteli_pro_info_request_path, params: {
+      public_body: council.url_name, subject: 'Table tennis grants', check: 1
+    }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers['Cache-Control']).to eq('private, no-store')
+    expect(owner.draft_info_requests).to be_empty
+    expect(page.at_css('#subject')['value']).to eq('Table tennis grants')
+    expect(page.at_css('#subject_form [name="draft_id"]')).to be_nil
+    expect(page.css('a[href]').map { |a| CGI.unescape(a['href']) }.join).
+      not_to include('Table tennis grants')
     links = page.css('.request-suggestions a').map { |link| link['href'] }
-    expect(links.any? { |url| url.start_with?(disclosure_document_path(own)) }).
-      to be true
+    expect(links).to include(disclosure_document_path(own, anchor: 'page-1'),
+                             'https://example.invalid/cowes')
+    expect(links.join).not_to include(elsewhere.public_id, '/shetland')
+    expect(page.at_css('.request-suggestions__excerpt').text).
+      to include('£1200')
+    expect(response.body).not_to include('£9999', 'answers your question')
+  end
+
+  it 'saves edits to an existing draft and resumes it from a matching page' do
+    own = published('Table tennis grants 2025.')
+    sign_in(owner)
+    draft = owner.draft_info_requests.create!(public_body: council,
+                                              title: 'Sports',
+                                              body: 'My original request')
+    post new_alaveteli_pro_info_request_path, params: {
+      draft_id: draft.id, subject: 'Table tennis grants', check: 1
+    }
+    expect(response).to have_http_status(:see_other)
+    expect(CGI.unescape(response.location)).
+      not_to include('Table tennis grants')
+    follow_redirect!
+    expect(draft.reload.title).to eq('Table tennis grants')
+    expect(draft.body).to eq('My original request')
+    expect(page.text).not_to include('No draft saved')
+    links = page.css('.request-suggestions a').map { |link| link['href'] }
     local = links.find { |url| url.start_with?(disclosure_document_path(own)) }
     local_choices = Rack::Utils.parse_nested_query(URI.parse(local).query).fetch('request_choice')
-    expect(local_choices['subject']).to eq('Table tennis grants')
+    expect(local_choices['draft_id']).
+      to eq(owner.draft_info_requests.sole.id.to_s)
+    expect(local_choices).not_to have_key('subject')
+    expect(CGI.unescape(local)).not_to include('Table tennis grants', 'find=')
     expect(URI.parse(local).fragment).to eq('page-1')
     get local
     view = controller.view_context
@@ -145,14 +178,48 @@ RSpec.describe 'A connected request journey', feature: :alaveteli_pro do
     expect(reads { 3.times { view.make_request_path } }).to be_empty
     get view.make_request_path
     expect(page.at_css('#subject')['value']).to eq('Table tennis grants')
-    get new_alaveteli_pro_info_request_path(public_body: council.url_name,
-                                            subject: 'Table tennis grants',
-                                            check: 1)
-    expect(links).to include('https://example.invalid/cowes')
-    expect(links.join).not_to include(elsewhere.public_id, '/shetland')
-    expect(page.at_css('.request-suggestions__excerpt').text).
-      to include('£1200')
-    expect(response.body).not_to include('£9999', 'answers your question')
+  end
+
+  it 'explains keyword-only suggestions without listing imported terms' do
+    sign_in(owner)
+    AuthorityGroups::ExternalRelease.create!(
+      public_body: council, title: 'Annual report',
+      keywords: 'bridges spareword',
+      url: 'https://example.invalid/bridges', released_on: Date.current
+    )
+    post new_alaveteli_pro_info_request_path, params: {
+      public_body: council.url_name, subject: 'Bridges', check: 1
+    }
+    expect(response).to have_http_status(:ok)
+    expect(owner.draft_info_requests).to be_empty
+    expect(page.at_css('.request-suggestions').text).
+      to include('Annual report', 'Keyword match')
+    expect(response.body).not_to include('spareword')
+  end
+
+  it 'only returns the matches frame and preserves a topic question on Write' do
+    sign_in(owner)
+    question = 'How many parking tickets did you issue?'
+    choices = { public_body: other.url_name, subject: 'Parking tickets',
+                question: question }
+    post new_alaveteli_pro_info_request_path,
+         params: choices.merge(check: 1),
+         headers: { 'Turbo-Frame' => 'publication-check' }
+    expect(response).to have_http_status(:ok)
+    expect(response.headers['Cache-Control']).to eq('private, no-store')
+    expect(page.at_css('#publication-check .request-suggestions')).to be_present
+    expect(page.at_css('#subject_form')).to be_nil
+    expect(owner.draft_info_requests).to be_empty
+
+    post new_alaveteli_pro_info_request_path,
+         params: choices.merge(step: 'write')
+    expect(response).to have_http_status(:see_other)
+    expect(CGI.unescape(response.location)).
+      not_to include('Parking tickets', question)
+    draft = owner.draft_info_requests.reload.sole
+    expect(draft.body).to include(question)
+    expect(draft.title).to eq('Parking tickets')
+    expect(draft.public_body).to eq(other)
   end
 
   it 'shows the excerpt the catalogue shows: the best page, with table cells apart' do
@@ -198,6 +265,26 @@ RSpec.describe 'A connected request journey', feature: :alaveteli_pro do
       to be_empty
   end
 
+  it 'matches disclosure log releases via keywords on new requests and ranks title matches first' do
+    keyword_hit = AuthorityGroups::ExternalRelease.create!(
+      public_body: council,
+      title: 'PCN Statistics',
+      url: 'https://council.example.invalid/foi/pcn',
+      released_on: Date.new(2026, 9, 1),
+      keywords: 'parking penalty fines unpaid'
+    )
+    title_hit = AuthorityGroups::ExternalRelease.create!(
+      public_body: council,
+      title: 'Parking fines revenue',
+      url: 'https://council.example.invalid/foi/parking-fines',
+      released_on: Date.new(2025, 1, 1)
+    )
+
+    found = RequestJourney::Suggestions.new(council, 'Parking fines').releases
+    expect(found.map(&:title)).to eq([title_hit.title, keyword_hit.title])
+    expect(found.map(&:url)).to eq([title_hit.url, keyword_hit.url])
+  end
+
   it 'keeps wording and topic choices when changing steps, changing authority and reopening a draft' do
     sign_in(owner)
     context = { topic: 'streets', nation: 'england', holder: 'local_council' }
@@ -217,8 +304,9 @@ RSpec.describe 'A connected request journey', feature: :alaveteli_pro do
     draft = owner.draft_info_requests.last
     expect(draft.journey_context).
       to include('topic' => 'streets', 'nation' => 'england')
-    expect(page.at_css('input[name="subject"]')['value']).
-      to eq('Table tennis spending')
+    expect(page.at_css('input[name="subject"]')).to be_nil
+    expect(page.at_css('.request-flow__quiet').text).
+      to include('Table tennis spending')
     get new_alaveteli_pro_info_request_path(draft_id: draft.id,
                                             public_body: other.url_name,
                                             step: 'subject')

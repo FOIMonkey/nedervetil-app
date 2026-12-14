@@ -14,11 +14,11 @@
   <p>
     <label class="form_label" for="outgoing_message_body">
       <%= _('Your request') %></label>
-    <%= o.text_area :body, :rows => 20, :cols => 60 %>
+    <%= o.text_area :body, rows: 20, cols: 60, **request_letter_attributes(@outgoing_message) %>
   </p>
 <% end %>
 
-<%= render partial: 'new_message_text_length' %>
+<%= render partial: 'new_message_text_length', locals: { style_class: 'message-text-length' } %>
 
 <div class="form_button">
   <% if @batch %>

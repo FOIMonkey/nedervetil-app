@@ -12,9 +12,9 @@ module AttachmentManagement
     def self.enqueue_if_due(now: Time.current)
       return if stamp.exist? && stamp.mtime > now - 1.day
 
+      perform_later
       FileUtils.mkdir_p(AttachmentManagement.workspace)
       FileUtils.touch(stamp)
-      perform_later
     end
 
     def perform

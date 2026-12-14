@@ -15,6 +15,7 @@ module AuthorityGroups
     FACET_LIMIT = 30
     BODY_FACET_LIMIT = 15
     YEAR_RANGE = (1900..2100)
+    TIMEOUT = '3s'.freeze
     CACHE_KEY = 'external_releases/unfiltered_counts/v1'.freeze
     CACHE_TTL = 5.minutes
     HEADLINE = (
@@ -49,13 +50,29 @@ module AuthorityGroups
     end
 
     def total
-      @total ||= filtered? ? scope.count : unfiltered_counts[:total]
+      @total ||= if filtered?
+                   searching { scope.count } || 0
+                 else
+                   unfiltered_counts[:total]
+                 end
+    end
+
+    def too_broad?
+      total
+      results
+      timed_out?
+    end
+
+    def timed_out?
+      @too_broad == true
     end
 
     def results
-      @results ||= ordered(scope).
-        includes(public_body: :translations).
-        limit(per_page).offset((page - 1) * per_page).to_a
+      @results ||= searching do
+        ordered(scope).
+          includes(public_body: :translations).
+          limit(per_page).offset((page - 1) * per_page).to_a
+      end || []
     end
 
     def pages
@@ -65,7 +82,12 @@ module AuthorityGroups
     def highlighted_title(release)
       return release.title unless query?
 
-      headlines[release.id] || release.title
+      headlines.dig(release.id, :title) || release.title
+    end
+
+    # Disclose why the result is here, never the imported keyword list.
+    def keyword_match?(release)
+      query? && headlines.dig(release.id, :keyword) == true
     end
 
     def facet(key)
@@ -172,6 +194,8 @@ module AuthorityGroups
         else
           sql = <<~SQL.squish
             SELECT id,
+                   NOT (to_tsvector('english', title) @@
+                        websearch_to_tsquery('english', :q)) AS keyword,
                    ts_headline('english', title,
                                websearch_to_tsquery('english', :q),
                                :headline) AS headline
@@ -184,22 +208,23 @@ module AuthorityGroups
             )
           )
           rows.to_h do |row|
-            [row['id'], Disclosures::Search.highlight(row['headline'])]
+            title = Disclosures::Search.highlight(row['headline'])
+            [row['id'], { title: title, keyword: row['keyword'] }]
           end
         end
       end
     end
 
     def unfiltered_counts
-      @unfiltered_counts ||= Rails.cache.fetch(CACHE_KEY,
-                                               expires_in: CACHE_TTL) do
+      @unfiltered_counts ||= Rails.cache.fetch(
+        CACHE_KEY, expires_in: CACHE_TTL, skip_nil: true
+      ) do
         by_body = counts_by_body(except: :body)
-        {
-          total: by_body.values.sum,
-          by_body: by_body,
-          year: year_counts
-        }
-      end
+        years = year_counts
+        next if timed_out?
+
+        { total: by_body.values.sum, by_body: by_body, year: years }
+      end || { total: 0, by_body: {}, year: [] }
     end
 
     def unfiltered_facet(key)
@@ -225,7 +250,7 @@ module AuthorityGroups
       @counts_by_body ||= {}
       cache_key = filters.except(except)
       @counts_by_body[cache_key] ||=
-        scope(except: except).group(:public_body_id).count
+        searching { scope(except: except).group(:public_body_id).count } || {}
     end
 
     def body_counts_from(counted)
@@ -259,12 +284,29 @@ module AuthorityGroups
 
     def year_counts
       year_sql = 'EXTRACT(YEAR FROM external_releases.released_on)::int'
-      scope(except: :year).
-        group(Arel.sql(year_sql)).
-        count.
+      counted = searching do
+        scope(except: :year).group(Arel.sql(year_sql)).count
+      end || {}
+      counted.
         reject { |year, _| year.nil? }.
         sort_by { |year, _| -year }.
         map { |year, count| [year.to_s, year.to_s, count] }
+    end
+
+    # Match Disclosures::Search: 3s statement timeout and GIN-forced word
+    # queries so broad queries never stall a worker.
+    def searching
+      return if timed_out?
+
+      ExternalRelease.transaction(requires_new: true) do
+        connection = ExternalRelease.connection
+        connection.execute("SET LOCAL statement_timeout = '#{TIMEOUT}'")
+        connection.execute('SET LOCAL enable_seqscan = off') if query?
+        yield
+      end
+    rescue ActiveRecord::QueryCanceled
+      @too_broad = true
+      nil
     end
 
     def filter_tags(value)

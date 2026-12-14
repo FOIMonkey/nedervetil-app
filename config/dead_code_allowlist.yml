@@ -29,23 +29,36 @@ methods:
   ".+#prepare_.+": AttachmentManagement::RevisionsController sends "prepare_#{kind}"
   ".+#.+_expired": Notification sends "#{event_type}_expired"
   "app/models/info_request/state/calculator.rb#.+_states": the calculator sends "#{group}_states"
+  "app/helpers/date_time_helper.rb#simple_date_html": DateTimeHelper#simple_date sends "simple_date_#{opts[:format]}"
   "app/controllers/admin_controller.rb#handle_unverified_request": Rails CSRF hook
   "app/jobs/foi_attachment/mask_job.rb#rescue_with_handler": Active Job calls it for an error a run raises
   "app/controllers/concerns/signing_in.rb#form_authenticity_token": Rails CSRF hook
   "app/controllers/users/passwords_controller.rb#assert_reset_token_passed": Devise::PasswordsController callback
-  "app/models/authentication/failure_app.rb#store_location!": Devise::FailureApp hook
+  "app/mailers/authentication_mailer.rb#(confirmation_instructions|reset_password_instructions)": Devise mailer hooks
+  "app/models/authentication/failure_app.rb#(redirect_url|store_location!)": Devise::FailureApp hooks
   "app/models/user/authentication.rb#authenticatable_salt": Devise session hook (serialize_into_session)
   "app/models/topic_change.rb#readonly\\?": Active Record persistence hook
   "app/models/info_request_event.rb#initialize_copy": Ruby dup/clone hook
   "app/helpers/help_site_helper.rb#help_sign": optional theme helper for printable help guides
-  "app/helpers/pagination_helper.rb#rel_value": will_paginate LinkRenderer hook
+  "app/helpers/pagination_helper.rb#(rel_value|will_paginate_translate)": will_paginate LinkRenderer and translation hooks
+  "app/models/disclosures/search.rb#kind_total": sum of kind facet counts retained for future search totals
+  "app/models/foi_attachment/stored_file.rb#(replace_file!|stored_state)": StoredFile diagnostic state and spec blob-replacement helper
+  "app/models/incoming_message/attachments.rb#extract_attachments!": save-and-extract convenience wrapper used by factories and specs
   "app/models/incoming_message/parsing_lock.rb#.+": Active Record transaction callback hooks
+  "app/models/role.rb#admin_role": convenience lookup used in console and specs
+  "app/models/user.rb#(close_and_anonymise|remove_role)": console/admin-API convenience methods
+  "app/models/user.rb#flipper_id": Flipper / alaveteli_features actor identity hook
   "app/models/user/slug.rb#.+": friendly_id hooks
   "app/validators/not_nil_validator.rb#validate_each": ActiveModel::EachValidator hook
+  "lib/alaveteli_localization.rb#set_default_locale": locale setup helper used by spec_helper
+  "lib/alaveteli_mail_poller.rb#poll_for_incoming_loop": POP3 mail-poller entry point for deployments using PRODUCTION_MAILER_RETRIEVER_METHOD=pop
+  "lib/alaveteli_text_masker.rb#(add_mask|remove_mask|replace_mask|reset_masks!)": theme/initializer extension API for customising text masks
   "lib/configuration.rb#(method_missing|respond_to_missing\\?)": configuration readers
   "lib/core_ext/.+": overrides of Rails internals
   "lib/custom_cops/.+": RuboCop callbacks
+  "lib/database_collation.rb#reset!": clears collation cache between specs
   "lib/help_site.rb#(answer_at|matches\\?|block_quote)": HelpSite route constraint, Redcarpet renderer callback, and pack helper
+  "lib/user_spam_scorer.rb#register_custom_scoring_method": theme/initializer extension API for custom spam scoring rules
 
 routes:
   "help#action": /help/:template exists to build help_general_url; specific help routes and the theme's help_site serve the pages

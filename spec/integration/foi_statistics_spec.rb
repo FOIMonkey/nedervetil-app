@@ -71,6 +71,17 @@ RSpec.describe 'FOI statistics on authority pages' do
     )
   end
 
+  it 'explains the bases and leaves unavailable comparisons as dashes' do
+    council
+    data['scotland'] = { '2025-26' => { 'requests' => 5_000 } }
+    import(data)
+    get "/body/#{council.url_name}/foi-record"
+    expect(page.css('.foi-table--headline tbody tr').map do |row|
+      row.css('td').map(&:text)
+    end).to eq([['1,200', '5,000'], ['60%', '–'], ['50%', '–']])
+    expect(page.at_css('.foi-method').text).to include('earlier requests')
+  end
+
   it 'shows nothing for an untagged or unknown authority, or too few requests' do
     council
     untagged = FactoryBot.create(:public_body, name: 'Elsewhere Council')

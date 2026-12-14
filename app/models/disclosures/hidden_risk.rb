@@ -84,7 +84,6 @@ module Disclosures
         user = document.requester
         return true if user.present? && Checks.names?(user, cleaned)
       end
-      return false unless PiiCheck.enabled?
 
       PiiCheck.call(pii_text ? Masking.clean(pii_text) : cleaned) != :clear
     rescue Regexp::TimeoutError

@@ -224,6 +224,14 @@ RSpec.describe 'Attachment management draft lifecycle' do
       expect(AttachmentManagement::CleanupJob.perform_now).
         to be_a(AttachmentManagement::Retention::Result)
     end
+
+    it 'does not touch the daily stamp if enqueueing fails' do
+      allow(AttachmentManagement::CleanupJob).to receive(:perform_later).
+        and_raise(StandardError, 'queue unavailable')
+      expect { AttachmentManagement::CleanupJob.enqueue_if_due }.
+        to raise_error(StandardError, 'queue unavailable')
+      expect(AttachmentManagement::CleanupJob.stamp).not_to exist
+    end
   end
 
   describe 'a confirmed draft' do

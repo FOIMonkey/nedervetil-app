@@ -44,12 +44,6 @@ module HighlightHelper
     end
   end
 
-  def highlight_and_excerpt(t, words, excount, html = true)
-    newt = excerpt(t, words[0], radius: excount)
-    newt = excerpt(t, '', radius: excount) unless newt
-    highlight_words(newt, words, html)
-  end
-
   def excerpt(text, phrase, options = {})
     return unless text && phrase
 

@@ -35,13 +35,7 @@ class Admin::IncomingMessagesController < AdminController
   end
 
   def destroy
-    @incoming_message.destroy!
-    @incoming_message.info_request.log_event(
-      'destroy_incoming',
-      editor: admin_current_user,
-      deleted_incoming_message_id: @incoming_message.id,
-      storage_keys: @incoming_message.storage_keys
-    )
+    destroy_and_log!(@incoming_message)
     # expire cached files
     @incoming_message.info_request.expire(preserve_database_cache: true)
     flash[:notice] = 'Incoming message successfully destroyed.'
@@ -64,13 +58,7 @@ class Admin::IncomingMessagesController < AdminController
 
     errors = []
     @incoming_messages.each do |message|
-      message.destroy!
-      @info_request.log_event(
-        'destroy_incoming',
-        editor: admin_current_user,
-        deleted_incoming_message_id: message.id,
-        storage_keys: message.storage_keys
-      )
+      destroy_and_log!(message)
     rescue StandardError => e
       Rails.logger.error(
         "Unable to destroy incoming message #{message.id}: #{e.class}"
@@ -91,6 +79,19 @@ class Admin::IncomingMessagesController < AdminController
   end
 
   private
+
+  def destroy_and_log!(message)
+    IncomingMessage.transaction(requires_new: true) do
+      keys = message.storage_keys
+      message.destroy!
+      @info_request.log_event(
+        'destroy_incoming',
+        editor: admin_current_user,
+        deleted_incoming_message_id: message.id,
+        storage_keys: keys
+      )
+    end
+  end
 
   def incoming_message_params
     if params[:incoming_message]

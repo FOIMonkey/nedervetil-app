@@ -11,8 +11,8 @@ RSpec.describe Admin::TranslatedRecordForm do
     end
 
     let(:resource) do
-      AlaveteliLocalization.with_default_locale do
-        FactoryBot.create(:public_body_heading, name: 'Foo')
+      AlaveteliLocalization.with_locale(AlaveteliLocalization.default_locale) do
+        FactoryBot.create(:outgoing_message_snippet, name: 'Foo')
       end
     end
 
@@ -25,8 +25,8 @@ RSpec.describe Admin::TranslatedRecordForm do
           </ul>
           <div class="tab-content">
             <div id="div-locale-en" class="tab-pane active" role="tabpanel" data-locale-tabs-target="panel">
-              <input value="en" type="hidden" name="public_body_heading[locale]" id="public_body_heading_locale" />
-              <input type="text" value="Foo" name="public_body_heading[name]" id="public_body_heading_name" />
+              <input value="en" type="hidden" name="outgoing_message_snippet[locale]" id="outgoing_message_snippet_locale" />
+              <input type="text" value="Foo" name="outgoing_message_snippet[name]" id="outgoing_message_snippet_name" />
             </div>
           </div>
         </div>
@@ -39,7 +39,7 @@ RSpec.describe Admin::TranslatedRecordForm do
     context 'with multiple locales' do
       before do
         AlaveteliLocalization.with_locale(:es) do
-          resource.update(name: 'El Foo')
+          resource.update!(name: 'El Foo', body: 'El cuerpo')
         end
 
         @translation_id = resource.translations.find_by(locale: 'es')&.id
@@ -54,8 +54,8 @@ RSpec.describe Admin::TranslatedRecordForm do
           </ul>
           <div class="tab-content">
             <div id="div-locale-en" class="tab-pane active" role="tabpanel" data-locale-tabs-target="panel">
-              <input value="en" type="hidden" name="public_body_heading[locale]" id="public_body_heading_locale" />
-              <input type="text" value="Foo" name="public_body_heading[name]" id="public_body_heading_name" />
+              <input value="en" type="hidden" name="outgoing_message_snippet[locale]" id="outgoing_message_snippet_locale" />
+              <input type="text" value="Foo" name="outgoing_message_snippet[name]" id="outgoing_message_snippet_name" />
             </div>
             <div id="div-locale-es" class="tab-pane" role="tabpanel" data-locale-tabs-target="panel">
               <input value="es" type="hidden" name="mock[translations_attributes][es][locale]" id="mock_translations_attributes_es_locale" />
@@ -78,7 +78,7 @@ RSpec.describe Admin::TranslatedRecordForm do
 
     context 'when the default locale has errors' do
       let(:resource) do
-        FactoryBot.build(:public_body_category, title: nil)
+        FactoryBot.build(:outgoing_message_snippet, name: nil)
       end
 
       let(:html) do
@@ -87,7 +87,7 @@ RSpec.describe Admin::TranslatedRecordForm do
           <div>
             English
             <ul>
-              <li>title Title can&#39;t be blank</li>
+              <li>name can&#39;t be blank</li>
             </ul>
           </div>
         </div>
@@ -99,8 +99,8 @@ RSpec.describe Admin::TranslatedRecordForm do
 
     context 'when a non-default locale has errors' do
       let(:resource) do
-        resource = FactoryBot.build(:public_body_category)
-        resource.translations.build(locale: :es, description: 'No title')
+        resource = FactoryBot.build(:outgoing_message_snippet)
+        resource.translations.build(locale: :es, body: 'No name')
         resource
       end
 
@@ -110,7 +110,7 @@ RSpec.describe Admin::TranslatedRecordForm do
           <div>
             español
             <ul>
-              <li>title Title can&#39;t be blank</li>
+              <li>name can&#39;t be blank</li>
             </ul>
           </div>
         </div>
@@ -122,8 +122,8 @@ RSpec.describe Admin::TranslatedRecordForm do
 
     context 'when multiple locales have errors' do
       let(:resource) do
-        resource = FactoryBot.build(:public_body_category, title: nil)
-        resource.translations.build(locale: :es, description: 'No title')
+        resource = FactoryBot.build(:outgoing_message_snippet, name: nil)
+        resource.translations.build(locale: :es, body: 'No name')
         resource
       end
 
@@ -133,13 +133,13 @@ RSpec.describe Admin::TranslatedRecordForm do
           <div>
             English
             <ul>
-              <li>title Title can&#39;t be blank</li>
+              <li>name can&#39;t be blank</li>
             </ul>
           </div>
           <div>
             español
             <ul>
-              <li>title Title can&#39;t be blank</li>
+              <li>name can&#39;t be blank</li>
             </ul>
           </div>
         </div>

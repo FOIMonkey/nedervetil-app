@@ -11,13 +11,7 @@ RSpec.shared_context 'with lean attention predictions' do
                 route: route,
                 needs_check: route != 'SKIP',
                 eligible: verified,
-                coverage_verified: false,
                 restrictions: [],
-                config_fingerprint: 'legacy-deployment-fingerprint',
-                source_signature: 'legacy-source-signature',
-                input_fingerprint: '1' * 64,
-                state_sha256: '2' * 64,
-                source_revision_sha256: '3' * 64,
                 response_event_id: message.response_event.id)
     row
   end

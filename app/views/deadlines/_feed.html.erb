@@ -54,7 +54,7 @@
     <% elsif event && letter_types.include?(event.event_type) %>
       <% at_top = message && @receipt_message == message %>
       <% ask = latest&.event == event && latest.ask? && @info_request.is_actual_owning_user?(@user) && can?(:update_request_state, @info_request) && !at_top %>
-      <details class="feed__letter" <%= 'open' if ask || (message && !@receipt_message && unread_ids.include?(message.id)) %> <% if message %>id="reply-<%= message.id %>"<% end %>>
+      <details class="feed__letter" <% if ask || (message && !@receipt_message && unread_ids.include?(message.id)) %>open<% end %> <% if message %>id="reply-<%= message.id %>"<% end %>>
         <summary aria-label="<%= new_reply ? _('{{title}}, new', title: entry.title) : entry.title %>" aria-describedby="<%= described_by.join(' ') %>">
           <%= head %>
           <span class="feed__open"><span class="feed__closed"><%= _('Read') %></span><span class="feed__opened"><%= _('Close') %></span></span>

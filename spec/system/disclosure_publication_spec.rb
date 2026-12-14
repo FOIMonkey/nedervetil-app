@@ -5,7 +5,7 @@ RSpec.describe 'Publication progress', js: true do
   include ActiveJob::TestHelper
   include_context 'with document OCR off'
 
-  it 'opens progress after submitting and advances to the public receipt' do
+  def with_pending_publication
     owner = FactoryBot.create(:user)
     request = FactoryBot.create(:info_request, user: owner)
     files = [
@@ -26,11 +26,33 @@ RSpec.describe 'Publication progress', js: true do
       click_button 'No, share both'
       expect(page).to have_text('Waiting to start')
       expect(page).to have_current_path(%r{/work/\d+})
+      yield
+    end
+  end
+
+  it 'opens progress after submitting and advances to the public receipt' do
+    with_pending_publication do
       perform_enqueued_jobs(only: Disclosures::PublishJob)
 
       expect(page).to have_text('Now public')
       expect(page).to have_css('.publish-receipt__status', text: 'Public',
                                                            count: 2)
+    end
+  end
+
+  it 'stops on a busy response and leaves the manual progress link' do
+    with_pending_publication do
+      page.execute_script(<<~JS)
+        const fetchNormally = window.fetch
+        window.fetch = (url, options) => {
+          if (options?.headers?.Accept === "text/vnd.turbo-stream.html") {
+            return Promise.resolve(new Response("", { status: 429 }))
+          }
+          return fetchNormally(url, options)
+        }
+      JS
+      expect(page).to have_text('Automatic updates have paused', wait: 5)
+      expect(page).to have_link('Check progress')
     end
   end
 end

@@ -1,5 +1,6 @@
 require "mail"
 
+require "action_mailbox"
 require "active_storage"
 require "active_storage/analyzer"
 

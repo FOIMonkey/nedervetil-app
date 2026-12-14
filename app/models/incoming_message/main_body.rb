@@ -188,18 +188,6 @@ module IncomingMessage::MainBody
     # rubocop:enable Rails/OutputSafety
   end
 
-  # TODO: This could be a private method – it is only called by IncomingMessage
-  # and is directly tested.
-  # Every mask, the default ones too: what guests may read gets them.
-  def get_body_for_indexing # rubocop:disable Naming/AccessorMethodName
-    return '' if Ability.guest.cannot?(:read, get_main_body_text_part)
-
-    apply_all_masks(get_body_for_quoting, 'text/html',
-                    redacted_attribute: :body)
-  rescue FoiAttachment::MissingError
-    ''
-  end
-
   # Returns text of email for using in quoted section when replying
   def get_body_for_quoting # rubocop:disable Naming/AccessorMethodName
     # Get the body text with emails and quoted sections removed

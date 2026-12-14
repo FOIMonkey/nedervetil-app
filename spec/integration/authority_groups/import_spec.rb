@@ -108,6 +108,38 @@ RSpec.describe 'Authority groups: external release imports' do
     expect(bins.external_release_import_id).to eq(first.id)
   end
 
+  it 'imports optional keywords, updates them when provided, and keeps existing ones when omitted' do
+    long_keywords = Array.new(40, 'insulation').join(' ')
+    first = upload(<<~CSV)
+      body,title,url,published_date,keywords
+      #{westmoor.url_name},PCN Statistics,https://westmoor.example.invalid/foi/pcn,2026-07-20,parking penalty fines
+      #{westmoor.url_name},Remaining ECO4 funding,https://westmoor.example.invalid/foi/eco4,2026-07-21,#{long_keywords}
+    CSV
+    post "/admin/external_release_imports/#{first.id}/apply"
+
+    pcn = releases.find_by!(title: 'PCN Statistics')
+    eco = releases.find_by!(title: 'Remaining ECO4 funding')
+    expect(pcn.keywords).to eq('parking penalty fines')
+    expect(eco.keywords.length).to be <= AuthorityGroups::ExternalRelease::KEYWORDS_MAX
+    expect(eco.keywords).to end_with('insulation')
+
+    # Re-importing without a keywords column preserves existing keywords.
+    without_kw = upload(<<~CSV)
+      body,title,url,published_date
+      #{westmoor.url_name},PCN Statistics,https://westmoor.example.invalid/foi/pcn,2026-07-20
+    CSV
+    post "/admin/external_release_imports/#{without_kw.id}/apply"
+    expect(pcn.reload.keywords).to eq('parking penalty fines')
+
+    # Re-importing with updated keywords refreshes them.
+    updated_kw = upload(<<~CSV)
+      body,title,url,published_date,keywords
+      #{westmoor.url_name},PCN Statistics,https://westmoor.example.invalid/foi/pcn,2026-07-20,parking penalty fines unpaid
+    CSV
+    post "/admin/external_release_imports/#{updated_kw.id}/apply"
+    expect(pcn.reload.keywords).to eq('parking penalty fines unpaid')
+  end
+
   it 'hides and shows everything an import added' do
     import = upload(
       "body,title,url,published_date\n" \
@@ -213,5 +245,35 @@ RSpec.describe 'Authority groups: external release imports' do
     post "/admin/external_release_imports/#{import.id}/apply"
     expect(releases.count).to eq(2_000)
     expect(import.reload.added_count).to eq(2_000)
+  end
+
+  it 'distinguishes publication, receipt and a later correction' do
+    address = 'https://westmoor.example.invalid/foi/appeals'
+    apply = ->(date, words) do
+      file = upload(<<~CSV)
+        body,title,url,published_date,received_date,keywords
+        #{westmoor.url_name},Report,#{address},#{date},2026-02-12,#{words}
+      CSV
+      post "/admin/external_release_imports/#{file.id}/apply"
+      releases.find_by!(url: address)
+    end
+    row = apply.call(nil, 'parking')
+    expect(row.date_source).to eq('received')
+    expect(row.released_on).to eq(Date.new(2026, 2, 12))
+    row = apply.call('2026-03-01', nil)
+    expect(row.keywords).to be_nil
+    expect(row.date_source).to eq('published')
+    expect(releases.search('parking')).to be_empty
+
+    row = apply.call('2026-03-01', 'permits')
+    row.update!(title: 'Corrected', edited_at: Time.current)
+    expect(row.reload.keywords).to be_nil
+    row = apply.call(nil, 'parking')
+    expect(row.title).to eq('Corrected')
+    expect(row.date_source).to eq('published')
+    expect(row.keywords).to be_nil
+    expect(releases.search('parking')).to be_empty
+    row.update!(released_on: Date.new(2026, 4, 4), edited_at: 1.day.ago)
+    expect(row.reload.date_source).to be_nil
   end
 end

@@ -768,6 +768,14 @@ RSpec.describe 'Authority pages fed by data' do
       not_to raise_error
   end
 
+  it 'returns 404 for the internal admin authority tabs' do
+    internal = PublicBody.internal_admin_body
+    get "/body/#{internal.url_name}/documents"
+    expect(response).to have_http_status(:not_found)
+    get "/body/#{internal.url_name}/foi-record"
+    expect(response).to have_http_status(:not_found)
+  end
+
   def upload(feed, text, filename: 'rows.csv', type: 'text/csv')
     file = Tempfile.new(['upload', File.extname(filename)])
     file.binmode

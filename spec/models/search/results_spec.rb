@@ -72,17 +72,6 @@ RSpec.describe Search::Results do
     end
   end
 
-  describe '#has_normal_search_terms?' do
-    it 'returns false by default' do
-      expect(build_results).not_to have_normal_search_terms
-    end
-
-    it 'returns true when set' do
-      results = build_results(has_normal_search_terms: true)
-      expect(results).to have_normal_search_terms
-    end
-  end
-
   describe '#words_to_highlight' do
     it 'returns empty array by default' do
       expect(build_results.words_to_highlight).to eq([])
@@ -163,26 +152,6 @@ RSpec.describe Search::Results do
     it 'returns 1 for total_pages when per_page is 0' do
       results = build_results(per_page: 0)
       expect(results.total_pages).to eq(1)
-    end
-
-    it 'calculates first_item_number' do
-      results = build_results(offset: 6)
-      expect(results.first_item_number).to eq(7)
-    end
-
-    it 'returns 0 for first_item_number when empty' do
-      results = build_results(items: [])
-      expect(results.first_item_number).to eq(0)
-    end
-
-    it 'calculates last_item_number' do
-      results = build_results(offset: 6)
-      expect(results.last_item_number).to eq(9)
-    end
-
-    it 'returns 0 for last_item_number when empty' do
-      results = build_results(items: [])
-      expect(results.last_item_number).to eq(0)
     end
   end
 

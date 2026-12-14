@@ -14,7 +14,8 @@ RSpec.describe Disclosures::HiddenRisk do
                                     readable: readable, count: 1)
   end
 
-  it 'weighs a few harmless values low' do
+  it 'weighs a few harmless values low when the PII check clears them' do
+    allow(PiiCheck).to receive(:call).and_return(:clear)
     harmless = item(%w[Total 12 North], type: 'hidden_rows')
     expect(described_class.level(harmless, document)).to eq(:low)
     expect(described_class.level(item([], type: 'hidden_columns'), document)).
@@ -22,6 +23,7 @@ RSpec.describe Disclosures::HiddenRisk do
   end
 
   it 'weighs many different values high, and many copies of one low' do
+    allow(PiiCheck).to receive(:call).and_return(:clear)
     names = (1..50).map { |n| "Person #{n}" }
     expect(described_class.high?(names, document)).to be(true)
     expect(described_class.high?(names.first(49), document)).to be(false)
@@ -29,6 +31,7 @@ RSpec.describe Disclosures::HiddenRisk do
   end
 
   it 'weighs personal data high' do
+    allow(PiiCheck).to receive(:call).and_return(:clear)
     [['jane.example@example.org'], ['jane.doe@gov.wales'], ['foi@llyw.cymru'],
      ['Notes from Rowan Requester']].
       each do |texts|
@@ -37,6 +40,7 @@ RSpec.describe Disclosures::HiddenRisk do
   end
 
   it 'keeps cell order for the requester’s name when a short surname repeats' do
+    allow(PiiCheck).to receive(:call).and_return(:clear)
     short = FactoryBot.create(:user, name: 'Rowan Lee')
     short_request = FactoryBot.create(:info_request, user: short)
     short_document = instance_double(Disclosures::Document,
@@ -47,16 +51,28 @@ RSpec.describe Disclosures::HiddenRisk do
   end
 
   it 'leaves phone, NI and NHS numbers to the PII check, as patterns match too much else' do
+    allow(PiiCheck).to receive(:call).and_return(:clear)
     expect(described_class.high?(['01632 960123', 'AB 12 34 56 C',
                                   '943 476 5919'], document)).to be(false)
   end
 
   it 'weighs every hidden sheet high, whatever it holds' do
+    allow(PiiCheck).to receive(:call).and_return(:clear)
     expect(described_class.level(item(%w[Yes No]), document)).to eq(:high)
     expect(described_class.level(item([], type: 'very_hidden_sheet'),
                                  document)).to eq(:high)
     expect(described_class.level(item(%w[Yes No], type: 'hidden_rows'),
                                  document)).to eq(:low)
+  end
+
+  describe 'with the PII check switched off' do
+    it 'fails closed for non-empty hidden Word content and leaves empty items low' do
+      hidden_text = item(['Ask Anjali Raval'], type: 'hidden_text')
+      expect(described_class.level(hidden_text, document)).to eq(:high)
+      expect(described_class.high?(['Depot totals'], document)).to be(true)
+      expect(described_class.level(item([], type: 'hidden_text'), document)).
+        to eq(:low)
+    end
   end
 
   describe 'named ranges and links to other workbooks' do
@@ -93,6 +109,7 @@ RSpec.describe Disclosures::HiddenRisk do
     end
 
     it 'lists them, as high, only when a file has both and looks personal' do
+      allow(PiiCheck).to receive(:call).and_return(:clear)
       personal = [['Contact', 'jane.example@example.org']]
       expect(findings(personal)).to eq('1 named range' => :high,
                                        'Links to other workbooks' => :high)
@@ -101,7 +118,13 @@ RSpec.describe Disclosures::HiddenRisk do
       expect(findings(personal, names: false)).to eq({})
     end
 
+    it 'lists both as high when the PII check is switched off' do
+      expect(findings([%w[Depot Vans]])).
+        to eq('1 named range' => :high, 'Links to other workbooks' => :high)
+    end
+
     it 'keeps cell order for the requester’s name in paired workbook checks' do
+      allow(PiiCheck).to receive(:call).and_return(:clear)
       owner.update!(name: 'Rowan Lee')
       expect(findings([%w[Ann Lee], %w[Rowan Lee]])).
         to eq('1 named range' => :high,
@@ -229,6 +252,7 @@ RSpec.describe Disclosures::HiddenRisk do
 
   describe 'spreadsheet rules' do
     it 'weighs filled hidden rows high, empty hidden rows low, and skips requester name checks' do
+      allow(PiiCheck).to receive(:call).and_return(:clear)
       expect(described_class.level(item(%w[Total], type: 'hidden_rows'),
                                    document, spreadsheet: true)).to eq(:high)
       expect(described_class.level(item([], type: 'hidden_rows'),

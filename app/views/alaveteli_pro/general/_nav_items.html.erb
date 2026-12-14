@@ -2,40 +2,53 @@
     flag below reuses that result for this render; it is never an access decision. %>
 <% @request_journey_pro = true %>
 <% own_request = controller?('request') && action?('show') && @info_request&.is_actual_owning_user?(@user) %>
-<li class="<%= 'selected' if controller?('alaveteli_pro/dashboard') && action?('index') || controller?('alaveteli_pro/info_requests') && action?('index') || controller?('info_request_batch') && action?('show') || own_request %>">
+<% home = controller?('alaveteli_pro/dashboard') && action?('index') ||
+          controller?('alaveteli_pro/info_requests') && action?('index') ||
+          controller?('info_request_batch') && action?('show') || own_request %>
+<li class="<%= 'selected' if home %>">
   <%= request_journey_default_button %>
   <%= request_journey_nav _('Home'), 'home',
       :id => 'dashboard-link',
+      'aria-current': ('true' if home),
       :onclick => track_analytics_event(
         AnalyticsEvent::Category::PRO_NAV_CLICK,
         AnalyticsEvent::Action::PRO_NAV_DASHBOARD) %>
 </li>
 
-<li class="<%= 'selected' if (controller?('alaveteli_pro/info_requests') && action?('new', 'preview') || controller?('alaveteli_pro/batch_request_authority_searches') && action?('index') || controller?('alaveteli_pro/info_request_batches') && action?('new', 'preview')) %>">
-  <%= request_journey_nav _('Make request'), 'request',
+<% making = controller?('alaveteli_pro/info_requests') && action?('new', 'preview') ||
+            controller?('alaveteli_pro/batch_request_authority_searches') && action?('index') ||
+            controller?('alaveteli_pro/info_request_batches') && action?('new', 'preview') %>
+<li class="<%= 'selected' if making %>">
+  <% resume = !request_journey_form && request_journey_draft_params.present? %>
+  <%= request_journey_nav resume ? _('Resume draft') : _('Make request'), 'request',
+              reserve: _('Make request'),
               :id => 'make-request-link',
+              'aria-current': ('true' if making),
               :onclick => track_analytics_event(
                 AnalyticsEvent::Category::PRO_NAV_CLICK,
                 AnalyticsEvent::Action::PRO_NAV_MAKE_REQUEST) %>
 </li>
 
-<li class="<%= 'selected' if controller?('topics/topics') %>">
-  <%= request_journey_nav _('Topics'), 'topics' %>
+<% section = main_nav_section %>
+<li class="<%= 'selected' if section == :topics %>">
+  <%= request_journey_nav _('Topics'), 'topics', 'aria-current': ('true' if section == :topics) %>
 </li>
 
-<li class="<%= 'selected' if controller?('disclosures/documents', 'disclosures/versions') %>">
-  <%= request_journey_nav _('Documents'), 'documents' %>
+<li class="<%= 'selected' if section == :documents %>">
+  <%= request_journey_nav _('Documents'), 'documents', 'aria-current': ('true' if section == :documents) %>
 </li>
 
-<li class="<%= 'selected' if controller?('public_body', 'authority_groups/groups') %>">
+<li class="<%= 'selected' if section == :authorities %>">
   <%= request_journey_nav _('Authorities'), 'authorities',
+      'aria-current': ('true' if section == :authorities),
       :onclick => track_analytics_event(
         AnalyticsEvent::Category::PRO_NAV_CLICK,
         AnalyticsEvent::Action::PRO_NAV_VIEW_AUTHORITIES) %>
 </li>
 
-<li class="<%= 'selected' if controller?('help', 'help_site') %>">
+<li class="<%= 'selected' if section == :help %>">
   <%= request_journey_nav HelpSite.pack? ? _('Help') : _('About'), 'about',
+              'aria-current': ('true' if section == :help),
               :onclick => track_analytics_event(
                 AnalyticsEvent::Category::PRO_NAV_CLICK,
                 AnalyticsEvent::Action::PRO_NAV_HELP) %>

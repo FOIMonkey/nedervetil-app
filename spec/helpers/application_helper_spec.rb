@@ -153,82 +153,6 @@ RSpec.describe ApplicationHelper do
     end
   end
 
-  describe '#theme_installed?' do
-    let(:paths) { %w[theme_path app_path] }
-
-    let(:view_paths) { double(ActionView::PathSet, paths: paths) }
-
-    it 'returns true if there is an installed theme' do
-      expect(theme_installed?).to eq true
-    end
-
-    context 'no theme is installed' do
-      let(:paths) { ['app_path'] }
-
-      it 'returns false' do
-        expect(theme_installed?).to eq false
-      end
-    end
-  end
-
-  describe '#theme_asset_exists?' do
-    let(:theme_view_path) do
-      File.dirname(__FILE__) + "/../../lib/themes/alavetelitheme/lib/views"
-    end
-
-    let(:app_view_path) { File.dirname(__FILE__) + "/../../app/views" }
-
-    let(:paths) do
-      [
-        theme_view_path,
-        app_view_path
-      ]
-    end
-
-    let(:view_paths) { double(ActionView::PathSet, paths: paths) }
-
-    it 'looks in the theme file path' do
-      expected_path = theme_view_path.gsub('/lib/views', '/app/assets')
-      allow(File).to receive(:exist?).and_call_original
-
-      theme_asset_exists?('images/logo.png')
-      expect(File).to have_received(:exist?).
-        with(expected_path + "/images/logo.png")
-    end
-
-    it 'returns false if the file does not exist' do
-      expect(theme_asset_exists?('images/imaginary.png')).to eq false
-    end
-
-    it 'returns true if the file exists' do
-      Dir.mktmpdir do |theme|
-        images = File.join(theme, 'app/assets/images')
-        FileUtils.mkdir_p(images)
-        FileUtils.touch(File.join(images, 'logo-opengraph.png'))
-        allow(view_paths).to receive(:paths).
-          and_return([File.join(theme, 'lib/views'), app_view_path])
-        expect(theme_asset_exists?('images/logo-opengraph.png')).to eq true
-      end
-    end
-
-    context 'without a theme installed' do
-      let(:paths) { [app_view_path] }
-
-      it 'looks in the core app file path' do
-        expected_path = app_view_path.gsub('/app/views', '/app/assets')
-        allow(File).to receive(:exist?).and_call_original
-
-        theme_asset_exists?('images/logo.png')
-        expect(File).to have_received(:exist?).
-          with(expected_path + "/images/logo.png")
-      end
-
-      it 'returns true if the file exists' do
-        expect(theme_asset_exists?('images/social-facebook.png')).to eq true
-      end
-    end
-  end
-
   describe 'when creating an event description' do
     it 'should generate a description for a request' do
       @info_request = FactoryBot.create(:info_request)
@@ -295,48 +219,6 @@ RSpec.describe ApplicationHelper do
 
       2.times { expect(site_wide_announcement).to be_nil }
       expect(Announcement).to have_received(:site_wide?).once
-    end
-  end
-
-  describe '#cache_if_caching_fragments' do
-    subject(:result) do
-      cache_if_caching_fragments('key') { block_result }
-    end
-
-    let(:block_result) { :block_result }
-
-    context 'when fragment caching is enabled' do
-      before do
-        allow(AlaveteliConfiguration).to receive(:cache_fragments).
-          and_return(true)
-        allow(AlaveteliLocalization).to receive(:locale).and_return('en')
-        allow(self).to receive(:cache).and_yield.and_return(:cached_result)
-      end
-
-      it 'calls cache with the provided arguments and locale' do
-        cache_if_caching_fragments('key') { block_result }
-        expect(self).to have_received(:cache).with(%w[key en])
-      end
-
-      it 'yields the block within the cache block' do
-        expect(result).to eq(:cached_result)
-      end
-    end
-
-    context 'when fragment caching is disabled' do
-      before do
-        allow(AlaveteliConfiguration).to receive(:cache_fragments).
-          and_return(false)
-      end
-
-      it 'does not call cache' do
-        cache_if_caching_fragments('key') { block_result }
-        expect(self).not_to receive(:cache)
-      end
-
-      it 'yields the block directly' do
-        expect(result).to eq(:block_result)
-      end
     end
   end
 

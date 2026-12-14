@@ -26,7 +26,7 @@ class AlaveteliPro::InfoRequestBatchesController < AlaveteliPro::BaseController
       render 'alaveteli_pro/info_requests/preview'
     else
       remove_duplicate_errors
-      render 'alaveteli_pro/info_requests/new'
+      render 'alaveteli_pro/info_requests/new', status: :unprocessable_content
     end
   end
 

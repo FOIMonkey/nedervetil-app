@@ -9,11 +9,13 @@
 #  url                        :text             not null
 #  url_key                    :string           not null
 #  released_on                :date             not null
+#  date_source                :string
 #  log_url                    :text
 #  hidden_at                  :datetime
 #  hidden_reason              :text
 #  pinned_at                  :datetime
 #  edited_at                  :datetime
+#  keywords                   :text
 #  search_vector              :tsvector
 #  created_at                 :datetime         not null
 #  updated_at                 :datetime         not null
@@ -28,6 +30,7 @@ module AuthorityGroups
     self.table_name = 'external_releases'
 
     URL_MAX = 2_000
+    KEYWORDS_MAX = 250
 
     belongs_to :public_body
     belongs_to :import, class_name: 'AuthorityGroups::ReleaseImport',
@@ -48,11 +51,27 @@ module AuthorityGroups
             "websearch_to_tsquery('english', ?)", query)
     }
 
+    # Only compute this flag for matched rows. Use the same tsquery as the
+    # search, including its handling of quoted or excluded words.
+    def self.keyword_match_column(value, parsed: false)
+      tsquery = parsed ? '?::tsquery' : "websearch_to_tsquery('english', ?)"
+      sql = "NOT (to_tsvector('english', external_releases.title) @@ " \
+            "#{tsquery}) AS keyword_match"
+      Arel.sql(sanitize_sql_array([sql, value]))
+    end
+
+    def keyword_match?
+      has_attribute?(:keyword_match) && self[:keyword_match] == true
+    end
+
     before_validation :normalise
+    before_validation :discard_imported_terms,
+                      if: :will_save_change_to_edited_at?
     after_commit :clear_release_facet_cache
 
     validates :title, presence: true,
                       length: { maximum: AuthorityFeeds::TITLE_MAX }
+    validates :keywords, length: { maximum: KEYWORDS_MAX }, allow_nil: true
     validates :released_on, presence: true
     validate :web_address
     validate :one_per_link,
@@ -108,8 +127,16 @@ module AuthorityGroups
       ReleaseSearch.clear_facet_cache!
     end
 
+    # Editing a listing may be a privacy correction. Do not keep the original
+    # search terms or claim provenance for a date entered by hand.
+    def discard_imported_terms
+      self.keywords = nil
+      self.date_source = nil if will_save_change_to_released_on?
+    end
+
     def normalise
       self.title = title.to_s.squish.presence
+      self.keywords = keywords.to_s.squish.presence
       normalised = self.class.normalise_url(url)
       self.url = normalised if normalised
       self.url_key = normalised && self.class.url_key(normalised)

@@ -21,6 +21,7 @@ module Alaveteli
   # schema format, memcache store, Sidekiq jobs, middleware and 404 routing.
   class Application < Rails::Application
     config.load_defaults 8.1
+    config.active_support.message_serializer = :json
 
     config.autoload_lib(
       ignore: %w(

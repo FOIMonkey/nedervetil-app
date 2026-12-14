@@ -136,7 +136,7 @@
                   <div class="redaction-page__bar">
                     <span class="redaction-page__label"><%= _('Page {{page}} of {{count}}', page: page, count: @page_count) %></span>
                     <span class="redaction-page__count"><%= _('No boxes') %></span>
-                    <button type="button" class="redaction-page__add" data-add-box<%= ' tabindex="-1"'.html_safe if long_file %>><%= _('Add a box') %><span class="visually-hidden">: <%= _('Page {{page}}', page: page) %></span></button>
+                    <button type="button" class="redaction-page__add" data-add-box <% if long_file %>tabindex="-1"<% end %>><%= _('Add a box') %><span class="visually-hidden">: <%= _('Page {{page}}', page: page) %></span></button>
                     <button type="button" class="redaction-page__remove" data-remove-box hidden><%= _('Remove this box') %></button>
                     <button type="button" class="redaction-page__clear" data-clear-page hidden><%= _('Remove all boxes on this page') %></button>
                   </div>

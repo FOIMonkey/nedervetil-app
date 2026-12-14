@@ -43,6 +43,65 @@ RSpec.describe 'Request journey queries', feature: :alaveteli_pro do
     expect(names).to eq(bodies.last(13).map(&:name))
   end
 
+  it 'keeps an exact name ahead of the first twenty partial matches', :search_index do
+    home = FactoryBot.create(:public_body, name: 'Home Office')
+    20.times do |i|
+      FactoryBot.create(:public_body, name: "Example Home Trust #{i}")
+    end
+
+    sign_in(owner)
+    get new_alaveteli_pro_info_request_path(step: 'who', query: 'home office')
+    expect(names.size).to eq(20)
+    expect(names.first).to eq(home.name)
+    expect(names.drop(1)).to eq(names.drop(1).sort)
+  end
+
+  it 'prefers exact initials only for an eligible authority', :search_index do
+    ico = FactoryBot.create(:public_body,
+                            name: "Information Commissioner's Office",
+                            short_name: 'ICO')
+    other = FactoryBot.create(:public_body, name: 'Icon Centre')
+    sign_in(owner)
+    path = new_alaveteli_pro_info_request_path(step: 'who', query: 'ico')
+    get path
+    expect(names).to eq([ico.name, other.name])
+
+    ico.update!(tag_string: 'defunct')
+    get path
+    expect(names).to eq([other.name])
+  end
+
+  it 'keeps exact default-language initials on the first page in another locale', :search_index do
+    office = FactoryBot.create(:public_body, name: 'Quillian Office',
+                                             short_name: 'QXZ')
+    others = Array.new(20) do |i|
+      FactoryBot.create(:public_body, name: "Quillian Branch #{i}")
+    end
+    AlaveteliLocalization.with_locale(:es) do
+      office.update!(name: 'Zona Quillian', short_name: 'ZQN',
+                     request_email: 'quillian@example.test')
+      others.each_with_index do |body, i|
+        body.update!(name: "Agencia QXZ #{i}",
+                     request_email: "branch#{i}@example.test")
+      end
+    end
+
+    sign_in(owner)
+    cookies[:locale] = 'es'
+    get new_alaveteli_pro_info_request_path(step: 'who', query: 'qxz')
+    expect(names.size).to eq(20)
+    expect(names.first).to eq('Zona Quillian')
+    expect(names.drop(1)).to eq(names.drop(1).sort)
+  end
+
+  it 'lists authorities when the search has a word like ASC in it', :search_index do
+    kent = FactoryBot.create(:public_body, name: 'Kent County Council')
+    sign_in(owner)
+    get new_alaveteli_pro_info_request_path(step: 'who', query: 'Kent ASC')
+    expect(response).to have_http_status(:ok)
+    expect(names).to eq([kent.name])
+  end
+
   it 'filters by nation with the other nations’ tags, whichever nation is chosen' do
     { 'England' => 'local_council',
       'Scotland' => 'scotland',

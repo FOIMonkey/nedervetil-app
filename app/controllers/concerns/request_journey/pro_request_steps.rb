@@ -4,10 +4,7 @@ module RequestJourney
   module ProRequestSteps
     extend ActiveSupport::Concern
 
-    # Form IDs for editable steps (review has no unsaved fields).
-    STEP_FORMS = { who: 'authority_form',
-                   subject: 'subject_form',
-                   write: 'write_form' }.freeze
+    DESTINATIONS = %w[home about topics documents authorities search].freeze
 
     included do
       helper_method :request_journey_page_choices, :request_journey_form
@@ -20,13 +17,22 @@ module RequestJourney
     def request_journey_page_choices
       return {} unless @info_request
 
-      { subject: (@subject || @info_request.title).presence,
+      # A copied title is private. Only carry wording that was already
+      # public URL context, never a submitted subject.
+      public_subject = @subject.presence unless @copied || request.post?
+      { subject: public_subject,
         public_body: @info_request.public_body&.url_name,
         draft_id: (@draft_info_request.id if @draft_info_request&.persisted?),
-        question: params[:question].presence,
+        step: draft_return_step,
+        question: (params[:question].presence unless request.post?),
         from: @copied&.id,
         journey: { 'topic' => nil, 'nation' => nil, 'holder' => nil }.
           merge(@journey_context || {}) }
+    end
+
+    def draft_return_step
+      @step.to_s if @draft_info_request&.persisted? &&
+                    %i[who subject].include?(@step)
     end
 
     # Active form submitted by the nav menu to preserve unsaved fields.
@@ -34,22 +40,9 @@ module RequestJourney
       return if @info_request.nil? || @info_request.persisted?
 
       step = @step || :write
-      return unless STEP_FORMS.key?(step)
+      return unless %i[subject write].include?(step)
 
-      { id: STEP_FORMS[step], step: step.to_s, default: step_default(step) }
-    end
-
-    def step_default(step)
-      case step
-      when :who then [_('Find'), nil, nil]
-      when :subject
-        if @suggestions
-          [_('Write request'), 'step', 'write']
-        else
-          [_('Check publications'), 'check', '1']
-        end
-      when :write then [_('Check and send'), 'review', '1']
-      end
+      { id: "#{step}_form", step: step.to_s, method: :post }
     end
 
     def start_journey
@@ -63,13 +56,12 @@ module RequestJourney
         @copied = candidate if candidate && can?(:read, candidate)
       end
       @subject = subject_from_params
-      if %w[home about topics documents authorities].
-         include?(params[:journey_destination])
-        choices = helpers.request_journey_choices
-        return redirect_to destination_path(params[:journey_destination],
-                                            choices)
-      end
       @step = journey_step
+      return check_new_subject if new_publication_check?
+
+      handle_step_navigation
+      return if performed?
+
       prepare_step
       return unless @step == :write
 
@@ -77,10 +69,107 @@ module RequestJourney
       persist_initial_letter unless @draft_info_request.persisted?
     end
 
+    def new_publication_check?
+      request.post? && @draft_info_request.new_record? &&
+        @step == :subject && params[:check].present? &&
+        !params[:journey_destination].in?(DESTINATIONS)
+    end
+
+    # Show matches on the original form without saving a search. If there
+    # are none, open Write once, outside the frame, with an owned draft.
+    def check_new_subject
+      prepare_step
+      frame = turbo_frame_request_id == 'publication-check'
+      if @step == :write
+        save_subject
+        return head :created, location: editor_path if frame
+
+        redirect_to editor_path, status: :see_other
+      elsif frame
+        render partial: 'alaveteli_pro/info_requests/publication_check'
+      end
+    end
+
+    def handle_step_navigation
+      submitted = request.post? && params.key?(:subject)
+      save_subject if submitted
+      return leave_early_step if params[:journey_destination].in?(DESTINATIONS)
+      return unless submitted && @draft_info_request.persisted?
+
+      # Reloading the new page must not resubmit or duplicate the draft.
+      redirect_to new_alaveteli_pro_info_request_path(
+        draft_id: @draft_info_request.id, step: @step,
+        check: ('1' if params[:check].present?), from: @copied&.id
+      ), status: :see_other
+    end
+
+    # Starting to write, switching authority and leaving via the menu
+    # need a private return path. Keep edits to existing drafts too.
+    def save_subject
+      body = @info_request.public_body
+      return unless body
+      return if @subject.blank? && @draft_info_request.new_record?
+
+      draft = @draft_info_request
+      if draft.new_record?
+        start_letter
+        draft.user = current_user
+        draft.body = @outgoing_message.body
+      elsif draft.public_body != body
+        update_draft_greeting(draft, body)
+      end
+      draft.assign_attributes(title: @subject, public_body: body,
+                              journey_context: @journey_context)
+      if draft.new_record?
+        @draft_info_request = initial_draft(draft)
+      elsif draft.changed?
+        draft.save!
+      end
+    end
+
+    def update_draft_greeting(draft, body)
+      middle = RequestLetter.split(draft.body, draft.public_body&.name,
+                                   current_user.name)
+      return unless middle
+
+      draft.body = RequestLetter.join(middle, body.name, current_user.name)
+    end
+
+    # Back can restore the original form without its draft ID. A menu exit
+    # or authority change can replay it just as easily as Write.
+    # Keep just the last ID in the session. Never overwrite an edited draft
+    # or look up private wording in SQL to recognise a retry.
+    def initial_draft(candidate)
+      if (id = session[:last_started_draft_id])
+        previous = current_user.draft_info_requests.find_by(id: id)
+        fields = %i[public_body_id title body journey_context]
+        if previous && previous.created_at == previous.updated_at &&
+           previous.slice(*fields) == candidate.slice(*fields)
+          return previous
+        end
+      end
+
+      candidate.save!
+      session[:last_started_draft_id] = candidate.id
+      candidate
+    end
+
+    def leave_early_step
+      destination = params[:journey_destination]
+      choices = if @draft_info_request.persisted?
+                  { draft_id: @draft_info_request.id,
+                    step: @step == :who ? 'who' : 'subject' }
+                else
+                  helpers.request_journey_choices.except(:subject)
+                end
+      redirect_to destination_path(destination, choices), status: :see_other
+    end
+
     def subject_from_params
       subject =
         if params.key?(:subject) || params.key?(:question)
-          (params[:subject] || params[:question]).to_s.strip.first(200)
+          (params[:subject] || params[:question]).to_s.strip.
+            first(InfoRequest::MAX_TITLE_LENGTH)
         else
           @info_request.title.presence || @copied&.title.to_s
         end
@@ -99,10 +188,7 @@ module RequestJourney
       elsif @step == :subject && params[:check].present? && @subject.present?
         @suggestions =
           RequestJourney::Suggestions.new(@info_request.public_body, @subject)
-        unless [@suggestions.questions, @suggestions.documents,
-                @suggestions.releases].any?(&:any?)
-          @step = :write
-        end
+        @step = :write unless @suggestions.any?
       end
     end
 
@@ -170,7 +256,11 @@ module RequestJourney
         public_body: @info_request.public_body,
         journey_context: @journey_context
       )
-      redirect_to new_alaveteli_pro_info_request_path(
+      redirect_to editor_path
+    end
+
+    def editor_path
+      new_alaveteli_pro_info_request_path(
         draft_id: @draft_info_request.id, step: 'write', from: @copied&.id
       )
     end
@@ -223,10 +313,10 @@ module RequestJourney
           draft_id: draft.id,
           step: params[:journey_step]
         )
-      elsif %w[home about topics documents authorities].
-            include?(params[:journey_destination])
-        redirect_to destination_path(params[:journey_destination],
-                                     { draft_id: draft.id })
+      elsif DESTINATIONS.include?(params[:journey_destination])
+        destination = params[:journey_destination]
+        flash[:notice] = _('Draft saved.') if destination == 'search'
+        redirect_to destination_path(destination, { draft_id: draft.id })
       elsif params[:save_draft].present?
         redirect_to new_alaveteli_pro_info_request_path(draft_id: draft.id),
                     notice: _('Draft saved.')
@@ -236,6 +326,7 @@ module RequestJourney
     def destination_path(destination, choices)
       options = { request_choice: choices.presence }.compact
       case destination
+      when 'search' then site_search_path(options)
       when 'home' then alaveteli_pro_dashboard_path(options)
       when 'about'
         # The theme's help pack, when it has one.
@@ -283,8 +374,9 @@ module RequestJourney
             map { |tag| PublicBody.with_tag(tag) }.reduce(:or).select(:id)
         )
       end
-      scope.order('public_body_translations.name').limit(20).
-        includes(:tags, :translations).to_a.select(&:is_requestable?)
+      # Combining substring matches with typeahead IDs loses their order.
+      scope.order_by_name_match(query).limit(20).
+        preload(:tags, :translations).to_a.select(&:is_requestable?)
     end
   end
 end

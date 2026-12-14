@@ -61,7 +61,9 @@ module User::Erasable
       email: "#{sha}@invalid",
       url_name: sha,
       password: nil,
-      password_confirmation: nil
+      password_confirmation: nil,
+      email_bounced_at: nil,
+      email_bounce_message: ''
     )
   end
 
@@ -74,15 +76,9 @@ module User::Erasable
       confirmation_sent_at: nil, confirmed_at: nil,
       unconfirmed_email: nil, email_confirmed: false,
       otp_secret: nil, consumed_timestep: nil, devise_otp_backup_codes: [],
-      hashed_password: '', salt: nil, login_token: nil,
-      otp_secret_key: nil, otp_enabled: false, otp_counter: nil,
-      otp_last_used_at: nil, otp_enabled_at: nil,
-      otp_backup_codes_generated_at: nil
+      otp_enabled_at: nil, otp_backup_codes_generated_at: nil
     )
-    # otp_backup_codes is now an alias for the Devise column. Address the
-    # retained physical legacy column explicitly so both stores are erased.
-    self.class.where(id: id).update_all('"otp_backup_codes" = NULL')
     [authentication_returns, authentication_enrolments, pending_email_changes,
-     pending_request_drafts, post_redirects].each(&:delete_all)
+     pending_request_drafts].each(&:delete_all)
   end
 end

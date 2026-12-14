@@ -3,8 +3,9 @@
 <% else %>
   <h1><%= @title %></h1>
 <% end %>
-<section data-controller="disclosure-progress" data-disclosure-progress-url-value="<%= @work_path %>">
+<section data-controller="disclosure-progress" data-action="visibilitychange@document->disclosure-progress#schedule" data-disclosure-progress-url-value="<%= @work_path %>">
   <div id="disclosure-work-<%= @work.id %>" role="status">
     <%= render 'disclosures/work/status', work: @work, path: @work_path %>
   </div>
+  <p role="status" data-disclosure-progress-target="paused" hidden><%= _('Automatic updates have paused. Choose Check progress to get the latest status.') %></p>
 </section>

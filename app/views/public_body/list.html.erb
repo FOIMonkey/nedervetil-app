@@ -3,12 +3,11 @@
 <%= page_band _('Public authorities'), back: link_to(_('Authorities'), authority_groups_path) %>
 
 <div id="left_column_flip" class="left_column_flip left_column_flip--opposite">
-  <%= form_tag(list_public_bodies_default_url, :method => "get", :id=>"search_form") do %>
-    <div>
-      <label for="public_body_query"><%=_('Find an authority')%></label>
-      <%= text_field_tag(:public_body_query, params[:public_body_query], { :title => "type your search term here" } ) %>
-      <%= submit_tag(_("Search")) %>
-    </div>
+  <%= form_tag list_public_bodies_default_path, method: :get, id: 'search_form', class: 'body-search', role: 'search', enforce_utf8: false do %>
+    <label class="visually-hidden" for="public_body_query"><%= _('Find an authority') %></label>
+    <%= search_field_tag :public_body_query, params[:public_body_query], placeholder: _('Authority name'), maxlength: 200, autocomplete: 'off' %>
+    <%= request_journey_hidden_fields %>
+    <button type="submit" class="button"><%= _('Find') %></button>
   <% end %>
 
   <% if @category %>

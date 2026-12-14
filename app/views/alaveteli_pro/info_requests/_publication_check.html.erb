@@ -1,0 +1,27 @@
+<%= turbo_frame_tag 'publication-check', target: '_top', aria: { live: 'polite' } do %>
+  <% missing = params[:check].present? && @subject.blank? %>
+  <div class="request-question__field<%= ' request-question__field--error' if missing %>">
+    <label for="subject"><%= _('What is it about?') %></label>
+    <p class="request-question__error" id="subject-error" <%= 'hidden' unless missing %>><% if missing %><%= _('<b>Subject missing</b> Add a short title.') %><% end %></p>
+    <%# Keep the typed field itself so the browser can restore it on Back. %>
+    <%= text_field_tag :subject, @subject, maxlength: InfoRequest::MAX_TITLE_LENGTH, placeholder: _('School transport costs'),
+                       autofocus: missing, 'aria-invalid': ('true' if missing),
+                       data: ({ turbo_permanent: true } unless @draft_info_request&.persisted?),
+                       'aria-describedby': 'subject-error subject-hint' %>
+    <p class="request-sheet__hint" id="subject-hint">
+      <%= _('This will be the email subject. Use up to {{count}} characters.', count: InfoRequest::MAX_TITLE_LENGTH) %>
+      <% unless @draft_info_request&.persisted? %>
+        <%= _('We save a private draft when you start writing, change authority or use the main menu.') %>
+      <% end %>
+    </p>
+  </div>
+  <% if @suggestions %><%= render partial: 'alaveteli_pro/info_requests/publications', locals: { suggestions: @suggestions } %><% end %>
+  <div class="request-flow__bar">
+    <% if @suggestions %>
+      <button type="submit" name="step" value="write" data-turbo="false" class="button request-flow__next"><%= _('Write request') %></button>
+      <button type="submit" name="check" value="1" class="button request-flow__ghost"><%= _('Check publications') %></button>
+    <% else %>
+      <button type="submit" name="check" value="1" class="button request-flow__next"><%= _('Check publications') %></button>
+    <% end %>
+  </div>
+<% end %>

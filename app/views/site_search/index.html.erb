@@ -7,7 +7,7 @@
     <h1 class="page-band__title"><%= search.query? ? _('Search results') : _('Search') %></h1>
     <%= form_tag site_search_path, method: :get, role: 'search', enforce_utf8: false, class: 'band-search site-search__form' do %>
       <label for="site-search-q" class="visually-hidden"><%= _('Search authorities, topics, help, documents and disclosure log releases') %></label>
-      <input type="search" id="site-search-q" name="q" value="<%= search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Bin collections') %>">
+      <input type="search" id="site-search-q" name="q" value="<%= search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Parking fines') %>">
       <%= request_journey_hidden_fields %>
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
@@ -15,18 +15,36 @@
   <%= band_notice %>
 
   <% found = search.found %>
+  <% documents_incomplete = search.query? && search.documents_search.timed_out? %>
+  <% logs_incomplete = search.query? && search.releases_search.timed_out? %>
+  <% if logs_incomplete %>
+    <p class="site-search__intro" role="status"><%= _('Disclosure log search took too long. Try a more specific phrase.') %></p>
+  <% end %>
+  <% if documents_incomplete %>
+    <p class="site-search__intro" role="status"><%= _('Document search took too long. Try a more specific phrase or add a place.') %></p>
+  <% end %>
   <% if !search.query? %>
-    <p class="site-search__intro"><%= _('Search the authorities you can ask, our topics and help, published documents, and releases from authorities’ disclosure logs.') %></p>
+    <p class="site-search__intro"><%= _('Look for a public body, topic, help answer or published document. Results also include links to public bodies’ disclosure logs.') %></p>
   <% elsif found.empty? %>
     <div class="site-search__none">
-      <h2><%= _('Nothing matches “{{query}}”', query: search.query) %></h2>
-      <p><%= _('Try fewer or different words, a {{topic}}, or {{find}}.', topic: link_to(_('topic'), request_journey_destination('topics')), find: link_to(_('find who holds it'), request_journey_destination('authorities'))) %></p>
+      <% unless documents_incomplete || logs_incomplete %>
+        <% related = search.related_topics %>
+        <% if related.items.any? %>
+          <h2><%= _('No exact results for “{{query}}”', query: search.query) %></h2>
+          <h3 class="site-search__heading"><%= _('Related topics') %></h3>
+          <%= render 'site_search/topics', group: related %>
+        <% else %>
+          <h2><%= _('Nothing matches “{{query}}”', query: search.query) %></h2>
+          <p><%= _('Try fewer words or check the spelling.') %></p>
+        <% end %>
+      <% end %>
+      <p class="site-search__all"><%= link_to _('Browse all topics'), request_journey_destination('topics') %><%= MetaLine::GAP %><%= link_to _('Find an authority'), request_journey_destination('authorities') %></p>
     </div>
   <% else %>
     <% if found.size > 1 %>
       <ul class="site-search__jump" aria-label="<%= _('Results') %>">
         <% found.each do |group| %>
-          <li><a href="#found-<%= group.kind %>"><%= titles[group.kind] %> <span class="site-search__count">(<%= group.total %>)</span></a></li>
+          <li><a href="#found-<%= group.kind %>"><%= titles[group.kind] %> <span class="site-search__count">(<%= group.count_label %>)</span></a></li>
         <% end %>
       </ul>
     <% end %>

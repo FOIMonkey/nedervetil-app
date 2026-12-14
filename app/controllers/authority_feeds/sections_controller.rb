@@ -20,7 +20,10 @@ module AuthorityFeeds
         set_no_crawl_headers
       end
       releases = @page.releases
-      releases = releases.search(@query) if @query.present?
+      if @query.present?
+        reason = AuthorityGroups::ExternalRelease.keyword_match_column(@query)
+        releases = releases.search(@query).select('external_releases.*', reason)
+      end
       # Releases page separately; beside documents they are a shorter list.
       @releases =
         releases.order(Arel.sql('pinned_at IS NULL'),
@@ -51,6 +54,7 @@ module AuthorityFeeds
       @public_body =
         PublicBody.find_by_url_name_with_historic(params[:url_name]) or
         raise ActiveRecord::RecordNotFound
+      raise ActiveRecord::RecordNotFound if @public_body.internal_admin_body?
     end
 
     def documents?
@@ -62,7 +66,7 @@ module AuthorityFeeds
     end
 
     def overview
-      redirect_to(public_body_path(@public_body))
+      redirect_to helpers.authority_tab_path(@public_body, 'overview')
     end
 
     def tab(key, label)

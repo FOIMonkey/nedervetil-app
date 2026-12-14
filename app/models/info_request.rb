@@ -107,9 +107,6 @@ class InfoRequest < ApplicationRecord
            -> { order(:created_at) },
            inverse_of: :info_request,
            dependent: :destroy
-  has_many :user_info_request_sent_alerts,
-           inverse_of: :info_request,
-           dependent: :destroy
   has_many :censor_rules,
            -> { order(created_at: :desc) },
            as: :censorable,
@@ -279,7 +276,9 @@ class InfoRequest < ApplicationRecord
     info_request = new(title: draft.title,
                        user: draft.user,
                        public_body: draft.public_body)
-    info_request.outgoing_messages.new(body: draft.body,
+    middle = RequestLetter.split(draft.body, draft.public_body&.name,
+                                 draft.user&.name)
+    info_request.outgoing_messages.new(body: draft.body, editable_body: middle,
                                        status: 'ready',
                                        message_type: 'initial_request',
                                        what_doing: 'normal_sort',
@@ -1048,25 +1047,29 @@ class InfoRequest < ApplicationRecord
 
     old_body = public_body
     editor = opts.fetch(:editor)
+    attrs = { public_body: destination_public_body,
+              law_used: destination_public_body.legislation.key }
 
-    attrs = { public_body: destination_public_body }
+    moved = transaction do
+      next false unless update(attrs)
 
-    if destination_public_body
-      attrs[:law_used] = destination_public_body.legislation.key
+      if old_body&.id != public_body.id
+        Disclosures::Document.where(info_request_id: id).
+          update_all(public_body_id: public_body.id)
+        expire_database_state_for_move
+      end
+      log_event(
+        'move_request',
+        editor: editor,
+        public_body_url_name: public_body.url_name,
+        old_public_body_url_name: old_body.url_name
+      )
+      true
     end
+    return nil unless moved
 
-    return_val = if update(attrs)
-                   log_event(
-                     'move_request',
-                     editor: editor,
-                     public_body_url_name: public_body.url_name,
-                     old_public_body_url_name: old_body.url_name
-                   )
-
-                   public_body
-                 end
-
-    return_val
+    finish_move(old_scope: old_body, new_scope: public_body)
+    public_body
   end
 
   def move_to_user(destination_user, opts = {})
@@ -1075,22 +1078,26 @@ class InfoRequest < ApplicationRecord
     old_user = user
     editor = opts.fetch(:editor)
 
-    return_val = if update(user: destination_user)
-                   log_event(
-                     'move_request',
-                     editor: editor,
-                     user_url_name: user.url_name,
-                     old_user_url_name: old_user.url_name
-                   )
+    moved = transaction do
+      next false unless update(user: destination_user)
 
-                   user
-                 end
+      expire_database_state_for_move if old_user&.id != user.id
+      log_event(
+        'move_request',
+        editor: editor,
+        user_url_name: user.url_name,
+        old_user_url_name: old_user.url_name
+      )
+      true
+    end
+    return nil unless moved
 
+    finish_move(old_scope: old_user, new_scope: user)
     # HACK: Manually reset counter caches
     # https://github.com/rails/rails/issues/10865
     old_user.class.reset_counters(old_user.id, :info_requests)
     user.class.reset_counters(user.id, :info_requests)
-    return_val
+    user
   end
 
   # @see RequestSummaries#should_summarise?
@@ -1296,5 +1303,30 @@ class InfoRequest < ApplicationRecord
           message_id, 'visibility_changed'
         )
       end
+  end
+
+  def expire_database_state_for_move
+    clear_attachment_masks!
+    clear_in_database_caches!
+  end
+
+  def finish_move(old_scope:, new_scope:)
+    return if old_scope&.id == new_scope&.id
+
+    old_black = old_scope.present? &&
+                CensorRule.exists?(censorable: old_scope, colour: 'black')
+    enqueue_remask = foi_attachments.not_erased.exists?
+    ActiveRecord.after_all_transactions_commit do
+      foi_fragment_cache_directories.each { |dir| FileUtils.rm_rf(dir) }
+      RegulatorPack.purge_for_request!(id)
+      next unless enqueue_remask
+
+      InfoRequest::MoveRemaskJob.perform_later(
+        id,
+        old_had_black_rules: old_black,
+        new_scope_type: new_scope.class.name,
+        new_scope_id: new_scope.id
+      )
+    end
   end
 end

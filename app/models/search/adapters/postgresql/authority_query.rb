@@ -8,9 +8,11 @@ module Search
         RANK_WEIGHTS = '{0, 0.2, 0, 1}'.freeze
 
         # tsquery_value is ORed terms; all_terms is the same terms ANDed.
-        def initialize(tsquery_value, all_terms:, exclude_tags: [])
+        def initialize(tsquery_value, all_terms:, exact_name: nil,
+                       exclude_tags: [])
           @tsquery_value = tsquery_value
           @all_terms = all_terms
+          @exact_name = exact_name
           @exclude_tags = Array(exclude_tags)
           super(tsquery_value, {})
         end
@@ -38,7 +40,8 @@ module Search
 
         def binds
           { tsq: @tsquery_value, all_terms: @all_terms.to_s,
-            tags: @exclude_tags,
+            tags: @exclude_tags, exact_name: @exact_name,
+            locale: AlaveteliLocalization.locale.to_s,
             default_locale: AlaveteliLocalization.default_locale.to_s }
         end
 
@@ -97,8 +100,27 @@ module Search
             "WHERE model_type = 'PublicBody' AND name IN (:tags))"
         end
 
+        # The default translation is already joined. Only look for a second
+        # spelling when the visitor is using another locale.
+        def exact_name_sql
+          match = 'lower(:exact_name) IN (lower(t.name), lower(t.short_name))'
+          locale = AlaveteliLocalization.locale
+          return match if AlaveteliLocalization.default_locale?(locale)
+
+          <<~SQL.squish
+            #{match} OR EXISTS (
+              SELECT 1 FROM public_body_translations tr
+              WHERE tr.public_body_id = t.public_body_id AND tr.locale = :locale
+                AND lower(:exact_name) IN (lower(tr.name), lower(tr.short_name))
+            )
+          SQL
+        end
+
         def order_sql
-          "bool_or(#{all_terms_sql}) DESC, rank DESC, min(length(t.name)), id"
+          <<~SQL.squish
+            min(CASE WHEN #{exact_name_sql} THEN 0 ELSE 1 END),
+            bool_or(#{all_terms_sql}) DESC, rank DESC, min(length(t.name)), id
+          SQL
         end
 
         def select_rows(limit, offset)

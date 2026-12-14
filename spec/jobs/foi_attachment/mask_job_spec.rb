@@ -105,28 +105,27 @@ RSpec.describe FoiAttachment::MaskJob, type: :job do
 
     after { described_class.unlock! }
 
-    shared_examples 'frees the lock' do
-      it 'discards the job and frees its lock' do
-        job = described_class.perform_later(attachment)
-        clear_enqueued_jobs
-        expect_any_instance_of(FoiAttachment).not_to receive(:mask)
-        allow(GlobalID::Locator).to receive(:locate).and_raise(error)
+    def expect_discard_and_unlock
+      job = described_class.perform_later(attachment)
+      clear_enqueued_jobs
+      expect_any_instance_of(FoiAttachment).not_to receive(:mask)
+      yield
 
-        ActiveJob::Base.execute(job.serialize)
+      ActiveJob::Base.execute(job.serialize)
 
-        expect { described_class.perform_later(attachment) }.
-          to have_enqueued_job(described_class).exactly(:once)
+      expect { described_class.perform_later(attachment) }.
+        to have_enqueued_job(described_class).exactly(:once)
+    end
+
+    it 'discards the job and frees its lock when the database is unavailable' do
+      expect_discard_and_unlock do
+        allow(FoiAttachment).to receive(:unscoped).
+          and_raise(ActiveRecord::ConnectionNotEstablished)
       end
     end
 
-    context 'because the database connection dropped' do
-      let(:error) { ActiveRecord::ConnectionNotEstablished }
-      include_examples 'frees the lock'
-    end
-
-    context 'because the part has gone' do
-      let(:error) { ActiveRecord::RecordNotFound }
-      include_examples 'frees the lock'
+    it 'discards the job and frees its lock when the part has gone' do
+      expect_discard_and_unlock { attachment.delete }
     end
   end
 

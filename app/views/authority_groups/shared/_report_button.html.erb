@@ -10,5 +10,6 @@
     <input type="hidden" name="release_id" value="<%= release.id %>">
   <% end %>
   <input type="hidden" name="return_to" value="<%= request.fullpath %>">
+  <%= request_journey_hidden_fields(draft_only: true) %>
   <button type="submit" class="release-report-link"><%= label %><% if release && !local_assigns[:label] %><span class="visually-hidden"> <%= _('“{{title}}”', title: release.title) %></span><% end %></button>
 <% end %>

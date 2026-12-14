@@ -34,6 +34,7 @@ class InfoRequestBatch < ApplicationRecord
   attr_accessor :ignore_existing_batch
 
   validates_presence_of :body
+  validate :body_length, on: :create
   validates_absence_of :existing_batch,
                        unless: -> { ignore_existing_batch },
                        on: :create
@@ -176,7 +177,7 @@ class InfoRequestBatch < ApplicationRecord
     body = OutgoingMessage.fill_in_salutation(self.body, public_body)
     info_request = InfoRequest.build_from_attributes(
       { title: title, public_body: public_body },
-      { body: body },
+      { body: body, editable_body: self.body },
       user
     )
     info_request
@@ -300,6 +301,10 @@ class InfoRequestBatch < ApplicationRecord
   before_create :request_limits_check
 
   private
+
+  def body_length
+    RequestLetter::Length.validate(self, body, RequestLetter::Length::REQUEST)
+  end
 
   def request_limits_check
     raise RequestLimits::BatchesOff unless RequestLimits.batches_allowed?(user)

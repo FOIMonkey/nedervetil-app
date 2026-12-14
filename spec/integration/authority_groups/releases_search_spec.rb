@@ -40,6 +40,21 @@ RSpec.describe 'External release search and safety page' do
     )
   end
 
+  it 'opens the named authority’s documents from either log listing' do
+    make_release(westmoor, 'Road repairs', Date.new(2026, 6, 1))
+    ['/releases', '/documents', '/documents?kind=disclosure_log'].each do |path|
+      get path
+      href = page.at_css('.releases__authority')['href']
+      expect(href).to eq("/body/#{westmoor.url_name}/documents")
+      get href
+      expect(response).to have_http_status(:ok)
+      expect(page.css('#navigation [aria-current=true]').map(&:text)).
+        to eq(['Authorities'])
+      expect(page.at_css('.body-tabs [aria-current]').text).to eq('Documents')
+      expect(page.at_css('.body-elsewhere').text).to include('Road repairs')
+    end
+  end
+
   it 'lists visible releases newest first with report forms and stays indexable unfiltered' do
     older = make_release(westmoor, 'Cycle lanes budget', Date.new(2025, 5, 1))
     newer = make_release(northshire, 'Library opening hours',
@@ -175,5 +190,56 @@ RSpec.describe 'External release search and safety page' do
     form = page.at_css('form.body-search')
     expect(form['action']).to eq('/releases')
     expect(form.at_css('input[name="group"]')['value']).to eq('south_east')
+  end
+
+  it 'shows date provenance and a reason without listing other keywords' do
+    day = Date.new(2026, 3, 1)
+    hidden = make_release(westmoor, 'Hidden record', day,
+                          keywords: 'grants', hidden_at: Time.current)
+    entry = make_release(westmoor, 'Council budget', day,
+                         keywords: 'grants unseenmarker',
+                         date_source: 'received')
+    make_release(northshire, 'Grants', day, date_source: 'published')
+    make_release(northshire, 'Grants review', day)
+    %w[/search /releases /documents].each do |path|
+      get path, params: { q: 'grants' }
+      expect(response).to have_http_status(:ok)
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+      expect(response.body).not_to include('unseenmarker', hidden.url)
+      expect(page.text).to include('Request received 1 Mar 2026',
+                                   'Published 1 Mar 2026',
+                                   'Log date 1 Mar 2026')
+      expect(page.text.scan('Keyword match').size).to eq(1)
+      expect(page.at_css("a[href='#{entry.url}']")['rel'].split).
+        to include('noreferrer')
+    end
+    entry.hide!
+    get '/documents', params: { kind: 'disclosure_log', q: 'grants' }
+    expect(response.body).not_to include(entry.url, 'Keyword match')
+    get '/documents.json', params: { q: 'grants' }
+    expect(response.parsed_body).to be_empty
+  end
+
+  it 'shows a visible warning when browsing logs times out' do
+    allow(AuthorityGroups::ExternalRelease).to receive(:transaction).
+      and_raise(ActiveRecord::QueryCanceled)
+    get '/releases'
+    heading = page.at_css('#releases-count')
+    expect(heading.text).to include('Disclosure log search took too long')
+    expect(heading['class']).not_to include('visually-hidden')
+    expect(page.text).not_to include('No disclosure log releases listed')
+  end
+
+  it 'explains incomplete external results in both combined searches' do
+    allow(AuthorityGroups::ExternalRelease).to receive(:transaction).
+      and_raise(ActiveRecord::QueryCanceled)
+    %w[/search /documents].each do |path|
+      get path, params: { q: 'zebracorn' }
+      expect(page.text).to include('Disclosure log search took too long')
+      expect(page.text).not_to include('Nothing matches',
+                                       'No published documents match')
+    end
+    expect(AuthorityGroups::ExternalRelease).to have_received(:transaction).
+      twice
   end
 end

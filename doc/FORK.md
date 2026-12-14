@@ -62,7 +62,7 @@ See [`THEME-ASSETS-UPGRADE.md`](THEME-ASSETS-UPGRADE.md) for theme authoring and
   * Body-level Stimulus controllers (`confirm`, `method-link`, `form-lock`) replace jQuery UJS. `announcement-dismiss` paired with `button_to` replaces jQuery `remote: true`.
   * `TurboDrive` provides per-controller and per-action `turbo_drive false` opt-outs and `keep_no_turbo_copy!`. Signed-in pages always emit `turbo-cache-control: no-cache` so browser Back never restores private pages from Turbo's client cache.
   * Headless Chromium system specs run via Cuprite (`spec/support/javascript_driver.rb`, `js: true`) and fail on any JavaScript error.
-* **Neutral no-theme default & local Trix:** Core supplies neutral design tokens (`responsive/features/tokens`) and its own Bootstrap-free admin stylesheet (`admin.scss`), so the application runs cleanly with `THEME_URLS: []`. Trix is vendored locally in `vendor/assets/javascripts/trix.js` rather than loaded from a CDN.
+* **Neutral no-theme default & gem-served Trix:** Core supplies neutral design tokens (`responsive/features/tokens`) and its own Bootstrap-free admin stylesheet (`admin.scss`), so the application runs cleanly with `THEME_URLS: []`. Trix is served locally from the `action_text-trix` gem (loaded with `defer: true` on admin pages) rather than from a CDN, and admin-only `sortablejs` is pinned with `preload: false` on public pages.
 
 ---
 
@@ -84,7 +84,7 @@ See [`THEME-ASSETS-UPGRADE.md`](THEME-ASSETS-UPGRADE.md) for theme authoring and
 * **PostgreSQL-only index (no Xapian):** Builds on upstream Alaveteli's PostgreSQL search foundation (`search_documents` partitioned table, `Searchable`, `SearchDocument`, `Search::Adapters::Postgresql::Adapter` with materialised CTEs and ranking) and removes Xapian (`xapian-full-alaveteli`, `acts_as_xapian`, `acts_as_xapian_jobs`, scripts, and health/metric checks) completely so PostgreSQL is the sole search backend.
 * **Authority-only typeahead with typo fallback:** `Search.typeahead` serves `PublicBody` lookups only (`AuthorityQuery`, plus `SimilarNameQuery` over `public_body_translations.name` using `pg_trgm` word similarity adapted from upstream `pg_trgm` branch work), normalising apostrophes (`Searchable.without_apostrophes`), ranking all-term proximity matches first, and excluding tagged authorities (`exclude_tags`) before counting.
 * **Composable scoped search:** `Model.search_scope(query, **options)` (or `Search.search_scope`) returns a chainable `ActiveRecord::Relation` that composes with permission scopes, filters, and pagination across admin listings.
-* **Private-archive search boundary:** `InfoRequest` and `OutgoingMessage` index solely into `admin_index` via `PrivateArchive::Policy.searchable_options`, ensuring private correspondence never enters public search results. Published documents are searched separately through `Disclosures::Search`.
+* **Private-archive search boundary & listed-document entries:** `InfoRequest` and `OutgoingMessage` index solely into `admin_index` via `PrivateArchive::Policy.searchable_options`, ensuring private correspondence never enters public search results. Published documents are searched separately through `Disclosures::Search` against `disclosure_search_entries` (`Disclosures::SearchEntry`), a trigger-maintained listed-only table with heading and capped `lz4` full-text `tsvector`s.
 
 ---
 
@@ -124,7 +124,8 @@ See [`SANDBOX.md`](SANDBOX.md) for `AlaveteliSandbox::Job`, bubblewrap + seccomp
 ## Request Lifecycle, Deadlines & Optional Reply Reading
 
 * **Unified request journey (`RequestJourney`):**
-  * Signed-in accounts draft, preview, and send requests through the step-by-step inbox flow (`RequestJourney::ProRequestSteps`, `RequestJourney::Review`, `RequestJourney::Checks`, `RequestJourney::Suggestions`, `RequestLetter`, `RequestJourney::NavigationHelper`), with `DraftInfoRequest` storing `journey_context`.
+  * Signed-in accounts draft, preview, and send requests through the step-by-step inbox flow (`RequestJourney::ProRequestSteps`, `RequestJourney::Review`, `RequestJourney::Checks`, `RequestJourney::Suggestions`, `RequestLetter`, `RequestLetter::Length`, `RequestJourney::NavigationHelper`), with `DraftInfoRequest` storing `journey_context` and POST draft-preserving navigation keeping private wording out of URLs.
+  * Enforces separate Unicode character limits (`RequestLetter::Length`: 3,000 characters for new requests and batch templates, 10,000 characters for follow-ups and internal reviews, and 200 characters for subjects) with matching browser/server counting and optional local review suggestions (`RequestJourney::Checks::Phrases`).
   * Signed-out visitors start anonymously and hand off into an owned inbox draft on sign-in (`PendingRequestDraft`). Sending requires a signed review token matching the current draft fingerprint.
   * `OutgoingMessage::DeliveryTransitions` updates request state under row locks on delivery failures and follow-up resends without consuming unread replies.
   * `InfoRequest.find_existing` scopes duplicate checks to the caller's own requests (`within:`), and `NewRequestChecks` runs spam-term and first-request Turnstile checks.

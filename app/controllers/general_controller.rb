@@ -11,8 +11,8 @@ class GeneralController < ApplicationController
   def frontpage
     @topics = Topics::Topic.home
     @topic_count = Topics::Topic.all.size
-    latest = Disclosures::Search.new({})
-    @latest = latest.results.first(Topics::TopicsController::LATEST)
+    latest = Disclosures::Search.new({}, Topics::TopicsController::LATEST)
+    @latest = latest.results
     @latest_sheets = latest.sheet_previews
     @title = site_name
     render template: 'topics/topics/home'

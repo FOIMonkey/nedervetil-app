@@ -1,14 +1,15 @@
 module AuthorityFeeds
   # Helpers for the sections of an authority's page.
   module PagesHelper
-    def authority_tab_path(body, key)
+    def authority_tab_path(body, key, **options)
+      options = options.merge(request_journey_draft_params)
       case key
       when 'documents'
-        public_body_documents_path(url_name: body.url_name)
+        public_body_documents_path(url_name: body.url_name, **options)
       when 'foi_record'
-        public_body_foi_record_path(url_name: body.url_name)
+        public_body_foi_record_path(url_name: body.url_name, **options)
       else
-        public_body_path(body)
+        public_body_path(body, options)
       end
     end
 

@@ -120,11 +120,13 @@ RSpec.describe 'Office files read by their callers, in the worker and here' do
 
       it 'decides the same for a spreadsheet hold' do
         attachment = instance_double(FoiAttachment, id: 1)
-        blob = instance_double(ActiveStorage::Blob, content_type: type,
-                                                    download: bytes)
-        hold = FoiAttachment::SpreadsheetHold.new(blob, {})
-        here, there = both { hold.send(:looks_personal?, attachment) }
-        expect(there).to eq(here)
+        on_disk(name, bytes) do |path|
+          blob = instance_double(ActiveStorage::Blob, content_type: type)
+          allow(blob).to receive(:open) { |&read| File.open(path, 'rb', &read) }
+          hold = FoiAttachment::SpreadsheetHold.new(blob, {})
+          here, there = both { hold.send(:looks_personal?, attachment) }
+          expect(there).to eq(here)
+        end
       end
 
       it 'tidies to the same bytes' do

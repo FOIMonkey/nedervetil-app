@@ -16,6 +16,23 @@ RSpec.describe 'general/_responsive_topnav' do
     allow(view).to receive(:current_user).and_return(account)
   end
 
+  shared_examples 'the current section' do
+    {
+      'authority_feeds/sections' => 'Authorities',
+      'authority_groups/releases' => 'Documents',
+      'authority_groups/release_reports' => 'Documents',
+      'help_refusals' => 'Help'
+    }.each do |controller_name, label|
+      it "keeps #{label} selected on #{controller_name}" do
+        allow(HelpSite).to receive(:pack?).and_return(true)
+        view.params[:controller] = controller_name
+        render_view
+        expect(rendered).to have_css('#topnav li.selected', count: 1)
+        expect(rendered).to have_css('#topnav li.selected a', exact_text: label)
+      end
+    end
+  end
+
   # Every signed-in account has the inbox, whatever its role or the flag says.
   shared_examples 'the inbox navigation' do
     it 'shows a Home link to the inbox in place of Dashboard and Requests' do
@@ -38,10 +55,13 @@ RSpec.describe 'general/_responsive_topnav' do
     end
 
     include_examples 'the inbox navigation'
+    include_examples 'the current section'
   end
 
   context 'when nobody is signed in' do
     before { allow(view).to receive(:current_user).and_return(nil) }
+
+    include_examples 'the current section'
 
     it 'does not show the Home link' do
       render_view

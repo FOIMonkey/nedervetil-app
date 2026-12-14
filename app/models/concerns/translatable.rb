@@ -8,10 +8,6 @@ module Translatable
                                   reject_if: :empty_translation_in_params?
   end
 
-  def find_translation_by_locale(locale)
-    translations.find_by_locale(locale)
-  end
-
   def translated_versions
     translations
   end

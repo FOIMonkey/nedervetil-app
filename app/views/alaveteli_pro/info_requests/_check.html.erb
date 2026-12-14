@@ -1,14 +1,17 @@
 <% body = @info_request.public_body %>
 <% signer = current_user.name %>
+<% title_error = @info_request.errors[:title].any? %>
+<% letter_attributes = request_letter_attributes(@outgoing_message, autofocus: !title_error) %>
 <% earlier = @draft_info_request&.public_body %>
-<% middle = RequestLetter.split(@outgoing_message.body, body.name, signer) ||
-            (earlier && RequestLetter.split(@outgoing_message.body, earlier.name, signer)) %>
+<% letter = @outgoing_message.raw_body %>
+<% middle = RequestLetter.split(letter, body.name, signer) ||
+            (earlier && RequestLetter.split(letter, earlier.name, signer)) %>
 <%= form_tag alaveteli_pro_info_requests_path, id: 'write_form', class: 'request-flow request-flow--two request-check' do %>
   <% if @draft_info_request&.persisted? %><%= hidden_field_tag :draft_id, @draft_info_request.id, id: nil %><% end %>
   <%= hidden_field_tag 'info_request[public_body_id]', body.id, id: nil %>
   <% (@journey_context || {}).each do |key, value| %><%= hidden_field_tag "journey[#{key}]", value, id: nil %><% end %>
-  <%# Enter opens Check and send. %>
-  <button type="submit" name="review" value="1" hidden><%= _('Check and send') %></button>
+  <%# Enter opens the review. %>
+  <button type="submit" name="review" value="1" hidden><%= _('Review request') %></button>
   <div class="request-flow__main">
     <% if @copied %>
       <p class="request-flow__quiet"><%= _('Copied from your request of {{date}} to {{public_body_name}}. Change it, then send.', date: I18n.l(@copied.created_at.to_date, format: '%-d %b'), public_body_name: @copied.public_body.name) %></p>
@@ -18,27 +21,33 @@
         <button type="submit" name="journey_step" value="who" class="request-to__change"><%= _('Change authority') %></button></p>
       <div class="request-sheet__subject">
         <label for="info_request_title"><%= _('Subject') %></label>
-        <%= text_field_tag 'info_request[title]', @info_request.title, id: 'info_request_title', size: 50, 'aria-describedby': 'request-subject-hint' %>
+        <%= text_field_tag 'info_request[title]', @info_request.title, id: 'info_request_title', size: 50,
+                           autofocus: title_error, 'aria-invalid': ('true' if title_error),
+                           'aria-describedby': (title_error ? 'errorExplanation request-subject-hint' : 'request-subject-hint') %>
         <button type="submit" name="journey_step" value="publications" class="request-to__change"><%= _('Check publications') %></button>
-        <p class="request-sheet__hint" id="request-subject-hint"><%= _('A short title. They see it as the email subject.') %></p>
+        <p class="request-sheet__hint" id="request-subject-hint"><%= _('This will be the email subject. Use up to {{count}} characters.', count: InfoRequest::MAX_TITLE_LENGTH) %></p>
       </div>
       <div class="request-sheet__letter">
         <% if middle %>
           <%= render partial: 'general/letter_sheet',
                      locals: { greeting: RequestLetter.greeting(body.name), label: _('Your request'), text: middle,
-                               rows: 10, signoff: RequestLetter.template.signoff, signer: signer } %>
+                               rows: 10, letter_attributes: letter_attributes, signoff: RequestLetter.template.signoff, signer: signer } %>
         <% else %>
           <label class="request-sheet__label" for="outgoing_message_body"><%= _('Your request') %></label>
-          <%= text_area_tag 'outgoing_message[body]', @outgoing_message.body, id: 'outgoing_message_body', rows: 16, class: 'request-sheet__text' %>
+          <%= text_area_tag 'outgoing_message[body]', letter, id: 'outgoing_message_body', rows: 16, class: 'request-sheet__text', **letter_attributes %>
         <% end %>
       </div>
     </div>
+    <%= render partial: 'request/new_message_text_length', locals: {
+      field: middle ? '#outgoing_message_letter' : '#outgoing_message_body',
+      hint: _('Name the records or figures you want and the dates they cover.')
+    } %>
   </div>
   <aside class="request-flow__side request-flow__check">
     <%= render partial: 'alaveteli_pro/info_requests/facts', locals: { body: body } %>
     <div class="request-check__actions">
+      <button type="submit" name="review" value="1" class="button request-flow__send"><%= _('Review request') %></button>
       <button type="submit" name="save_draft" value="1" class="button request-flow__ghost"><%= _('Save draft') %></button>
-      <button type="submit" name="review" value="1" class="button request-flow__send"><%= _('Check and send') %></button>
     </div>
   </aside>
 <% end %>

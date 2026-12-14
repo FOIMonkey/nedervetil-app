@@ -100,9 +100,7 @@ RSpec.describe 'Published document JSON' do
       ).to all(be_present)
     end
     selection = queries.find do |query|
-      query.match?(
-        /\ASELECT (?:"disclosure_documents"\."id"|disclosure_documents.id) FROM/
-      )
+      query.start_with?('SELECT "disclosure_search_entries"."document_id" FROM')
     end
     expect(selection).to match(/LIMIT /)
     expect(selection).to match(/OFFSET /)

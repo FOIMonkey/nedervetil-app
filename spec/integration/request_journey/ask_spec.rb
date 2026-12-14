@@ -54,15 +54,17 @@ RSpec.describe 'Asking, with choices carried', feature: :alaveteli_pro do
   end
 
   describe RequestJourney::Checks do
-    it 'shows one check, from the letter alone: all emails first, then a letter about the writer' do
+    it 'shows one check and prioritises broad mail over an ambiguous personal reference' do
       expect(described_class.for(
         'Please send all emails between the leader and the developer.'
       ).line).to eq('Name the records')
       about = described_class.for('Please send a copy of my file and the ' \
                                   'notes about my tenancy.')
-      expect([about.line, about.note, about.link.first]).
-        to eq(['About you?', 'Ask for your own records with a subject access ' \
-                             'request.', 'Ask for own records'])
+      expect(about.line).to eq('About you?')
+      expect(about.note).to eq('For your own personal information, make a ' \
+                               'subject access request directly to the ' \
+                               'organisation.')
+      expect(about.link.first).to eq('How to ask')
       expect(described_class.for('All correspondence about my planning ' \
                                  'application.').line).to eq('Name the records')
       # The evidence favours no advice for a list of many questions.
@@ -128,7 +130,11 @@ RSpec.describe 'Asking, with choices carried', feature: :alaveteli_pro do
     expect(page.at_css('textarea[name="outgoing_message[letter]"]').text.strip).
       to eq(question)
     expect(page.css('.request-check__actions button').map(&:text)).
-      to eq(['Save draft', 'Check and send'])
+      to eq(['Review request', 'Save draft'])
+    expect(page.at_css('.flow-facts').text).to include(
+      'Private on this site',
+      "#{council.name} gets your name, subject and message."
+    )
     expect(page.css('#write_form button[name="journey_step"]').map { |button|
                       button['value']
                     }).to eq(%w[who publications])
@@ -155,12 +161,13 @@ RSpec.describe 'Asking, with choices carried', feature: :alaveteli_pro do
 
   it 'shows at most one check on Check and send' do
     sign_in(owner)
-    check_and_send('Please send all emails about the gritting contract.')
+    check_and_send('Please send all emails about the gritting contract ' \
+                   'for our records.')
     follow_redirect!
     expect(page.at_css('#content h1').text).to eq('Check and send')
     expect(page.at_css('.request-check__nudge').text.squish).
-      to eq('Name the records Limit it to the people, dates and records you ' \
-            'need.')
+      to eq('Name the records Limit it to the people, dates and records ' \
+            'you need. Edit request')
   end
 
   it 'saves the letter as typed with Save draft, and sends the letter as edited' do

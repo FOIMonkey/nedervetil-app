@@ -42,9 +42,12 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
   end
 
   it 'publishes the clean file and queues the refused one with its reason' do
+    clean_docx = OfficeFixtures.word(
+      '<w:p><w:r><w:t>The road contract summary.</w:t></w:r></w:p>',
+      core: nil
+    )
     message, clean, refused = deliver(
-      [['clean.docx', docx_type,
-        AttachmentFixtures.docx(paragraphs: ['The road contract summary.'])],
+      [['clean.docx', docx_type, clean_docx],
        ['login.docx', docx_type,
         AttachmentFixtures.docx(paragraphs: ["Sign in here: #{login_url}"])]]
     )

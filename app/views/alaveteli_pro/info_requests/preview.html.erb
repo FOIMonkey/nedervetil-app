@@ -4,7 +4,9 @@
   <% body = @info_request.public_body %>
   <% @title = _('Check and send') %>
   <% content_for :body_class, 'band-view request-flow-view' %>
-  <% check = RequestJourney::Checks.for("#{@info_request.title}\n#{@outgoing_message.body}") %>
+  <% letter = @outgoing_message.body %>
+  <% check = RequestJourney::Checks.review(subject: @info_request.title, body: @outgoing_message.raw_body, recipient: body.name, signer: current_user.name) %>
+  <% edit = link_to _('Edit request'), new_alaveteli_pro_info_request_path(draft_id: @draft_info_request.id, step: 'write') %>
   <header class="page-band request-flow-band">
     <h1 class="page-band__title"><%= @title %></h1>
     <%= render partial: 'alaveteli_pro/info_requests/steps', locals: {
@@ -17,14 +19,18 @@
     <div class="request-flow__main">
       <% if check %>
         <p class="request-check__nudge" role="note"><b><%= check.line %></b> <%= check.note %>
-          <% if check.link %><%= link_to check.link.last, class: 'topic-out' do %><%= check.link.first %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %><% end %></p>
+          <% if check.link %>
+            <%= link_to check.link.last, class: 'topic-out', rel: 'noreferrer' do %><%= check.link.first %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
+          <% end %>
+          <%= edit %>
+        </p>
       <% end %>
       <div class="request-sheet">
         <p class="request-sheet__to"><%= _('To <b>{{authority}}</b>', authority: body.name) %></p>
         <div class="request-sheet__subject"><h2><%= @info_request.title %></h2></div>
-        <div class="request-sheet__letter request-sheet__review"><%= simple_format(h(@outgoing_message.body)) %></div>
+        <div class="request-sheet__letter request-sheet__review"><%= simple_format(h(letter)) %></div>
       </div>
-      <p><%= link_to _('Write request'), new_alaveteli_pro_info_request_path(draft_id: @draft_info_request.id, step: 'write') %></p>
+      <% unless check %><p><%= edit %></p><% end %>
     </div>
     <aside class="request-flow__side request-flow__check">
       <%= render partial: 'alaveteli_pro/info_requests/facts', locals: { body: body } %>
