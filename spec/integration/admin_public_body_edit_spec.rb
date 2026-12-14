@@ -28,7 +28,7 @@ RSpec.describe 'Editing a Public Body' do
   end
 
   it 'can add a translation for a single locale' do
-    expect(@body.find_translation_by_locale('fr')).to be_nil
+    expect(@body.translations.find_by(locale: 'fr')).to be_nil
     using_session(@admin) do
       visit edit_admin_body_path(@body)
       fill_in 'public_body_translations_attributes_fr_name',
@@ -48,14 +48,14 @@ RSpec.describe 'Editing a Public Body' do
       click_button 'Save'
 
       # Add FR translation
-      expect(@body.find_translation_by_locale('fr')).to be_nil
+      expect(@body.translations.find_by(locale: 'fr')).to be_nil
       visit edit_admin_body_path(@body)
       fill_in 'public_body_translations_attributes_fr_name',
               with: 'New Quango FR'
       click_button 'Save'
 
       # Add ES translation
-      expect(@body.find_translation_by_locale('es')).to be_nil
+      expect(@body.translations.find_by(locale: 'es')).to be_nil
       visit edit_admin_body_path(@body)
       fill_in 'public_body_translations_attributes_es_name',
               with: 'New Quango ES'

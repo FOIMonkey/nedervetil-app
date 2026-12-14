@@ -139,15 +139,17 @@ class RequestController < ApplicationController
       return
     end
 
-    # See if values were valid or not
-    unless @info_request.valid?
+    # The browser draft stores the submitted bytes, before normalisation.
+    # Keep the original form available to edit before preview or sign-in.
+    oversized = oversized_draft_field
+    if oversized || !@info_request.valid?
+      add_draft_size_errors(oversized) if oversized
       # We don't want the error "Outgoing messages is invalid", as in this
       # case the list of errors will also contain a more specific error
       # describing the reason it is invalid.
       @info_request.errors.delete(:outgoing_messages)
 
-      render action: 'new', status: :unprocessable_content
-      return
+      return render action: 'new', status: :unprocessable_content
     end
 
     # Show preview page, if it is a preview
@@ -382,6 +384,31 @@ class RequestController < ApplicationController
     render action: 'preview'
   end
 
+  def oversized_draft_field
+    PendingRequestDraft.oversized_field(
+      title: params.dig(:info_request, :title),
+      body: params.dig(:outgoing_message, :body)
+    )
+  end
+
+  def add_draft_size_errors(field)
+    # Show the usual character excess without running every validation on
+    # a large paste. Only outer whitespace can exceed storage on its own.
+    RequestLetter::Length.validate(
+      @outgoing_message, @outgoing_message.raw_body, RequestLetter::Length::REQUEST
+    )
+    if field == :title
+      @info_request.errors.add(:title,
+        _('This draft has not been saved. Shorten the summary to ' \
+          '{{count}} characters or fewer.',
+          count: InfoRequest::MAX_TITLE_LENGTH))
+    elsif @outgoing_message.errors[:body].empty?
+      @outgoing_message.errors.add(:body,
+        _('Draft not saved. Remove extra spaces or blank lines at the ' \
+          'start or end of your request and try again.'))
+    end
+  end
+
   # Signed-in accounts compose in the inbox form (which runs NewRequestChecks).
   def redirect_accounts_to_inbox_form
     return unless request_user
@@ -389,17 +416,21 @@ class RequestController < ApplicationController
     if request.post? && params[:info_request] && params[:outgoing_message]
       raise PermissionDenied unless can?(:create, InfoRequest)
 
+      # The writer may have signed in from another tab. Let new show the
+      # same editable error without replacing or claiming an earlier draft.
+      body = params.dig(:outgoing_message, :body)
+      return if action_name == 'new' &&
+                (oversized_draft_field || RequestLetter::Length.over_request?(body))
+
       pending = PendingRequestDraft.capture(session,
         title: params.dig(:info_request, :title),
-        body: params.dig(:outgoing_message, :body),
+        body: body,
         public_body_id: params.dig(:info_request, :public_body_id))
       pending&.bind_to(current_user)
       draft = PendingRequestDraft.claim(session, current_user)
-      if draft
-        return redirect_to(
-          new_alaveteli_pro_info_request_path(draft_id: draft.id)
-        )
-      end
+      return redirect_to(
+        new_alaveteli_pro_info_request_path(draft_id: draft.id)
+      ) if draft
     end
     if params[:url_name]
       redirect_to(

@@ -284,6 +284,33 @@ RSpec.describe 'Admin incoming messages', type: :request do
       end
 
       context "not all the messages can be destroyed" do
+        it 'keeps the failed reply and commits the other deletion' do
+          ids = spam_ids
+          failed_id = spam2.id
+          allow_any_instance_of(InfoRequest).
+            to receive(:log_event).and_wrap_original do |method, type, data|
+              deleted_id = data[:deleted_incoming_message_id]
+              failed = type == 'destroy_incoming' && deleted_id == failed_id
+              raise 'audit write failed' if failed
+
+              method.call(type, data)
+            end
+
+          post bulk_destroy_admin_incoming_messages_path, params: {
+            request_id: info_request.id, ids: ids.join(','), commit: 'Yes'
+          }
+
+          expect(IncomingMessage).to exist(failed_id)
+          expect(IncomingMessage).not_to exist(spam1.id)
+          expect(flash[:error]).to include(failed_id.to_s)
+          events = info_request.info_request_events.
+                   where(event_type: 'destroy_incoming')
+          audited_ids = events.map do |event|
+            event.params[:deleted_incoming_message_id]
+          end
+          expect(audited_ids).to eq([spam1.id])
+        end
+
         it 'reports the failure without recording a deletion event' do
           failed_id = spam2.id
           allow_any_instance_of(IncomingMessage).

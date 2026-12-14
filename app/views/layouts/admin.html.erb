@@ -14,7 +14,9 @@
     <%= stylesheet_link_tag "admin", :title => "Main", :rel => "stylesheet" %>
     <%= stylesheet_link_tag 'admin/print', :rel => "stylesheet", :media => "print"  %>
 
-    <%= javascript_include_tag "trix", nonce: true %>
+    <%# Deferred so it does not hold up the page: only the rich text forms use
+        it. %>
+    <%= javascript_include_tag "trix", nonce: true, defer: true %>
 
     <%= render :partial => 'layouts/favicon' %>
     <%# Stimulus on every admin page, plus Turbo Frames (with Turbo Drive off).

@@ -23,6 +23,26 @@ body {
   line-height: var(--leading-body);
 }
 
+// Size the column to the wider of the two weights. The hidden row takes no
+// height and leaves just the real label in the link or button's accessible name.
+[data-nav-label] {
+  display: inline-grid;
+  text-decoration: inherit;
+
+  &::after {
+    content: attr(data-nav-label);
+    visibility: hidden;
+    height: 0;
+    line-height: 0;
+    font-weight: var(--weight-bold);
+  }
+}
+
+.selected [data-nav-label]::after,
+[aria-current] [data-nav-label]::after {
+  font-weight: var(--weight-medium);
+}
+
 // Underlined, in the tokens' link colour, so a link never depends on colour
 // alone.
 a,

@@ -277,7 +277,8 @@ RSpec.describe 'A reply and its next steps', feature: :alaveteli_pro do
       fact.css('> span').map { |part| part.text.squish }.join(' ')
     }
     expect(facts).
-      to eq(['The standard letter It’s all a review needs. Nothing to write.',
+      to eq(['The standard letter Use it as it is or add the points you ' \
+             'want them to reconsider.',
              'Ask by 23 Nov After that, they can refuse to review it.',
              'Worth asking About 2 in 5 reviews release something.'])
 
@@ -344,6 +345,28 @@ RSpec.describe 'A reply and its next steps', feature: :alaveteli_pro do
       "faithfully,\n\nRowan Requester"
     )
     expect(flash[:notice]).to start_with('Review asked. They should reply by ')
+  end
+
+  it 'counts the Scottish review text but keeps the fixed opening and reason free' do
+    request = sent(fife, title: 'School transport')
+    reply_to(request)
+    form = visit(new_request_followup_path(request.url_title,
+                                           internal_review: 1))
+    action = form.at_css('form.followup-form')['action']
+    text = 'Park 2025.' * 1000
+    data = { submitted_followup: 1, internal_review: 1, review_reason: 'part' }
+    send_post(action, data.merge(review_more: text + 'X'))
+    expect(response).to have_http_status(:unprocessable_content)
+    page = Nokogiri::HTML(response.body)
+    expect(page.at_css('#errorExplanation').text).to include('1 character over')
+    expect(page.at_css('#review_more').text.strip).to eq(text + 'X')
+    expect(page.at_css('input[checked][value="part"]')).to be_present
+    expect(request.outgoing_messages.followup).to be_empty
+
+    send_post(action, data.merge(review_more: text))
+    expect(response).to be_redirect
+    expect(request.outgoing_messages.followup.sole.body).
+      to include('You held back part', text)
   end
 
   describe 'the time to ask for a review' do

@@ -63,6 +63,7 @@
           <% end %>
         </nav>
         <%= form_tag disclosure_document_path(document, anchor: 'document-find-first'), method: :get, class: 'document-find', role: 'search', enforce_utf8: false do %>
+          <%= request_journey_hidden_fields(draft_only: true) %>
           <label for="document-find" class="visually-hidden"><%= _('Find in this document') %></label>
           <button type="submit" class="document-find__go">
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6.5" cy="6.5" r="4.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="m10 10 4.5 4.5" stroke="currentColor" stroke-width="2.2"/></svg>
@@ -85,7 +86,7 @@
 
     <div class="document-reader<%= ' has-thumbs' if image_pages.size > 1 %>">
       <% if image_pages.size > 1 %>
-        <ol class="document-thumbs" aria-label="<%= _('Pages') %>" data-controller="page-thumbs"<%= ' hidden' if @view == 'text' %>>
+        <ol class="document-thumbs" aria-label="<%= _('Pages') %>" data-controller="page-thumbs" <% if @view == 'text' %>hidden<% end %>>
           <% image_pages.each do |page| %>
             <li><a href="#<%= page.anchor %>" data-document-thumb="<%= page.anchor %>"><img src="<%= page_path.(page) %>" alt="" loading="lazy" width="<%= page.width %>" height="<%= page.height %>"><%= page.label %></a></li>
           <% end %>
@@ -93,7 +94,7 @@
       <% end %>
 
       <div class="document-reader__view">
-        <div id="document-pages-view"<%= ' hidden' if @view == 'text' %>>
+        <div id="document-pages-view" <% if @view == 'text' %>hidden<% end %>>
           <% if @pages.empty? %>
             <p class="document-pages__none"><%= notes['no_preview'] ? _('This kind of file can’t be shown here. Download it to read it.') : _('Nothing to show for this file.') %></p>
           <% end %>
@@ -107,7 +108,7 @@
                 </figcaption>
                 <div class="document-paper">
                   <img src="<%= page_path.(page) %>" alt="<%= page.label %><% if page.text.present? %>. <%= _('Its text is in the Text view') %><% end %>"
-                       width="<%= page.width %>" height="<%= page.height %>" loading="<%= page.number > 2 ? 'lazy' : 'eager' %>">
+                       width="<%= page.width %>" height="<%= page.height %>" loading="<%= page.number > 2 ? 'lazy' : 'eager' %>"<% if page.number == 1 && @view != 'text' %> fetchpriority="high"<% end %>>
                   <% document_box_tags(@boxes[page.number]).each do |_x0, y0, x1, _y1, who| %>
                     <span class="document-paper__tag" style="top: <%= (y0 * 100).round(2) %>%; right: <%= ((1 - x1) * 100).round(2) %>%" aria-hidden="true"><%= who %></span>
                   <% end %>
@@ -127,7 +128,7 @@
         </div>
 
         <% if reader.any_text? %>
-          <div id="document-text-view" class="document-text-view"<%= ' hidden' unless @view == 'text' %>>
+          <div id="document-text-view" class="document-text-view" <% unless @view == 'text' %>hidden<% end %>>
             <% if reader.ocr? %>
               <p class="document-text-view__note"><%= _('Read from the page images by this site, leaving out blacked-out parts. It may contain mistakes.') %></p>
             <% end %>
@@ -206,13 +207,13 @@
             </span>
             <span class="document-card__body">
               <span class="document-card__kind"><%= other.kind_label %><%= MetaLine::GAP %><%= document_format_tag(other) %></span>
-              <%= link_to document_display_title(other), disclosure_document_path(other), class: 'document-card__title' %>
+              <%= link_to document_display_title(other), disclosure_document_path(other, **request_journey_draft_params), class: 'document-card__title' %>
               <span class="document-card__meta"><%= [document_extent(other), (_('dated {{date}}', date: document_short_date(other.document_date)) if other.document_date)].compact.join(MetaLine::GAP).upcase_first %></span>
             </span>
           </li>
         <% end %>
         <li class="document-card document-card--all">
-          <%= link_to _('All documents from {{authority}}', authority: more[:authority].name), disclosure_documents_path(body: more[:authority].url_name) %>
+          <%= link_to _('All documents from {{authority}}', authority: more[:authority].name), disclosure_documents_path(body: more[:authority].url_name, **request_journey_draft_params) %>
         </li>
       </ul>
     </section>

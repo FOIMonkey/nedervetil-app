@@ -46,9 +46,11 @@ RSpec.describe 'Indexes on the features’ foreign keys' do
       request_deadline_reminders: %i[outgoing_message_id],
       disclosure_pages: %i[document_id],
       disclosure_topic_matches: %i[document_id] }.each do |table, columns|
+      leading = connection.indexes(table).map do |index|
+        Array(index.columns).first
+      end
       columns.each do |column|
-        expect(connection.index_exists?(table, column)).
-          to be(true), "#{table}.#{column}"
+        expect(leading).to include(column.to_s), "#{table}.#{column}"
       end
     end
   end

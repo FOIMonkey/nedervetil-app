@@ -46,7 +46,10 @@ class Admin::RequestsController < AdminController
     old_handle_rejected_responses = @info_request.handle_rejected_responses
     old_tag_string = @info_request.tag_string
 
-    if @info_request.update(info_request_params)
+    updated = InfoRequest.transaction(requires_new: true) do
+      saved = @info_request.update(info_request_params)
+      raise ActiveRecord::Rollback unless saved
+
       @info_request.log_event(
         'edit',
         editor: admin_current_user,
@@ -73,6 +76,10 @@ class Admin::RequestsController < AdminController
           params[:info_request][:described_state]
         )
       end
+      true
+    end
+
+    if updated
       # expire cached files
       @info_request.expire
       flash[:notice] = 'Request successfully updated.'

@@ -49,6 +49,7 @@ class OutgoingMessage < ApplicationRecord
   validate :body_uses_mixed_capitals
   validate :body_has_signature
   validate :what_doing_value
+  validate :body_length, on: :create
 
   belongs_to :info_request,
              inverse_of: :outgoing_messages
@@ -80,13 +81,18 @@ class OutgoingMessage < ApplicationRecord
   # Exempts Deadlines::Reminder follow-ups from RequestLimits.
   attr_accessor :request_limits_exempt
 
+  # Set only by the letter builders, never from a length supplied by a client.
+  # Older forms submit the whole letter and have no separate editable field.
+  attr_writer :editable_body
+
   # prominence_reason is MessageProminence's.
   normalizes :body, :status, :message_type, :what_doing, :prominence,
              :from_name, with: Whitespace::TRIM
 
   admin_columns include: [:to, :from, :subject]
 
-  default_url_options[:host] = AlaveteliConfiguration.domain
+  self.default_url_options =
+    default_url_options.merge(host: AlaveteliConfiguration.domain)
 
   scope :followup, -> { where(message_type: 'followup') }
 
@@ -420,6 +426,18 @@ class OutgoingMessage < ApplicationRecord
           signoff: letter_template.signoff(default_message_replacements))
       )
     end
+  end
+
+  def body_length
+    # Batches were checked when queued, before substituting authority names.
+    limit = if message_type == 'followup'
+              RequestLetter::Length::FOLLOWUP
+            elsif info_request&.info_request_batch_id
+              return
+            else
+              RequestLetter::Length::REQUEST
+            end
+    RequestLetter::Length.validate(self, @editable_body || raw_body, limit)
   end
 
   def body_uses_mixed_capitals

@@ -28,7 +28,10 @@ module Disclosures
       permitted = params.except(:request_choice).
                   permit(:q, :page, :format, :feed, :sort, *Search::FILTERS)
       @search = Search.new(permitted)
-      load_external_releases(permitted) if html_documents_request?
+      if html_documents_request?
+        @search.prepare_catalogue unless @releases_only
+        load_external_releases(permitted)
+      end
       set_no_crawl_headers if no_crawl_index?
       @title = @search.query? ? _('Search results') : _('Documents')
       render_index_format
@@ -185,6 +188,7 @@ module Disclosures
       render json: { error: 'Invalid or expired publication cursor.' },
              status: :bad_request
     rescue PublicationFeed::ScanLimit
+      response.headers['Retry-After'] = '60'
       render json: { error: 'Publication feed temporarily unavailable.' },
              status: :service_unavailable
     end
@@ -200,13 +204,29 @@ module Disclosures
 
     def render_index_format
       if request.format.json?
-        render json: @search.metadata_results.
-          map { |record| public_metadata(record) }
+        records = @search.metadata_results
+        return search_unavailable if @search.timed_out?
+
+        render json: records.map { |record| public_metadata(record) }
       elsif feed_requested?
+        records = @search.feed_results
+        return search_unavailable if @search.timed_out?
+
         render template: 'disclosures/documents/feed',
+               locals: { records: records },
                formats: [:atom],
                layout: false,
                content_type: 'application/atom+xml'
+      end
+    end
+
+    def search_unavailable
+      response.headers['Retry-After'] = '60'
+      message = _('Document search timed out. Try a narrower search.')
+      if request.format.json?
+        render json: { error: message }, status: :service_unavailable
+      else
+        render plain: message, status: :service_unavailable
       end
     end
 
@@ -247,7 +267,8 @@ module Disclosures
 
     def more_from(document)
       authority = document.authority or return
-      search = Search.new(body: authority.url_name)
+      # Two related documents plus the current one if it is in the slice.
+      search = Search.new({ body: authority.url_name }, 3)
       others = search.results.
         reject { |other| other.id == document.id }.first(2)
       { authority: authority, search: search, documents: others } if others.any?

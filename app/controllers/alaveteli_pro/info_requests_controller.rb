@@ -72,7 +72,7 @@ class AlaveteliPro::InfoRequestsController < AlaveteliPro::BaseController
         preview_new_alaveteli_pro_info_request_path(
           draft_id: @draft_info_request.id
         ),
-        notice: _('Check the finished letter before sending.')
+        notice: _('Check your request before sending.')
       )
     end
 

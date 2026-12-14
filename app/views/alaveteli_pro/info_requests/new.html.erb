@@ -6,8 +6,9 @@
   <% subject = @subject || @info_request.title.to_s %>
   <% context = @journey_context || {} %>
   <% draft_id = @draft_info_request&.persisted? ? @draft_info_request.id : nil %>
-  <% carry = { subject: subject.presence, question: params[:question].presence, from: @copied&.id,
+  <% carry = { subject: (@copied ? nil : subject.presence), question: params[:question].presence, from: @copied&.id,
                draft_id: draft_id, journey: context.presence }.compact %>
+  <% carry = carry.except(:subject, :question) if draft_id || (step == :who && request.post?) %>
   <% carry[:public_body] = body.url_name if body %>
   <% content_for :body_class, "band-view request-flow-view#{' has-page-search' if step == :who}" %>
   <% @title = { who: _('Who holds it?'), subject: _('Request subject'), write: _('Write request') }.fetch(step) %>
@@ -15,12 +16,13 @@
   <header class="page-band request-flow-band">
     <h1 class="page-band__title"><%= @title %></h1>
     <% if step == :who %>
+      <%# Back needs a repeatable search. Private text stays in the draft. %>
       <%= form_tag new_alaveteli_pro_info_request_path, method: :get, id: 'authority_form', class: 'band-search band-search--wide request-flow-find', role: 'search' do %>
         <% carry.except(:journey).each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
         <% context.each do |name, value| %><%= hidden_field_tag "journey[#{name}]", value, id: nil %><% end %>
         <%= hidden_field_tag :step, 'who', id: nil %>
         <label class="visually-hidden" for="authority_query"><%= _('Authority') %></label>
-        <input type="search" id="authority_query" name="query" value="<%= @authority_query %>" placeholder="<%= _('A council, police force, NHS trust or department') %>">
+        <input type="search" id="authority_query" name="query" value="<%= @authority_query %>" maxlength="200" placeholder="<%= _('Authority name') %>">
         <button type="submit" class="button"><%= _('Find') %></button>
       <% end %>
     <% end %>
@@ -68,31 +70,20 @@
     </div>
   <% when :subject %>
     <div class="request-flow">
-      <%= form_tag new_alaveteli_pro_info_request_path, method: :get, id: 'subject_form' do %>
+      <%# Back can revisit a check as GET. Keep the authority without putting the subject in the address. %>
+      <% check = { turbo_frame: 'publication-check', controller: 'publication-check',
+                   action: 'turbo:frame-load->publication-check#validated turbo:before-fetch-response->publication-check#received turbo:frame-missing->publication-check#failed turbo:fetch-request-error->publication-check#failed' } %>
+      <%= form_tag new_alaveteli_pro_info_request_path(carry.slice(:public_body, :journey)), method: :post, id: 'subject_form',
+                   data: (check unless draft_id) do %>
         <% carry.except(:subject, :journey).each do |name, value| %><%= hidden_field_tag name, value, id: nil %><% end %>
         <% context.each do |name, value| %><%= hidden_field_tag "journey[#{name}]", value, id: nil %><% end %>
-        <%# Enter checks publications, or proceeds after a check. %>
-        <% if @suggestions %><button type="submit" name="step" value="write" hidden><%= _('Write request') %></button>
-        <% else %><button type="submit" name="check" value="1" hidden><%= _('Check publications') %></button><% end %>
+        <%= request_journey_default_button %>
         <p class="request-to"><span class="request-to__name"><%= _('To <strong>{{authority}}</strong>', authority: body.name) %></span>
-          <button type="submit" name="step" value="who" class="request-to__change"><%= _('Change authority') %></button></p>
-        <% missing = params[:check].present? && subject.blank? %>
-        <div class="request-question__field<%= ' request-question__field--error' if missing %>">
-          <label for="subject"><%= _('What is it about?') %></label>
-          <% if missing %><p class="request-question__error" id="subject-error"><%= _('<b>Subject missing</b> Add a short title.') %></p><% end %>
-          <%= text_field_tag :subject, subject, maxlength: 200, placeholder: _('Spending on table tennis clubs in Cowes'),
-                             'aria-describedby': (missing ? 'subject-error subject-hint' : 'subject-hint') %>
-          <p class="request-sheet__hint" id="subject-hint"><%= _('They see this as the email subject.') %></p>
-        </div>
-        <% if @suggestions %><%= render partial: 'alaveteli_pro/info_requests/publications', locals: { suggestions: @suggestions } %><% end %>
-        <div class="request-flow__bar">
-          <% if @suggestions %>
-            <button type="submit" name="step" value="write" class="button request-flow__next"><%= _('Write request') %></button>
-            <button type="submit" name="check" value="1" class="button request-flow__ghost"><%= _('Check publications') %></button>
-          <% else %>
-            <button type="submit" name="check" value="1" class="button request-flow__next"><%= _('Check publications') %></button>
-          <% end %>
-        </div>
+          <button type="submit" name="step" value="who" data-turbo="false" class="request-to__change"><%= _('Change authority') %></button></p>
+        <% unless draft_id %>
+          <p class="request-question__error" data-publication-check-target="error" role="alert" hidden><%= _('We couldn’t check publications. Please try again.') %></p>
+        <% end %>
+        <%= render partial: 'alaveteli_pro/info_requests/publication_check' %>
       <% end %>
     </div>
   <% else %>

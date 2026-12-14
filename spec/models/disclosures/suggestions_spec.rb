@@ -268,4 +268,23 @@ RSpec.describe 'Disclosures suggestions' do
     expect(reply.pending).to be(false)
     expect(Disclosures::SuggestJob).not_to have_been_enqueued
   end
+
+  it 'applies a new black censor rule to panel filenames before suggestions refresh' do
+    message = AttachmentFixtures.deliver(
+      info_request,
+      [['Secret Fleet Report.txt', 'text/plain',
+        "Synthetic fleet records\n" * 10]]
+    )
+    suggestions_for(message)
+    FactoryBot.create(:info_request_censor_rule, censorable: info_request,
+                                                 colour: 'black',
+                                                 text: 'Secret',
+                                                 replacement: 'Redacted')
+
+    reply = Disclosures::Panel.new(info_request.reload, Ability.new(owner)).
+      replies.first
+    names = reply.rows.map(&:name)
+    expect(names).to include('Redacted Fleet Report.txt')
+    expect(names.join).not_to include('Secret')
+  end
 end

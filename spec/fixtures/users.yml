@@ -59,8 +59,6 @@ bob_smith_user:
   name: Bob Smith
   url_name: bob_smith
   email: bob@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-10-31 10:39:15.491593
@@ -71,14 +69,11 @@ bob_smith_user:
   locale: 'en'
   receive_email_alerts: true
   info_requests_count: 5
-  last_daily_track_email: <%= Time.zone.now %>
 silly_name_user:
   id: "2"
   name: "Silly <em>Name</em>"
   url_name: silly_emnameem
   email: silly@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-11-01 10:39:15.491593
@@ -88,14 +83,11 @@ silly_name_user:
   ban_text: ''
   locale: 'en'
   receive_email_alerts: true
-  last_daily_track_email: <%= Time.zone.now %>
 admin_user:
   id: "3"
   name: Joe Admin
   url_name: joe_admin
   email: joe@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-11-01 10:39:15.491593
@@ -105,14 +97,11 @@ admin_user:
   ban_text: ''
   locale: ''
   receive_email_alerts: true
-  last_daily_track_email: <%= Time.zone.now %>
 unconfirmed_user:
   id: "4"
   name: "Unconfirmed"
   url_name: unconfirmed
   email: unconfirmed@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-11-01 10:39:15.491593
@@ -120,14 +109,11 @@ unconfirmed_user:
   email_confirmed: false
   ban_text: ''
   receive_email_alerts: true
-  last_daily_track_email: <%= Time.zone.now %>
 robin_user:
   id: 5
   name: Robin Houston
   url_name: robin_houston
   email: robin@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2012-01-01 10:39:15.491593
@@ -137,14 +123,11 @@ robin_user:
   ban_text: ''
   receive_email_alerts: true
   info_requests_count: 2
-  last_daily_track_email: <%= Time.zone.now %>
 another_user:
   id: 6
   name: Another User
   url_name: another_user
   email: another@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2012-01-01 10:39:15.491593
@@ -154,14 +137,11 @@ another_user:
   ban_text: ''
   receive_email_alerts: true
   info_requests_count: 1
-  last_daily_track_email: <%= Time.zone.now %>
 paul_pro_user:
   id: 7
   name: Paul Pro
   url_name: paul_pro
   email: paul@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-10-31 10:39:15.491593
@@ -171,14 +151,11 @@ paul_pro_user:
   ban_text: ''
   locale: 'en'
   receive_email_alerts: true
-  last_daily_track_email: <%= Time.zone.now %>
 annie_all_roles_user:
   id: 8
   name: Annie All Roles
   url_name: annie_admin
   email: annie@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-10-31 10:39:15.491593
@@ -188,19 +165,13 @@ annie_all_roles_user:
   ban_text: ''
   locale: 'en'
   receive_email_alerts: true
-  last_daily_track_email: <%= Time.zone.now %>
-  otp_enabled: true
-  otp_secret_key: <%= User.type_for_attribute("otp_secret_key").serialize("W5LLD4AHA7JAINQIQV7NGSEBU3CQGO3D").to_json %> # See https://github.com/mysociety/alaveteli/pull/9343 for setup help
   otp_enabled_at: 2007-10-31 10:39:15.491593
-  otp_backup_codes: <%= User.type_for_attribute("otp_backup_codes").serialize(%w[133107 591088 687254 426010 773637 735999 489138 769201 198169 600907 821923 805386]).to_json %>
   otp_backup_codes_generated_at: 2007-10-31 10:39:15.491593
 peter_pro_admin_user:
   id: 9
   name: Peter Pro Admin
   url_name: peter_pro_admin
   email: peter@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-10-31 10:39:15.491593
@@ -210,14 +181,11 @@ peter_pro_admin_user:
   ban_text: ''
   locale: 'en'
   receive_email_alerts: true
-  last_daily_track_email: <%= Time.zone.now %>
 ollie_foi_officer_user:
   id: 10
   name: Ollie Officer
   url_name: ollie_officer
   email: ollie@localhost
-  salt: "-6116981980.392287733335677"
-  hashed_password: ''
   encrypted_password: <%= Devise::Encryptor.digest(User, 'jonespassword') %>
   authentication_version: <%= SecureRandom.uuid %>
   updated_at: 2007-10-31 10:39:15.491593

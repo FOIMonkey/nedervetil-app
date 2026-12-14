@@ -39,7 +39,8 @@ class HelpRefusalsController < ApplicationController
   # Requests are private, so anyone else's is ignored without comment.
   def set_info_request
     found = InfoRequest.find_by(url_title: params[:request].to_s)
-    return unless found&.is_actual_owning_user?(current_user)
+    return unless found&.is_actual_owning_user?(current_user) &&
+                  can?(:read, found)
 
     @info_request = found
     response.headers['cache-control'] = 'private, no-store'

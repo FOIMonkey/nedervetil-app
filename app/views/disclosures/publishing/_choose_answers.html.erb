@@ -4,7 +4,7 @@
     <button type="submit" name="all" value="1" class="publish-answer publish-answer--primary" data-disable-with="<%= _('Getting them ready…') %>"><%= likely.size == 1 ? _('Share it') : likely.size == 2 ? _('Share both') : _('Share all {{count}}', count: likely.size) %></button>
   <% end %>
   <% if likely.size + maybe.size > 0 %>
-    <details class="publish-which"<%= ' open' if likely.empty? %>>
+    <details class="publish-which" <% if likely.empty? %>open<% end %>>
       <summary class="publish-answer"><%= _('Choose which') %></summary>
       <fieldset>
         <legend class="visually-hidden"><%= _('Files to share') %></legend>

@@ -216,16 +216,6 @@ RSpec.describe 'Authentication storage boundaries' do
     expect(user.reload.email).not_to eq('invented-new@example.test')
   end
 
-  it 'never accepts the legacy credential columns as a password or an OTP' do
-    user.update_columns(hashed_password: BCrypt::Password.create('legacy-invented-password'),
-                        encrypted_password: '', credential_reset_required: true,
-                        otp_secret_key: 'legacy-invented-otp',
-                        otp_enabled: true)
-    expect(user.reload.valid_password?('legacy-invented-password')).to be false
-    expect(user.active_for_authentication?).to be false
-    expect(user.totp?).to be false
-  end
-
   it 'encrypts new TOTP secrets and hashes recovery codes, rejecting TOTP replay' do
     user.update!(otp_secret: User.generate_otp_secret,
                  otp_required_for_login: true)

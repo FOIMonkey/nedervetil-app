@@ -4,7 +4,8 @@ module AuthorityGroups
   class ReleasesController < ::ApplicationController
     def index
       @search = ReleaseSearch.new(
-        params.permit(:q, :page, :sort, *ReleaseSearch::FILTERS)
+        params.except(:request_choice).
+          permit(:q, :page, :sort, *ReleaseSearch::FILTERS)
       )
       if @search.filtered? || @search.page > 1 || params[:sort].present?
         set_no_crawl_headers

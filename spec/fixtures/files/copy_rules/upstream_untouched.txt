@@ -67,7 +67,6 @@ app/views/admin/requests/_prominence_counts.html.erb
 app/views/admin/requests/_some_requests.html.erb
 app/views/admin/requests/index.html.erb
 app/views/admin/spam_addresses/index.html.erb
-app/views/admin/users/_post_redirects.html.erb
 app/views/admin/users/_user_table.html.erb
 app/views/admin/users/_user.html.erb
 app/views/admin/users/edit.html.erb

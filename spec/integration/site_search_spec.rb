@@ -241,4 +241,53 @@ RSpec.describe 'Whole-site search' do
     expect(form['action']).to eq('/search')
     expect(page.at_css('#topics-q')['name']).to eq('q')
   end
+
+  it 'offers related topics separately on a miss without retrying search' do
+    expect(Disclosures::Search).to receive(:new).once.and_call_original
+    get '/search', params: { q: 'missed bin collections' }
+
+    expect(group(:topics)).to be_nil
+    expect(page.at_css('.site-search__none a')['href']).to eq('/topics/streets')
+    expect(page.css('.site-search__none .site-search__title').size).to be <= 2
+  end
+
+  it 'has a useful example even with an empty catalogue' do
+    get '/'
+    get '/search', params: { q: page.at_css('#topics-q')['placeholder'] }
+    expect(group(:topics)).to be_present
+  end
+
+  it 'distinguishes an interrupted search from an empty one' do
+    expect(Disclosures::SearchEntry).to receive(:transaction).once.
+      and_raise(ActiveRecord::QueryCanceled)
+    get '/search', params: { q: 'zebracorn' }
+
+    expect(page.at_css('.site-search [role=status]').text).
+      to include('too long')
+    expect(page.text).not_to include('Nothing matches')
+  end
+
+  it 'keeps other groups when the document query is cancelled' do
+    allow(Disclosures::SearchEntry).to receive(:transaction).
+      and_raise(ActiveRecord::QueryCanceled)
+    get '/search', params: { q: 'potholes' }
+
+    expect(group(:topics)).to be_present
+    expect(group(:documents)).to be_nil
+    expect(page.at_css('.site-search [role=status]')).to be_present
+  end
+
+  it 'omits an empty group when the count alone finished' do
+    published('Bridge ledger', 'Bridge ledger')
+    allow(Disclosures::SearchEntry).to receive(:transaction).and_call_original
+    expect(Disclosures::SearchEntry).to receive(:transaction).ordered.
+      and_call_original
+    expect(Disclosures::SearchEntry).to receive(:transaction).ordered.
+      and_raise(ActiveRecord::QueryCanceled)
+    get '/search', params: { q: 'ledger' }
+
+    expect(group(:documents)).to be_nil
+    expect(page.at_css('.site-search [role=status]')).to be_present
+    expect(page.text).not_to include('Nothing matches')
+  end
 end

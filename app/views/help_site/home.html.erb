@@ -14,7 +14,7 @@
         <div class="help-find" data-help-find-target="box" hidden>
           <label for="help-find"><%= _('Search help') %></label>
           <%= search_field_tag 'help-find', params[:q].to_s.first(200), name: nil, autocomplete: 'off',
-                placeholder: _('Words to look for'),
+                placeholder: _('Reply deadlines'),
                 data: { help_find_target: 'input',
                         action: 'focus->help-find#load input->help-find#show' } %>
         </div>

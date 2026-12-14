@@ -59,8 +59,7 @@ RSpec.describe IncomingAttention::Digest do
 
   it 'sends shortened SKIP as attention and never holds its ordinary notification' do
     _, _, notice, row = response('SKIP')
-    row.update!(coverage_verified: false,
-                eligible: true,
+    row.update!(eligible: true,
                 restrictions: %w[input_truncated truncation_tail])
     expect(send_daily).to eq(true)
     expect(body).to include('Needs you')
@@ -107,9 +106,6 @@ RSpec.describe IncomingAttention::Digest do
   it 'includes held routine mail in a later mixed summary at the account’s next summary time' do
     _, _, routine, = response('SKIP')
     expect(send_daily).to eq(false)
-    expect(IncomingAttention::Prediction.for_message(
-      routine.info_request_event.incoming_message
-    ).coverage_verified).to eq(false)
     summary_time = routine.reload.send_after
     expect(summary_time).to be_within(1.second).of(user.next_daily_summary_time)
     _, _, attention, = response('REVIEW', due: summary_time)
@@ -389,10 +385,8 @@ RSpec.describe IncomingAttention::Digest do
     expect(NotificationMailer.send_daily_notifications).to eq(true)
     expect(notice.reload.seen_at).to be_present
   end
-  it 'retains suppression across redeploys and releases an unsent reply after requester correction' do
+  it 'retains suppression and releases an unsent reply after requester correction' do
     _, _message, notice, prediction = response('SKIP')
-    prediction.update!(config_fingerprint: 'obsolete-release',
-                       source_signature: 'obsolete-source')
     expect(send_daily).to eq(false)
     prediction.update!(attention_override: 'attention')
     travel_to(notice.reload.send_after + 1.second) do

@@ -59,14 +59,28 @@ RSpec.describe 'Disclosures formats' do
   end
 
   it 'refuses to make a document from a file in any other format' do
-    files = kept.merge(left).
-      map { |name, type| [name, type, "Synthetic #{name}\n" * 20] }
+    fixtures = Rails.root.join('gems/excel_analyzer/spec/fixtures')
+    office_files = {
+      'figures.xlsx' => fixtures.join('data.xlsx').binread,
+      'figures.xlsm' => OfficeFixtures.workbook(
+        main_type: 'application/vnd.ms-excel.sheet.macroEnabled.main+xml'
+      ),
+      'budget.xls' => fixtures.join('data.xls').binread,
+      'briefing.docx' => AttachmentFixtures.docx(paragraphs: ['Briefing']),
+      'minutes.doc' => file_fixture('lorem.doc').binread,
+      'slides.pptx' => file_fixture('interesting.pptx').binread
+    }
+    files = kept.merge(left).map do |name, type|
+      [name, type, office_files.fetch(name) { "Synthetic #{name}\n" * 20 }]
+    end
     message = AttachmentFixtures.deliver(info_request, files)
     kept.each_key do |name|
-      read_by_analyzer(part(message, name))
+      attachment = part(message, name)
+      blob = attachment.file_blob
+      blob.analyze unless blob.analyzed?
       expect {
         Disclosures::Creation.new(user: owner,
-                                  attachment: part(message, name),
+                                  attachment: attachment,
                                   kind: 'released_records').create!
       }.not_to raise_error
     end
@@ -154,11 +168,13 @@ RSpec.describe 'Disclosures formats' do
 
   it 'leaves an older Office file named .docx in the thread' do
     message = AttachmentFixtures.deliver(
-      info_request, [['minutes.docx', kept['briefing.docx'], ole]]
+      info_request, [['minutes.docx', kept['briefing.docx'],
+                      file_fixture('lorem.doc').binread]]
     )
     # Word files are scanned for embedded spreadsheets before the requester
     # can use them (FoiAttachment::SpreadsheetHold.waiting?).
-    read_by_analyzer(part(message, 'minutes.docx'))
+    blob = part(message, 'minutes.docx').file_blob
+    blob.analyze unless blob.analyzed?
     Disclosures::Suggester.new(message).run
     expect(Disclosures::Suggestion.
              find_by(foi_attachment_id: part(message, 'minutes.docx').id)).
@@ -174,6 +190,22 @@ RSpec.describe 'Disclosures formats' do
       format: 'other',
       render_notes: hash_including('no_preview' => 'unknown')
     )
+  end
+
+  it 'holds unreadable Office files even when their names are supported' do
+    files = [['figures.xlsx', kept['figures.xlsx'], 'plain text'],
+             ['minutes.docx', kept['briefing.docx'], ole]]
+    message = AttachmentFixtures.deliver(info_request, files)
+    files.each do |name, _type, _bytes|
+      attachment = part(message, name)
+      blob = attachment.file_blob
+      blob.analyze unless blob.analyzed?
+
+      expect(blob.reload.metadata.fetch('excel')).to include('error')
+      expect(FoiAttachment::SpreadsheetHold.held?(attachment.reload)).
+        to be(true)
+      expect(Ability.new(owner).can?(:create_document, attachment)).to be(false)
+    end
   end
 
   it 'lists a file that stays in the thread on the request page with no suggestion or button' do

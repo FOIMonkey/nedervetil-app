@@ -3,7 +3,9 @@
 pin "@hotwired/stimulus", to: "stimulus.min.js"
 pin "@hotwired/stimulus-loading", to: "stimulus-loading.js"
 pin "@hotwired/turbo-rails", to: "turbo.min.js"
-pin "sortablejs" # @1.15.2
+# Pinned here for `bin/importmap audit`; only an admin controller imports it,
+# so public pages are not told to fetch it.
+pin "sortablejs", preload: false # @1.15.2
 
 pin "public", to: "public/index.js"
 pin_all_from "app/javascript/controllers", under: "controllers"

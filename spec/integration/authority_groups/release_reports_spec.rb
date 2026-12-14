@@ -32,6 +32,29 @@ RSpec.describe 'Content and external release reports and admin triage' do
   end
 
   describe 'public reporting without login' do
+    it 'explains who sees the report before asking for details' do
+      get '/report', params: { release_id: release.id }
+      expect(response.headers['Cache-Control']).
+        to include('private', 'no-store')
+      expect(page.at_css('textarea')['aria-describedby']).
+        to eq('report-details-hint')
+      expect(page.at_css('#report-details-hint').text).
+        to include('We don’t publish your report')
+      expect(page.at_css('input[type=email]')['aria-describedby']).
+        to eq('report-email-hint')
+    end
+
+    it 'keeps the report and any supplied link out of request logs' do
+      filter = ActiveSupport::ParameterFilter.new(
+        Rails.application.config.filter_parameters
+      )
+      fields = { 'details' => 'Sample text',
+                 'reported_url' => 'https://example.invalid/sample',
+                 'reporter_email' => 'reader@example.invalid' }
+      expect(filter.filter('external_release_report' => fields)).
+        to eq('external_release_report' => '[FILTERED]')
+    end
+
     it 'renders Turnstile for signed-out visitors, validates it, notifies admins, and honours return_to' do
       allow(Turnstile).to receive_messages(configured?: true,
                                            site_key: 'site-key')
@@ -42,6 +65,11 @@ RSpec.describe 'Content and external release reports and admin triage' do
       expect(page.text).to include('Procurement card spend 2026',
                                    'Alderford Council',
                                    'https://alderford.example.invalid/disclosure-log')
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+      [release.url, release.log_url].each do |url|
+        expect(page.at_css("a[href='#{url}']")['rel'].split).
+          to include('noreferrer')
+      end
       widget = page.at_css('.cf-turnstile')
       expect(widget).to be_present
       expect(widget['data-sitekey']).to eq('site-key')
@@ -427,6 +455,19 @@ RSpec.describe 'Content and external release reports and admin triage' do
       expect(doc.reload.withdrawn?).to be(true)
       expect(doc.withdrawal_reason).to eq('Illegal or harmful content')
       expect(doc_report.reload.status).to eq('hidden')
+    end
+
+    it 'lets admins inspect escaped keywords before editing a reported link' do
+      sign_in(admin)
+      release.update!(keywords: 'expenses <marker>')
+      [admin_external_release_report_path(urgent_report),
+       edit_admin_external_release_path(release)].each do |path|
+        get path
+        expect(response).to have_http_status(:ok)
+        expect(page.text).to include('Search keywords', 'expenses <marker>')
+        expect(page.at_css('marker')).to be_nil
+        expect(page.at_css('input[name*="keywords"]')).to be_nil
+      end
     end
 
     it 'hides a release, persists hiding across re-import, restores on appeal, and sends replies' do

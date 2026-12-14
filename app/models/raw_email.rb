@@ -30,7 +30,8 @@ class RawEmail < ApplicationRecord
 
   has_many :foi_attachments, through: :incoming_message
 
-  has_one_attached :file, service: :raw_emails
+  extend BackgroundFileAnalysis
+  has_background_analyzed_file service: :raw_emails
 
   scope :expired, ->(at = Time.current) {
     joins(:file_attachment, incoming_message: :info_request).

@@ -118,7 +118,7 @@
             <tr class="<%= 'muted' if release.hidden? %>">
               <td class="muted"><%= release.released_on.strftime('%-d %b %Y') %></td>
               <td>
-                <%= link_to release.title, release.url, rel: 'nofollow noopener' %>
+                <%= link_to release.title, release.url, rel: 'nofollow noopener noreferrer' %>
                 <% if release.hidden? %><span class="label">Hidden</span><% end %>
                 <% if release.pinned? %><span class="label">Pinned</span><% end %>
               </td>

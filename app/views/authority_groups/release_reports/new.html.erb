@@ -3,7 +3,9 @@
   <header class="page-band">
     <p class="page-band__back">
       <% if @document %>
-        <%= link_to _('Back to document'), disclosure_document_path(@document) %>
+        <% document_path = disclosure_document_path(@document) %>
+        <% back = @return_to&.start_with?("#{document_path}?") ? @return_to : disclosure_document_path(@document, **request_journey_draft_params) %>
+        <%= link_to _('Back to document'), back %>
       <% elsif @return_to %>
         <%= link_to _('Back'), @return_to %>
       <% else %>
@@ -31,12 +33,12 @@
         <h2 id="report-target-heading"><%= _('Listing you are reporting') %></h2>
         <p class="release-report__title"><%= @release.title %></p>
         <p class="group-page__meta">
-          <%= @release.public_body.name %><%= MetaLine::GAP %><%= document_short_date(@release.released_on) %>
+          <%= @release.public_body.name %><%= MetaLine::GAP %><%= disclosure_log_date(@release) %>
         </p>
         <p class="release-report__url">
-          <%= link_to @release.url, @release.url, rel: 'nofollow noopener' %>
+          <%= link_to @release.url, @release.url, rel: 'nofollow noopener noreferrer' %>
           <% if @release.log_url.present? %>
-            <br><%= _('Disclosure log:') %> <%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener' %>
+            <br><%= _('Disclosure log:') %> <%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener noreferrer' %>
           <% end %>
         </p>
         <p class="group-page__source"><%= _('Hiding removes this link from {{site_name}}. The original file remains on {{authority}}’s own website.', site_name: site_name, authority: @release.public_body.name) %></p>
@@ -55,6 +57,7 @@
     <% end %>
 
     <%= form_with model: @report, scope: :external_release_report, url: content_reports_path, class: 'release-report__form' do |f| %>
+      <%= request_journey_hidden_fields(draft_only: true) %>
       <% if @document %>
         <%= f.hidden_field :document_id, value: @document.public_id %>
       <% elsif @release %>
@@ -88,14 +91,14 @@
 
       <p class="release-report__field">
         <%= f.label :details, _('Details'), class: 'form_label' %>
-        <%= f.text_area :details, rows: 7, required: true, maxlength: AuthorityGroups::ReleaseReport::DETAILS_MAX %>
-        <span class="form_item_note"><%= _('Explain what is wrong with the document or listing, or why a hidden listing should be restored.') %></span>
+        <span class="form_item_note" id="report-details-hint"><%= _('Tell the site admins what needs changing and why. We don’t publish your report. Please avoid repeating sensitive details.') %></span>
+        <%= f.text_area :details, rows: 7, required: true, maxlength: AuthorityGroups::ReleaseReport::DETAILS_MAX, 'aria-describedby': 'report-details-hint' %>
       </p>
 
       <p class="release-report__field">
         <%= f.label :reporter_email, _('Your email (optional)'), class: 'form_label' %>
-        <%= f.email_field :reporter_email, autocomplete: 'email' %>
-        <span class="form_item_note"><%= _('Only needed if you would like a reply about what we did.') %></span>
+        <%= f.email_field :reporter_email, autocomplete: 'email', 'aria-describedby': 'report-email-hint' %>
+        <span class="form_item_note" id="report-email-hint"><%= _('We save this with your report so we can reply. Leave it blank if you don’t want a reply.') %></span>
       </p>
 
       <% if @turnstile_required %>

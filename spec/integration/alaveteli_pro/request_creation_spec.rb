@@ -73,7 +73,7 @@ RSpec.describe "creating requests in alaveteli_pro" do
         # New request form
         stub_typeahead_results(items: [public_body], total: 1)
         write_pro_request(public_body)
-        click_button "Check and send"
+        click_button "Review request"
 
         # Preview page
         drafts = DraftInfoRequest.
@@ -102,7 +102,7 @@ RSpec.describe "creating requests in alaveteli_pro" do
         fill_in 'What is it about?', with: "HTML test"
         click_button "Check publications"
         fill_in "Your request", with: "A very short letter."
-        click_button "Check and send"
+        click_button "Review request"
 
         expect(page).to have_css("h1", text: "Check and send")
         expect(page).to have_content("Dear Test's <sup>html</sup> authority")
@@ -114,7 +114,7 @@ RSpec.describe "creating requests in alaveteli_pro" do
         # New request form
         stub_typeahead_results(items: [public_body], total: 1)
         write_pro_request(public_body)
-        click_button "Check and send"
+        click_button "Review request"
 
         # Preview page
         click_button "Send request"
@@ -155,10 +155,10 @@ RSpec.describe "creating requests in alaveteli_pro" do
         # New request form
         stub_typeahead_results(items: [public_body], total: 1)
         write_pro_request(public_body)
-        click_button "Check and send"
+        click_button "Review request"
 
         # Preview page
-        click_link "Write request"
+        click_link "Edit request"
 
         # New request form again
         # The page should pre-fill the form with data from the draft
@@ -181,7 +181,7 @@ RSpec.describe "creating requests in alaveteli_pro" do
 
         expect(page).to have_content("Draft saved.")
 
-        click_button "Check and send"
+        click_button "Review request"
 
         # Preview page again
         expect(page).to have_css("h1", text: "Check and send")
@@ -209,7 +209,7 @@ RSpec.describe "creating requests in alaveteli_pro" do
         write_pro_request(public_body)
         fill_in "Subject", with: ""
         fill_in "Your request", with: ""
-        click_button "Check and send"
+        click_button "Review request"
 
         # New request form with errors
         expect(page).to have_content "Please enter a summary of your " \
@@ -292,7 +292,7 @@ RSpec.describe "creating requests in alaveteli_pro" do
                                    with: "This is a silly letter. " \
                                          "It is too short to be interesting.")
 
-        click_button "Check and send"
+        click_button "Review request"
 
         # Preview page
         click_button "Send request"

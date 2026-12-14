@@ -26,8 +26,11 @@
       <label class="form_label" for="alaveteli_pro_draft_info_request_batch_body">
         <%= _('Your request') %>
       </label>
-      <%= f.text_area :body, :rows => 20, :cols => 60 %>
+      <%= f.text_area :body, rows: 20, cols: 60, **request_letter_attributes(@outgoing_message, @info_request_batch) %>
     </p>
+    <%= render partial: 'request/new_message_text_length', locals: {
+      field: '#alaveteli_pro_draft_info_request_batch_body', style_class: 'message-text-length'
+    } %>
 
     <div class="request-privacy">
       <p><strong><%= _('Privacy') %></strong></p>

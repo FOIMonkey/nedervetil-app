@@ -27,6 +27,8 @@ module Disclosures
     # Only the search SQL reads it, by name; loading it nearly doubles each page
     # row.
     self.ignored_columns += %w[search_vector]
+    # Pending column drop.
+    self.ignored_columns += %w[text_note]
 
     KINDS = %w[image sheet text].freeze
 

@@ -44,5 +44,19 @@ RSpec.describe 'Admin user suspensions', type: :request do
         expect(user.reload.ban_text).to eq(default)
       end
     end
+
+    context 'with a blank suspension_reason' do
+      before do
+        user.update!(ban_text: 'Existing ban')
+        post admin_user_suspension_path(user),
+             params: { suspension_reason: '   ' }
+      end
+
+      it 'uses the default suspension reason instead of clearing the ban' do
+        default = 'Account suspended – Please contact us'
+        expect(user.reload.ban_text).to eq(default)
+        expect(user).to be_suspended
+      end
+    end
   end
 end

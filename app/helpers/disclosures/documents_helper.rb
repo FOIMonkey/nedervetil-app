@@ -128,6 +128,15 @@ module Disclosures
       params.compact
     end
 
+    def disclosure_log_date(release)
+      date = document_short_date(release.released_on)
+      case release.date_source
+      when 'published' then _('Published {{date}}', date: date)
+      when 'received' then _('Request received {{date}}', date: date)
+      else _('Log date {{date}}', date: date)
+      end
+    end
+
     def document_short_date(date)
       date ? I18n.l(date.to_date, format: '%-d %b %Y') : ''
     end
@@ -238,6 +247,16 @@ module Disclosures
 
     # Not module functions: these need the view (can?, link_to).
     public
+
+    def disclosure_log_path(options = {})
+      disclosure_documents_path(
+        options.merge(request_journey_draft_params, kind: 'disclosure_log')
+      )
+    end
+
+    def release_list_path(options = {})
+      external_releases_path(options.merge(request_journey_draft_params))
+    end
 
     def document_text_line(text, pattern)
       parts = text.split(/(#{Regexp.escape(Reader::REDACTED)})/o).map do |part|

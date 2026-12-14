@@ -271,12 +271,12 @@ RSpec.describe RefusalAdviceController do
         }.to raise_error(ActiveRecord::RecordNotFound)
       end
 
-      it 'does not save a post redirect' do
-        post_redirects = PostRedirect.count
+      it 'does not save a sign-in return' do
+        returns = AuthenticationReturn.count
         expect {
           post :create, params: params
         }.to raise_error(ActiveRecord::RecordNotFound)
-        expect(PostRedirect.count).to eq(post_redirects)
+        expect(AuthenticationReturn.count).to eq(returns)
       end
 
       context 'without url title param' do

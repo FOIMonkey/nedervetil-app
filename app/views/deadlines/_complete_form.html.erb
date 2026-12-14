@@ -13,7 +13,7 @@
       <legend><%= _('Final status') %></legend>
       <% Deadlines::Closure::FINAL_STATES.each do |state| %>
         <label class="deadlines-complete__option">
-          <input type="radio" name="final_state" value="<%= state %>" required<%= ' checked' if request.described_state == state %>>
+          <input type="radio" name="final_state" value="<%= state %>" required <% if request.described_state == state %>checked<% end %>>
           <span class="icon-standalone icon_<%= state %>" aria-hidden="true"></span>
           <%= InfoRequest::State.short_description(state) %>
         </label>

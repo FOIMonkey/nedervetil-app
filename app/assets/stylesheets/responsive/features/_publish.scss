@@ -1,4 +1,5 @@
 @use "responsive/features/tokens" as *;
+@use "responsive/features/header_options" as header;
 
 // Paper stays white in both colour schemes; everything else follows the tokens.
 
@@ -1517,18 +1518,20 @@ button.publish-tool {
     border-bottom: var(--border-band) solid Highlight;
   }
 
-  // The site's search button is an icon drawn in ink, lost on a dark ground.
-  .navigation_search_form button[type="submit"] {
-    position: relative;
+  @if header.$search-form {
+    // The site's search button is an icon drawn in ink, lost on a dark ground.
+    .navigation_search_form button[type="submit"] {
+      position: relative;
 
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 25%;
-      background: ButtonText;
-      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
-      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
-      forced-color-adjust: none;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 25%;
+        background: ButtonText;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='6.5' cy='6.5' r='4.5'/%3E%3Cpath d='m10 10 4.5 4.5'/%3E%3C/svg%3E") center / contain no-repeat;
+        forced-color-adjust: none;
+      }
     }
   }
 }
@@ -1612,30 +1615,32 @@ button.publish-tool {
     margin: 0;
   }
 
-  #banner .navigation_search {
-    flex: none;
-    width: auto;
-    margin: 0;
-  }
+  @if header.$search-form {
+    #banner .navigation_search {
+      flex: none;
+      width: auto;
+      margin: 0;
+    }
 
-  #banner .navigation_search:focus-within {
-    flex: 1 1 100%;
-    order: 3;
-  }
+    #banner .navigation_search:focus-within {
+      flex: 1 1 100%;
+      order: 3;
+    }
 
-  #banner .navigation_search_form {
-    width: auto;
-  }
+    #banner .navigation_search_form {
+      width: auto;
+    }
 
-  #banner .navigation_search:not(:focus-within) .navigation_search_form {
-    input[type="search"] {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      overflow: hidden;
-      border: 0;
-      clip-path: inset(50%);
+    #banner .navigation_search:not(:focus-within) .navigation_search_form {
+      input[type="search"] {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        border: 0;
+        clip-path: inset(50%);
+      }
     }
   }
 

@@ -263,7 +263,7 @@
   </details>
 
   <% censor_rules = @info_request.applicable_censor_rules %>
-  <details class="admin-drawer"<%= ' open' if censor_rules.any? %>>
+  <details class="admin-drawer" <% if censor_rules.any? %>open<% end %>>
     <summary>Censor rules <span class="admin-block__count">(<%= censor_rules.size %>)</span></summary>
     <div class="admin-drawer__body">
       <%= render partial: 'admin/censor_rules/list',
@@ -273,7 +273,7 @@
   </details>
 
   <% notes = @info_request.all_notes %>
-  <details class="admin-drawer"<%= ' open' if notes.any? %>>
+  <details class="admin-drawer" <% if notes.any? %>open<% end %>>
     <summary>Notes <span class="admin-block__count">(<%= notes.size %>)</span></summary>
     <div class="admin-drawer__body">
       <%= render partial: 'admin/notes/show',

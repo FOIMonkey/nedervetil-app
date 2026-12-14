@@ -1419,7 +1419,7 @@ a.document-tile__title:visited {
 a.dashboard-chip,
 a.dashboard-chip:link,
 a.dashboard-chip:visited {
-  @include button-size-small;
+  @include button-size-standard;
   border: var(--border) solid var(--color-text);
   font-weight: var(--weight-medium);
   text-decoration: none;
@@ -1437,17 +1437,17 @@ a.dashboard-chip:visited {
   input[type=search] {
     width: 15rem;
     min-width: 0;
-    @include button-field-height($button-small);
+    @include button-field-height($button-standard);
     margin: 0;
     padding: 0 0.6rem;
     border: var(--border) solid var(--color-text);
     border-right: 0;
     border-radius: 0;
-    font-size: var(--text-md);
+    font-size: var(--text-base);
   }
 
   button {
-    @include button-size-small;
+    @include button-size-standard;
     margin: 0;
   }
 
@@ -2088,10 +2088,9 @@ textarea.request-sheet__text {
   top: var(--space-4);
 }
 
-// Save draft comes first in the form, so Enter never sends; Send shows first.
 .request-check__actions {
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: var(--space-3);
 
   button {
@@ -2111,6 +2110,28 @@ textarea.request-sheet__text {
   }
 }
 
+.request-sheet__guidance {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-md);
+
+  &.text-length-s {
+    color: var(--color-text-soft);
+  }
+
+  &.text-length-l,
+  &.text-length-xl,
+  &.text-length-over {
+    padding-left: var(--space-3);
+    border-left: var(--border-band) solid var(--color-highlight-edge);
+  }
+}
+
+[data-text-length-target="count"] {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-weight: bold;
+}
+
 .request-check__nudge {
   margin: 0 0 var(--space-4);
   padding: var(--space-3) var(--space-4);
@@ -2120,6 +2141,12 @@ textarea.request-sheet__text {
   b {
     display: block;
     font-size: var(--text-lg);
+  }
+
+  a:last-child {
+    display: block;
+    width: fit-content;
+    margin-top: var(--space-2);
   }
 }
 

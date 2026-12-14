@@ -22,6 +22,7 @@ Gem::Specification.new do |spec|
   end
   spec.require_paths = ["lib"]
 
+  spec.add_dependency "actionmailbox"
   spec.add_dependency "activestorage"
   spec.add_dependency "nokogiri"
   spec.add_dependency "rubyzip"

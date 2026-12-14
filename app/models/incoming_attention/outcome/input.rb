@@ -187,8 +187,11 @@ module IncomingAttention
         attempts = 0
         started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
         message.get_attachments_for_display.each do |part|
+          next if part.erased_at || part.filename.blank? ||
+                  content.image_filename?(part.filename)
+
           name = name_of(request, part)
-          next if part.erased_at || name.blank? || content.image_filename?(name)
+          next if name.blank?
 
           unless ability.can?(:read, part)
             if FoiAttachment::SpreadsheetHold.waiting?(part)
@@ -304,9 +307,7 @@ module IncomingAttention
       end
 
       def name_of(request, part)
-        request.apply_censor_rules(part.redacted_filename.to_s, 'text/plain',
-                                   redactable: part,
-                                   redacted_attribute: :filename)
+        FoiAttachment::Content.ai_filename(request, part)
       end
 
       def pdf?(name, part)

@@ -3,8 +3,9 @@
 <div class="group-page__layout body-documents">
   <div class="group-page__main">
     <%= form_tag authority_tab_path(body, 'documents'), method: :get, class: 'body-search', role: 'search', enforce_utf8: false do %>
+      <%= request_journey_hidden_fields(draft_only: true) %>
       <label class="visually-hidden" for="body-q"><%= _('Search {{public_body_name}}’s documents and releases', public_body_name: body.name) %></label>
-      <input type="search" id="body-q" name="q" value="<%= @query %>" placeholder="<%= _('Parking fines') %>" maxlength="200">
+      <input type="search" id="body-q" name="q" value="<%= @query %>" placeholder="<%= _('Documents and logs') %>" maxlength="200">
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
     <% if @search.results.any? %>
@@ -16,7 +17,7 @@
           <% end %>
         </ol>
         <% if @search.pages > @search.page %>
-          <p class="groups-pager"><%= link_to _('Next page'), authority_tab_path(body, 'documents') + "?#{{ q: @query.presence, page: @search.page + 1 }.compact.to_query}" %></p>
+          <p class="groups-pager"><%= link_to _('Next page'), authority_tab_path(body, 'documents', q: @query.presence, page: @search.page + 1) %></p>
         <% end %>
       </section>
     <% end %>
@@ -24,7 +25,9 @@
       <%= render 'authority_feeds/releases', body: body, page: @page, releases: @releases %>
       <%= render 'authority_groups/groups/pager', items: @releases, param: 'releases_page' %>
     <% end %>
-    <% if @search.results.empty? && @releases.empty? %>
+    <% if @search.timed_out? %>
+      <p role="status"><%= _('Document search took too long. Try a more specific phrase.') %></p>
+    <% elsif @search.results.empty? && @releases.empty? && @query.present? %>
       <p class="body-none"><%= _('Nothing matches “{{query}}”.', query: @query) %> <%= link_to _('Clear search'), authority_tab_path(body, 'documents') %></p>
     <% end %>
   </div>

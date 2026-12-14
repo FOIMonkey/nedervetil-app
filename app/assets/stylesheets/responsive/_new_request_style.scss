@@ -89,16 +89,13 @@
 }
 
 .message-text-length {
-  &.text-length-s {
-    display: none;
-  }
-
-  &.text-length-l {
-    color: #d80;
-  }
-
-  &.text-length-xl {
-    color: #c00;
+  margin: var(--space-3) 0;
+  font-size: var(--text-md);
+  &.text-length-l,
+  &.text-length-xl,
+  &.text-length-over {
+    padding-left: var(--space-3);
+    border-left: var(--border-band) solid var(--color-highlight-edge);
   }
 }
 

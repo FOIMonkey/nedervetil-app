@@ -19,6 +19,8 @@ RSpec.describe 'Admin assets' do
       map { _1['src'] || _1['href'] }
   end
 
+  def preloads = page.css('link[rel="modulepreload"]').map { _1['href'] }
+
   before { sign_in(admin) }
 
   it 'loads nothing of Bootstrap on admin and public pages' do
@@ -46,12 +48,20 @@ RSpec.describe 'Admin assets' do
     expect(assets.grep(/unpkg/)).to eq([])
     trix = page.at_css('script[src*="/assets/trix"]')
     expect(trix['nonce']).to be_present
+    expect(trix['defer']).to be_present
 
     get trix['src']
     expect(response).to have_http_status(:ok)
     expect(response.body).to start_with("/*\nTrix #{Trix::VERSION}\n")
-    expect(response.body).to include('DOMPurify 3.4.18')
-    expect(response.body).not_to include('DOMPurify 3.4.2 ')
+  end
+
+  it 'preloads the drag and drop library on admin pages only' do
+    get '/admin'
+    expect(preloads.grep(/sortablejs/)).not_to be_empty
+
+    get '/help/about'
+    expect(preloads).not_to be_empty
+    expect(preloads.grep(/sortablejs/)).to eq([])
   end
 
   it 'runs the admin on the admin importmap alone' do

@@ -70,7 +70,7 @@
       <%= form_tag external_releases_path, method: :get, class: 'body-search', role: 'search', enforce_utf8: false do %>
         <label class="visually-hidden" for="group-releases-q"><%= _('Search releases from {{group}}', group: group.title) %></label>
         <input type="hidden" name="group" value="<%= group.tag %>">
-        <input type="search" id="group-releases-q" name="q" placeholder="<%= _('Parking fines') %>" maxlength="200">
+        <input type="search" id="group-releases-q" name="q" placeholder="<%= _('Log title or topic') %>" maxlength="200">
         <button type="submit" class="button"><%= _('Search') %></button>
       <% end %>
       <% if @items.current_page == 1 %>

@@ -1484,11 +1484,11 @@ RSpec.describe PublicBody, " when loading CSV files" do
                           'someadmin')
 
     expect(PublicBody.find_by_name('North West Fake Authority').
-             tag_array_for_search).to eq([])
+             tag_string.split.sort).to eq([])
     expect(PublicBody.find_by_name('Scottish Fake Authority').
-             tag_array_for_search).to eq(['scottish'])
+             tag_string.split.sort).to eq(['scottish'])
     expect(PublicBody.find_by_name('Fake Authority of Northern Ireland').
-             tag_array_for_search).to eq(%w[aTag fake])
+             tag_string.split.sort).to eq(%w[aTag fake])
 
     # Import again to check the 'add' tag functionality works
     new_tags_file = load_file_fixture('fake-authority-add-tags.csv')
@@ -1498,11 +1498,11 @@ RSpec.describe PublicBody, " when loading CSV files" do
 
     # Check tags were added successfully
     expect(PublicBody.find_by_name('North West Fake Authority').
-             tag_array_for_search).to eq(['aTag'])
+             tag_string.split.sort).to eq(['aTag'])
     expect(PublicBody.find_by_name('Scottish Fake Authority').
-             tag_array_for_search).to eq(%w[aTag scottish])
+             tag_string.split.sort).to eq(%w[aTag scottish])
     expect(PublicBody.find_by_name('Fake Authority of Northern Ireland').
-             tag_array_for_search).to eq(%w[aTag fake])
+             tag_string.split.sort).to eq(%w[aTag fake])
   end
 
   it "should import tags successfully when the import tag is set" do
@@ -1513,11 +1513,11 @@ RSpec.describe PublicBody, " when loading CSV files" do
 
     # Check new bodies were imported successfully
     expect(PublicBody.find_by_name('North West Fake Authority').
-             tag_array_for_search).to eq(['fake'])
+             tag_string.split.sort).to eq(['fake'])
     expect(PublicBody.find_by_name('Scottish Fake Authority').
-             tag_array_for_search).to eq(%w[fake scottish])
+             tag_string.split.sort).to eq(%w[fake scottish])
     expect(PublicBody.find_by_name('Fake Authority of Northern Ireland').
-             tag_array_for_search).to eq(%w[aTag fake])
+             tag_string.split.sort).to eq(%w[aTag fake])
 
     # Import again to check the 'replace' tag functionality works
     new_tags_file = load_file_fixture('fake-authority-add-tags.csv')
@@ -1527,11 +1527,11 @@ RSpec.describe PublicBody, " when loading CSV files" do
 
     # Check tags were added successfully
     expect(PublicBody.find_by_name('North West Fake Authority').
-             tag_array_for_search).to eq(%w[aTag fake])
+             tag_string.split.sort).to eq(%w[aTag fake])
     expect(PublicBody.find_by_name('Scottish Fake Authority').
-             tag_array_for_search).to eq(%w[aTag fake])
+             tag_string.split.sort).to eq(%w[aTag fake])
     expect(PublicBody.find_by_name('Fake Authority of Northern Ireland').
-             tag_array_for_search).to eq(%w[aTag fake])
+             tag_string.split.sort).to eq(%w[aTag fake])
   end
 
   context 'when the import tag is set' do
@@ -1546,7 +1546,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, 'imported', 'add', false, 'someadmin')
 
         expected = %w(imported)
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
 
@@ -1560,7 +1560,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, 'imported', 'add', false, 'someadmin')
 
         expected = %w(first_tag imported second_tag)
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
 
@@ -1574,7 +1574,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, 'imported', 'replace', false, 'someadmin')
 
         expected = %w(imported)
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
 
@@ -1588,7 +1588,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, 'imported', 'replace', false, 'someadmin')
 
         expected = %w(first_tag imported second_tag)
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
     end
@@ -1629,7 +1629,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         # csv, tag, tag_behaviour, dry_run, editor
         PublicBody.import_csv(csv, 'imported', 'add', false, 'someadmin')
         expected = %w(first_tag imported new_tag second_tag)
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
 
       it 'created with tags, different tags in csv, replace import tag' do
@@ -1642,7 +1642,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, 'imported', 'replace', false, 'someadmin')
 
         expected = %w(first_tag imported new_tag)
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
     end
   end
@@ -1659,7 +1659,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'add', false, 'someadmin')
 
         expected = []
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
 
@@ -1673,7 +1673,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'add', false, 'someadmin')
 
         expected = %w(first_tag)
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
 
@@ -1687,7 +1687,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'replace', false, 'someadmin')
 
         expected = []
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
 
@@ -1701,7 +1701,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'replace', false, 'someadmin')
 
         expected = %w(first_tag)
-        expect(PublicBody.find_by_name('Quango').tag_array_for_search).
+        expect(PublicBody.find_by_name('Quango').tag_string.split.sort).
           to eq(expected)
       end
     end
@@ -1721,7 +1721,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'add', false, 'someadmin')
 
         expected = []
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
 
       it 'appends when a tag_string is specified' do
@@ -1734,7 +1734,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'add', false, 'someadmin')
 
         expected = %w(new_tag)
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
 
       it 'replaces when no tag_string is specified' do
@@ -1747,7 +1747,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'replace', false, 'someadmin')
 
         expected = []
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
 
       it 'replaces when a tag_string is specified' do
@@ -1760,7 +1760,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'replace', false, 'someadmin')
 
         expected = %w(new_tag)
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
     end
 
@@ -1780,7 +1780,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'add', false, 'someadmin')
 
         expected = %w(first_tag new_tag second_tag)
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
 
       it 'created with tags, different tags in csv, replace' do
@@ -1793,7 +1793,7 @@ RSpec.describe PublicBody, " when loading CSV files" do
         PublicBody.import_csv(csv, '', 'replace', false, 'someadmin')
 
         expected = %w(first_tag new_tag)
-        expect(PublicBody.find(@body.id).tag_array_for_search).to eq(expected)
+        expect(PublicBody.find(@body.id).tag_string.split.sort).to eq(expected)
       end
     end
   end

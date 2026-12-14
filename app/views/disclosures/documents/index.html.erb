@@ -16,8 +16,8 @@
       <h1 class="page-band__title"><%= _('Documents') %></h1>
     <% end %>
     <%= form_tag disclosure_documents_path, method: :get, class: 'documents__search band-search', role: 'search', enforce_utf8: false do %>
-      <label for="documents-q" class="visually-hidden"><%= _('Search every page of every document and disclosure log') %></label>
-      <input type="search" id="documents-q" name="q" value="<%= active_search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Search every page') %>">
+      <label for="documents-q" class="visually-hidden"><%= _('Search available document text, disclosure log titles and keywords') %></label>
+      <input type="search" id="documents-q" name="q" value="<%= active_search.query %>" maxlength="200" autocomplete="off" placeholder="<%= releases_only ? _('Log title or topic') : _('School places') %>">
       <% if releases_only %>
         <input type="hidden" name="kind" value="disclosure_log">
         <% releases_search.params_with(:q, nil).each do |key, value| %>
@@ -49,17 +49,17 @@
   <div class="documents__bar">
     <ul class="documents-kinds" aria-label="<%= _('Type') %>">
       <li>
-        <%= link_to _('All'), disclosure_documents_path(filter_params(search, :kind, nil)), 'aria-current': (!releases_only && search.filters[:kind].nil? ? 'true' : nil) %>
+        <%= link_to nav_label(_('All')), disclosure_documents_path(filter_params(search, :kind, nil)), 'aria-current': (!releases_only && search.filters[:kind].nil? ? 'true' : nil) %>
       </li>
       <% kind_labels.select { |value, _| kinds.include?(value) }.each do |value, label| %>
         <li>
-          <%= link_to label, disclosure_documents_path(filter_params(search, :kind, value)), 'aria-current': (!releases_only && search.filters[:kind] == value ? 'true' : nil) %>
+          <%= link_to nav_label(label), disclosure_documents_path(filter_params(search, :kind, value)), 'aria-current': (!releases_only && search.filters[:kind] == value ? 'true' : nil) %>
         </li>
       <% end %>
       <% if has_releases || releases_only %>
         <li>
-          <% log_params = (releases_only ? releases_search.params_with(:page, nil) : filter_params(search, :kind, nil).slice(:q, :group, :body, :year)).merge(kind: 'disclosure_log') %>
-          <%= link_to _('Disclosure logs'), disclosure_documents_path(log_params), 'aria-current': (releases_only ? 'true' : nil) %>
+          <% log_params = releases_only ? releases_search.params_with(:page, nil) : filter_params(search, :kind, nil).slice(:q, :group, :body, :year) %>
+          <%= link_to nav_label(_('Disclosure logs')), disclosure_log_path(log_params), 'aria-current': (releases_only ? 'true' : nil) %>
         </li>
       <% end %>
     </ul>
@@ -67,18 +67,18 @@
       <p class="documents-sort">
         <%= _('Sort:') %>
         <% if releases_search.sort == 'newest' %>
-          <%= link_to _('Relevance'), disclosure_documents_path(releases_search.params_with(:sort, nil).merge(kind: 'disclosure_log')) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Newest') %></strong>
+          <%= link_to _('Relevance'), disclosure_log_path(releases_search.params_with(:sort, nil)) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Newest') %></strong>
         <% else %>
-          <strong aria-current="true"><%= _('Relevance') %></strong><%= MetaLine::GAP %><%= link_to _('Newest'), disclosure_documents_path(releases_search.params_with(:sort, 'newest').merge(kind: 'disclosure_log')) %>
+          <strong aria-current="true"><%= _('Relevance') %></strong><%= MetaLine::GAP %><%= link_to _('Newest'), disclosure_log_path(releases_search.params_with(:sort, 'newest')) %>
         <% end %>
       </p>
     <% elsif !releases_only && !search.query? && kinds.any? %>
       <p class="documents-sort">
         <%= _('Sort:') %>
         <% if search.sort == 'date' %>
-          <%= link_to _('Newest released'), disclosure_documents_path(filter_params(search, :sort, nil)) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Date of the document') %></strong>
+          <%= link_to _('Release date'), disclosure_documents_path(filter_params(search, :sort, nil)) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Document date') %></strong>
         <% else %>
-          <strong aria-current="true"><%= _('Newest released') %></strong><%= MetaLine::GAP %><%= link_to _('Date of the document'), disclosure_documents_path(filter_params(search, :sort, 'date')) %>
+          <strong aria-current="true"><%= _('Release date') %></strong><%= MetaLine::GAP %><%= link_to _('Document date'), disclosure_documents_path(filter_params(search, :sort, 'date')) %>
         <% end %>
       </p>
     <% end %>
@@ -90,10 +90,14 @@
     <div class="documents__layout">
       <section class="documents__results" aria-labelledby="documents-count">
         <h2 id="documents-count" class="documents__count">
-          <%= n_('{{count}} disclosure log release', '{{count}} disclosure log releases', releases_search.total, count: number_with_delimiter(releases_search.total)) %><% if releases_search.query? %> <%= _('matching “{{query}}”', query: releases_search.query) %><% end %>
+          <% if releases_search.too_broad? %>
+            <%= _('This search is too broad to finish. Try adding another word.') %>
+          <% else %>
+            <%= n_('{{count}} disclosure log release', '{{count}} disclosure log releases', releases_search.total, count: number_with_delimiter(releases_search.total)) %><% if releases_search.query? %> <%= _('matching “{{query}}”', query: releases_search.query) %><% end %>
+          <% end %>
         </h2>
         <% if releases_search.query? %>
-          <p class="documents__clear"><%= link_to _('Clear search'), disclosure_documents_path(releases_search.params_with(:q, nil).merge(kind: 'disclosure_log')), class: 'documents__remove' %></p>
+          <p class="documents__clear"><%= link_to _('Clear search'), disclosure_log_path(releases_search.params_with(:q, nil)), class: 'documents__remove' %></p>
         <% end %>
 
         <% if releases_search.filters.any? %>
@@ -102,10 +106,10 @@
               <li>
                 <span class="documents__active-label"><%= releases_search.title_for(key) %>:</span>
                 <strong><%= releases_search.label_for(key, value) %></strong>
-                <%= link_to disclosure_documents_path(releases_search.params_with(key, nil).merge(kind: 'disclosure_log')), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: releases_search.title_for(key).downcase) %></span><% end %>
+                <%= link_to disclosure_log_path(releases_search.params_with(key, nil)), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: releases_search.title_for(key).downcase) %></span><% end %>
               </li>
             <% end %>
-            <li><%= link_to _('Clear everything'), disclosure_documents_path(kind: 'disclosure_log'), class: 'documents__remove' %></li>
+            <li><%= link_to _('Clear everything'), disclosure_log_path, class: 'documents__remove' %></li>
           </ul>
         <% end %>
 
@@ -118,10 +122,14 @@
           </details>
         <% end %>
 
-        <% if releases_search.results.empty? %>
+        <% if releases_search.too_broad? %>
+          <p class="documents__empty">
+            <%= link_to _('See all releases'), disclosure_log_path %>.
+          </p>
+        <% elsif releases_search.results.empty? %>
           <p class="documents__empty">
             <%= releases_search.query? ? _('No disclosure log releases match this search.') : _('No disclosure log releases match.') %>
-            <%= link_to _('See all releases'), disclosure_documents_path(kind: 'disclosure_log') %>.
+            <%= link_to _('See all releases'), disclosure_log_path %>.
           </p>
         <% else %>
           <%= render 'authority_groups/shared/release_results', releases: releases_search.results, search: releases_search %>
@@ -129,10 +137,10 @@
           <% if releases_search.pages > 1 %>
             <nav class="documents__pager" aria-label="<%= _('Pages of results') %>">
               <% if releases_search.page > 1 %>
-                <%= link_to _('Previous'), disclosure_documents_path(releases_search.params_with(:page, releases_search.page - 1).merge(kind: 'disclosure_log')), rel: 'prev' %>
+                <%= link_to _('Previous'), disclosure_log_path(releases_search.params_with(:page, releases_search.page - 1)), rel: 'prev' %>
               <% end %>
               <% if releases_search.page < releases_search.pages %>
-                <%= link_to _('Next'), disclosure_documents_path(releases_search.params_with(:page, releases_search.page + 1).merge(kind: 'disclosure_log')), rel: 'next' %>
+                <%= link_to _('Next'), disclosure_log_path(releases_search.params_with(:page, releases_search.page + 1)), rel: 'next' %>
               <% end %>
             </nav>
           <% end %>
@@ -153,11 +161,22 @@
     </div>
   <% else %>
     <% shown = search.shown_facets %>
+    <% releases_search.results if show_inline_releases %>
     <% release_facets = shown.empty? && show_inline_releases ? releases_search.shown_facets : [] %>
+    <% logs_incomplete = releases_search&.timed_out? %>
+    <% show_inline_releases = false if logs_incomplete %>
     <div class="documents__layout">
       <section class="documents__results" aria-labelledby="documents-count">
-        <h2 id="documents-count" class="documents__count<%= ' visually-hidden' unless search.filtered? %>">
-          <%= n_('{{count}} document', '{{count}} documents', search.total, count: search.total) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
+        <h2 id="documents-count" class="documents__count<%= ' visually-hidden' unless search.filtered? || search.too_broad? %>">
+          <% if search.timed_out? && search.results.any? %>
+            <%= _('Matching documents') %>
+          <% elsif search.too_broad? %>
+            <%= _('This search is too broad to finish. Try adding another word.') %>
+          <% elsif search.total_capped? %>
+            <%= _('{{count}}+ documents matching “{{query}}”', count: number_with_delimiter(search.total), query: search.query) %>
+          <% else %>
+            <%= n_('{{count}} document', '{{count}} documents', search.total, count: search.total) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
+          <% end %>
         </h2>
         <% if search.query? %>
           <p class="documents__clear"><%= link_to _('Clear search'), disclosure_documents_path(filter_params(search, :q, nil)), class: 'documents__remove' %></p>
@@ -193,7 +212,15 @@
           </details>
         <% end %>
 
-        <% if search.results.empty? && !show_inline_releases && !search.filtered? %>
+        <% if logs_incomplete %>
+          <p role="status"><%= _('Disclosure log search took too long. Try a more specific phrase.') %></p>
+        <% end %>
+        <% if search.timed_out? && search.results.any? %>
+          <p role="status"><%= _('We found these documents, but counting all matches took too long. Try adding another word to narrow your search.') %></p>
+        <% end %>
+        <% if (search.too_broad? || logs_incomplete) && search.results.empty? %>
+          <p class="documents__next"><%= link_to _('Browse all documents'), request_journey_link_path(disclosure_documents_path) %></p>
+        <% elsif search.results.empty? && !show_inline_releases && !search.filtered? %>
           <section class="guide-card documents__empty">
             <h2><%= _('Shared replies appear here') %></h2>
             <p><%= _('When people share the replies they get, you’ll find them here. Until then, see who holds what.') %></p>
@@ -237,11 +264,11 @@
             <%= render 'authority_groups/shared/release_results', releases: releases_search.results, search: releases_search %>
             <% if releases_search.total > releases_search.results.size %>
               <p class="site-search__all">
-                <%= link_to _('See all {{count}} releases', count: number_with_delimiter(releases_search.total)), disclosure_documents_path(releases_search.params_with(:page, nil).merge(kind: 'disclosure_log')) %>
+                <%= link_to _('See all {{count}} releases', count: number_with_delimiter(releases_search.total)), disclosure_log_path(releases_search.params_with(:page, nil)) %>
               </p>
             <% end %>
             <p class="group-page__source">
-              <%= _('Links to public authorities’ own websites.') %>
+              <%= _('These links open on other sites.') %>
               <%= link_to _('Search and reporting'), external_releases_about_path %>
             </p>
           </section>

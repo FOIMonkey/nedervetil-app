@@ -6,24 +6,10 @@ RSpec.describe 'Retired replay and bounded authentication returns',
   include_context 'consider all requests remote'
   let(:user) { FactoryBot.create(:user) }
   let(:origin) { { 'Origin' => "http://#{host}" } }
-  let(:legacy) do
-    PostRedirect.create!(
-      uri: '/profile/change_email',
-      token: 'invented-legacy-token',
-      email_token: 'invented-legacy-email',
-      post_params_yaml: {
-        'signchangeemail' => {
-          'password' => 'invented-secret',
-          'new_email' => 'replay@example.test'
-        }
-      }.to_yaml,
-      reason_params_yaml: {}.to_yaml,
-      user: user
-    )
-  end
+  let(:legacy_token) { 'invented-legacy-token' }
+  let(:legacy_email_token) { 'invented-legacy-email' }
 
-  it 'does not create any replay or return record for a plain sign-in GET' do
-    expect { get signin_path }.not_to change(PostRedirect, :count)
+  it 'does not create any return record for a plain sign-in GET' do
     expect { get signin_path }.not_to change(AuthenticationReturn, :count)
     expect(response).to have_http_status(:ok)
   end
@@ -33,7 +19,6 @@ RSpec.describe 'Retired replay and bounded authentication returns',
       expect do
         get signin_path(r: destination)
       end.not_to change(AuthenticationReturn, :count)
-      expect(PostRedirect.count).to eq(0)
       expect(response).to have_http_status(:ok)
       expect(response.headers['Set-Cookie']).to be_nil
       field = Nokogiri::HTML(response.body).
@@ -55,7 +40,6 @@ RSpec.describe 'Retired replay and bounded authentication returns',
           at_css('#signin_form input[name="r"]')['value']).to eq(path)
       end
     end
-    expect(PostRedirect.count).to eq(0)
     expect(AuthenticationReturn.count).to eq(0)
   end
 
@@ -119,28 +103,26 @@ RSpec.describe 'Retired replay and bounded authentication returns',
       at_css('a[target="_top"]')['href']).to eq('/help/about')
   end
 
-  it 'never merges or consumes old saved parameters' do
-    legacy
-    get signchangeemail_path(post_redirect: '1', token: legacy.token)
+  it 'ignores an old saved-parameters link' do
+    email = user.email
+    get signchangeemail_path(post_redirect: '1', token: legacy_token)
     expect(response).to redirect_to(signin_path(r: signchangeemail_path))
     sign_in(user)
     follow_redirect!
-    expect(user.reload.email).not_to eq('replay@example.test')
+    expect(user.reload.email).to eq(email)
     expect(PendingEmailChange.count).to eq(0)
-    expect(PostRedirect.exists?(legacy.id)).to be true
-    expect(response.body).not_to include('invented-secret')
   end
 
   it 'does not exchange an old confirmation token for confirmation or a session' do
-    get confirm_path(email_token: legacy.email_token)
+    get confirm_path(email_token: legacy_email_token)
     expect(response).to have_http_status(:not_found)
-    post confirm_path(email_token: legacy.email_token), headers: origin
+    post confirm_path(email_token: legacy_email_token), headers: origin
     expect(response).to have_http_status(:not_found)
     expect(request.env['warden'].user(scope: :user)).to be_nil
   end
 
   it 'does not exchange an old reset token for new credentials or a session' do
-    patch password_change_path(reset_password_token: legacy.email_token),
+    patch password_change_path(reset_password_token: legacy_email_token),
           params: {
             password_change_user: {
               password: 'invented-new-password',
@@ -180,7 +162,6 @@ RSpec.describe 'Retired replay and bounded authentication returns',
                                      new_email: 'new@example.test' } },
         headers: origin
     end
-    expect(PostRedirect.count).to eq(0)
     expect(PendingRequestDraft.count).to eq(0)
     AuthenticationReturn.find_each do |record|
       expect(record.path).not_to match(/invented-secret|invented-code|new%40/)

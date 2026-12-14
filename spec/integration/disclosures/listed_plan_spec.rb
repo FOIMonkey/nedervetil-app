@@ -41,12 +41,13 @@ RSpec.describe 'Listed documents query plans' do
   it 'estimates the listing and the home page’s first page from their join keys, not as one row' do
     expand_catalogue(document, 40)
     %w[disclosure_documents info_requests incoming_messages
-       foi_attachments active_storage_attachments].each do |table|
+       foi_attachments active_storage_attachments
+       disclosure_search_entries].each do |table|
       connection.execute("ANALYZE #{table}")
     end
     search = Disclosures::Search.new({})
     home = search.send(:ordered, search.send(:scope)).
-      limit(Disclosures::Search::PER_PAGE).select('disclosure_documents.id')
+      limit(Disclosures::Search::PER_PAGE).select(:document_id)
 
     expect(Disclosures::Document.listed.count).to eq(41)
     expect(estimated_rows(Disclosures::Document.listed)).to be > 1

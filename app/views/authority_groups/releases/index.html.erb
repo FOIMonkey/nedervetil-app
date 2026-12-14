@@ -5,15 +5,16 @@
   <div class="documents__header page-band">
     <h1 class="page-band__title"><%= search.query? ? _('Disclosure log search results') : _('Disclosure log releases') %></h1>
     <%= form_tag external_releases_path, method: :get, class: 'documents__search band-search', role: 'search', enforce_utf8: false do %>
-      <label for="releases-q" class="visually-hidden"><%= _('Search disclosure log releases by title') %></label>
-      <input type="search" id="releases-q" name="q" value="<%= search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Parking fines') %>">
+      <label for="releases-q" class="visually-hidden"><%= _('Search disclosure log releases') %></label>
+      <input type="search" id="releases-q" name="q" value="<%= search.query %>" maxlength="200" autocomplete="off" placeholder="<%= _('Log title or topic') %>">
+      <%= request_journey_hidden_fields(draft_only: true) %>
       <% search.params_with(:q, nil).each do |key, value| %>
         <input type="hidden" name="<%= key %>" value="<%= value %>">
       <% end %>
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
     <p class="page-band__figures">
-      <%= link_to _('All documents'), disclosure_documents_path(q: search.query.presence) %><%= MetaLine::GAP %><%= link_to _('Search and reporting'), external_releases_about_path %>
+      <%= link_to _('All documents'), disclosure_documents_path(**request_journey_draft_params, q: search.query.presence) %><%= MetaLine::GAP %><%= link_to _('Search and reporting'), external_releases_about_path %>
     </p>
   </div>
   <%= band_notice %>
@@ -27,9 +28,9 @@
       <p class="documents-sort">
         <%= _('Sort:') %>
         <% if search.sort == 'newest' %>
-          <%= link_to _('Relevance'), external_releases_path(search.params_with(:sort, nil)) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Newest') %></strong>
+          <%= link_to _('Relevance'), release_list_path(search.params_with(:sort, nil)) %><%= MetaLine::GAP %><strong aria-current="true"><%= _('Newest') %></strong>
         <% else %>
-          <strong aria-current="true"><%= _('Relevance') %></strong><%= MetaLine::GAP %><%= link_to _('Newest'), external_releases_path(search.params_with(:sort, 'newest')) %>
+          <strong aria-current="true"><%= _('Relevance') %></strong><%= MetaLine::GAP %><%= link_to _('Newest'), release_list_path(search.params_with(:sort, 'newest')) %>
         <% end %>
       </p>
     </div>
@@ -37,11 +38,16 @@
 
   <div class="documents__layout">
     <section class="documents__results" aria-labelledby="releases-count">
-      <h2 id="releases-count" class="documents__count<%= ' visually-hidden' unless search.filtered? %>">
-        <%= n_('{{count}} release', '{{count}} releases', search.total, count: number_with_delimiter(search.total)) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
+      <% incomplete = search.too_broad? %>
+      <h2 id="releases-count" class="documents__count<%= ' visually-hidden' unless search.filtered? || incomplete %>">
+        <% if incomplete %>
+          <%= _('Disclosure log search took too long. Try again or narrow your search.') %>
+        <% else %>
+          <%= n_('{{count}} release', '{{count}} releases', search.total, count: number_with_delimiter(search.total)) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
+        <% end %>
       </h2>
       <% if search.query? %>
-        <p class="documents__clear"><%= link_to _('Clear search'), external_releases_path(search.params_with(:q, nil)), class: 'documents__remove' %></p>
+        <p class="documents__clear"><%= link_to _('Clear search'), release_list_path(search.params_with(:q, nil)), class: 'documents__remove' %></p>
       <% end %>
 
       <% if search.filters.any? %>
@@ -50,10 +56,10 @@
             <li>
               <span class="documents__active-label"><%= search.title_for(key) %>:</span>
               <strong><%= search.label_for(key, value) %></strong>
-              <%= link_to external_releases_path(search.params_with(key, nil)), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: search.title_for(key).downcase) %></span><% end %>
+              <%= link_to release_list_path(search.params_with(key, nil)), class: 'documents__remove' do %><%= _('Remove') %><span class="visually-hidden"> <%= _('the {{filter}} filter', filter: search.title_for(key).downcase) %></span><% end %>
             </li>
           <% end %>
-          <li><%= link_to _('Clear everything'), external_releases_path, class: 'documents__remove' %></li>
+          <li><%= link_to _('Clear everything'), release_list_path, class: 'documents__remove' %></li>
         </ul>
       <% end %>
 
@@ -67,15 +73,19 @@
         </details>
       <% end %>
 
-      <% if search.results.empty? && !search.filtered? %>
+      <% if search.results.empty? && !search.filtered? && !search.timed_out? %>
         <section class="guide-card documents__empty">
           <h2><%= _('No disclosure log releases listed yet') %></h2>
           <p><%= _('Links to documents published in authorities’ own disclosure logs appear here once imported.') %></p>
         </section>
+      <% elsif search.too_broad? %>
+        <p class="documents__empty">
+          <%= link_to _('See all releases'), release_list_path %>.
+        </p>
       <% elsif search.results.empty? %>
         <p class="documents__empty">
           <%= search.query? ? _('No disclosure log releases match this search.') : _('No disclosure log releases match.') %>
-          <%= link_to _('See all releases'), external_releases_path %>.
+          <%= link_to _('See all releases'), release_list_path %>.
         </p>
       <% else %>
         <%= render 'authority_groups/shared/release_results', releases: search.results, search: search %>
@@ -83,17 +93,17 @@
         <% if search.pages > 1 %>
           <nav class="documents__pager" aria-label="<%= _('Pages of results') %>">
             <% if search.page > 1 %>
-              <%= link_to _('Previous'), external_releases_path(search.params_with(:page, search.page - 1)), rel: 'prev' %>
+              <%= link_to _('Previous'), release_list_path(search.params_with(:page, search.page - 1)), rel: 'prev' %>
             <% end %>
             <% if search.page < search.pages %>
-              <%= link_to _('Next'), external_releases_path(search.params_with(:page, search.page + 1)), rel: 'next' %>
+              <%= link_to _('Next'), release_list_path(search.params_with(:page, search.page + 1)), rel: 'next' %>
             <% end %>
           </nav>
         <% end %>
       <% end %>
 
       <p class="releases__safety">
-        <%= _('These links go to public authorities’ own websites; we do not re-host the files.') %>
+        <%= _('These links open on other sites. We list the records here without hosting the files.') %>
         <%= link_to _('How this search works'), external_releases_about_path %><%= MetaLine::GAP %><%= link_to _('Report or appeal'), new_content_report_path, rel: 'nofollow' %>
       </p>
     </section>

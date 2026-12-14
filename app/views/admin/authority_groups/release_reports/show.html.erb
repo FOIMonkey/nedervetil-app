@@ -69,10 +69,14 @@
         <% end %>
       </dd>
     </div>
+    <div>
+      <dt>Search keywords</dt>
+      <dd><%= @release.keywords.presence || 'None' %></dd>
+    </div>
     <% if @release.log_url.present? %>
       <div>
         <dt>Disclosure log</dt>
-        <dd><%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener' %></dd>
+        <dd><%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener noreferrer' %></dd>
       </div>
     <% end %>
   <% elsif @report.reported_title.present? %>
@@ -86,7 +90,7 @@
       <dt>Link</dt>
       <dd>
         <% if (safe_url = ::AuthorityGroups::ExternalRelease.normalise_url(@report.reported_url)) %>
-          <%= link_to safe_url, safe_url, rel: 'nofollow noopener' %>
+          <%= link_to safe_url, safe_url, rel: 'nofollow noopener noreferrer' %>
         <% else %>
           <%= @report.reported_url %>
         <% end %>

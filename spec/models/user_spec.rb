@@ -500,24 +500,6 @@ RSpec.describe User do
       expect(InfoRequest.where(id: info_request.id)).to be_empty
     end
 
-    it 'destroys any associated user_info_request_sent_alerts' do
-      info_request = FactoryBot.create(:info_request)
-      alert = user.user_info_request_sent_alerts.build(
-        info_request: info_request,
-        alert_type: 'overdue_1'
-      )
-      user.destroy
-      expect(UserInfoRequestSentAlert.where(id: alert.id)).to be_empty
-    end
-
-    it 'destroys any associated post_redirects' do
-      post_redirect = PostRedirect.create(uri: '/', token: 'invented-token',
-                                          email_token: 'invented-email-token',
-                                          user_id: user.id)
-      user.destroy
-      expect(PostRedirect.where(id: post_redirect.id)).to be_empty
-    end
-
     it 'destroys any associated public_body_change_requests' do
       change_request = FactoryBot.create(:add_body_request)
       change_request.user.destroy
@@ -631,10 +613,6 @@ RSpec.describe User do
 
       it 'disables email alerts' do
         expect(user.receive_email_alerts).to eq(false)
-      end
-
-      it 'clears the login token' do
-        expect(user.reload.login_token).to be_nil
       end
     end
 
@@ -1316,14 +1294,6 @@ RSpec.describe User do
     context 'when the user is the internal admin account' do
       let(:user) { User.internal_admin_user }
       it { is_expected.to eq(true) }
-    end
-
-    # The themes' specs still use the column's old name.
-    it 'still accepts no_limit, the old name, for writing only' do
-      user = FactoryBot.build(:user, no_limit: true)
-      expect(user.trusted?).to eq(true)
-      expect(user).not_to respond_to(:no_limit)
-      expect(user).not_to respond_to(:no_limit?)
     end
   end
 

@@ -8,12 +8,6 @@ module Admin::NavHelper
     /admin/users /admin/bodies /admin/requests /documents
   ].freeze
 
-  def nav_li(path)
-    tag.li class: nav_li_class(path) do
-      yield
-    end
-  end
-
   def admin_page?
     controller.is_a?(AdminController)
   end
@@ -144,10 +138,6 @@ module Admin::NavHelper
         (key == 'model_type' && value == 'PublicBody' &&
           params[:model_type].blank?)
     end
-  end
-
-  def nav_li_class(path)
-    'active' if current_page?(path)
   end
 
   def request_domain_path?(path)

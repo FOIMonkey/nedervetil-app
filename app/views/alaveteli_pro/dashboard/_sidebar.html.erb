@@ -1,10 +1,10 @@
 <% phase_counts = @user.phase_counts %>
+<% filter_path = ->(key) { alaveteli_pro_info_requests_path('alaveteli_pro_request_filter[filter]' => key) } %>
 <% if IncomingAttention::Effective.active? %>
 <% current = controller_name == 'info_requests' && action_name == 'index' ? (@request_filter&.filter.presence || 'not_drafts') : nil %>
 <% marks = { awaiting_response: 'waiting_response', overdue: 'waiting_response_overdue',
              very_overdue: 'waiting_response_very_overdue', response_received: 'waiting_classification',
              clarification_needed: 'waiting_clarification', complete: 'successful' } %>
-<% filter_path = ->(key) { alaveteli_pro_info_requests_path('alaveteli_pro_request_filter[filter]' => key) } %>
 <h2 class="dashboard-sidebar__heading"><%= _('New replies') %></h2>
 <ul class="vertical-navigation-menu dashboard-folders attention-sidebar">
   <% [['needs_attention', _('Needs attention')], ['routine_updates', _('Routine updates')]].each do |bucket, label| %>
@@ -59,20 +59,14 @@
   <ul class="vertical-navigation-menu dashboard-sub-folders">
     <% InfoRequest::State.phases.each do |phase| %>
     <li class="vertical-navigation-menu__item dashboard-folder">
-      <% if phase_counts[phase[:scope]] > 0 %>
-        <a href="<%= alaveteli_pro_info_requests_path('alaveteli_pro_request_filter[filter]' => phase[:scope]) %>" class="vertical-navigation-menu__link dashboard-folder__name">
-      <% else %>
-        <span class="vertical-navigation-menu__link dashboard-folder__name dashboard-folder__name--disabled">
-      <% end %>
+      <% count = phase_counts[phase[:scope]] %>
+      <% enabled = count.positive? %>
+      <%= content_tag(enabled ? :a : :span,
+                      href: (filter_path.(phase[:scope]) if enabled),
+                      class: class_names('vertical-navigation-menu__link dashboard-folder__name', 'dashboard-folder__name--disabled' => !enabled)) do %>
         <span class="phase-icon phase-icon--<%= phase[:param] %>"></span>
         <%= phase[:capital_label] %>
-        <span class="dashboard-folder__count">
-          <%= phase_counts[phase[:scope]] %>
-        </span>
-      <% if phase_counts[phase[:scope]] > 0 %>
-        </a>
-      <% else %>
-        </span>
+        <span class="dashboard-folder__count"><%= count %></span>
       <% end %>
     </li>
     <% end %>
@@ -83,20 +77,13 @@
 <ul class="vertical-navigation-menu dashboard-folders">
 
   <li class="vertical-navigation-menu__item dashboard-folder dashboard-folder--top-level">
-    <% if phase_counts['draft'] > 0 %>
-      <a href="<%= alaveteli_pro_info_requests_path('alaveteli_pro_request_filter[filter]' => 'draft') %>" class="vertical-navigation-menu__link dashboard-folder__name">
-    <% else %>
-      <span class="vertical-navigation-menu__link dashboard-folder__name">
-    <% end %>
-    <span class="phase-icon phase-icon--draft"></span>
-    <%= _('Drafts') %>
-    <span class="dashboard-folder__count">
-      <%= phase_counts['draft'] %>
-    </span>
-    <% if phase_counts['draft'] > 0 %>
-      </a>
-    <% else %>
-      </span>
+    <% enabled = phase_counts['draft'].positive? %>
+    <%= content_tag(enabled ? :a : :span,
+                    href: (filter_path.('draft') if enabled),
+                    class: 'vertical-navigation-menu__link dashboard-folder__name') do %>
+      <span class="phase-icon phase-icon--draft"></span>
+      <%= _('Drafts') %>
+      <span class="dashboard-folder__count"><%= phase_counts['draft'] %></span>
     <% end %>
   </li>
 

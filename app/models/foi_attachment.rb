@@ -67,7 +67,8 @@ class FoiAttachment < ApplicationRecord
            class_name: 'AttachmentManagement::Revision',
            inverse_of: :foi_attachment
 
-  has_one_attached :file, service: :attachments
+  extend BackgroundFileAnalysis
+  has_background_analyzed_file service: :attachments
 
   validates_presence_of :filename
   validates_presence_of :display_size

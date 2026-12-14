@@ -125,8 +125,11 @@
                  url: form_url do |o| %>
       <p>
         <%= o.label :body, _('Your message'), class: 'visually-hidden' %>
-        <%= o.text_area :body, rows: 15, cols: 55 %>
+        <%= o.text_area :body, rows: 15, cols: 55, **request_letter_attributes(@outgoing_message) %>
       </p>
+      <%= render partial: 'request/new_message_text_length', locals: {
+        kind: (@internal_review ? :review : :reply), style_class: 'message-text-length'
+      } %>
 
       <% if @internal_review %>
         <%= hidden_field_tag 'outgoing_message[what_doing]',
@@ -134,11 +137,7 @@
       <% else %>
         <h3><%= _('What are you doing?') %></h3>
 
-        <% if !@outgoing_message.errors[:what_doing_dummy].nil? %>
-          <div class="fieldWithErrors">
-        <% else %>
-          <div>
-        <% end %>
+        <div <% unless @outgoing_message.errors[:what_doing_dummy].nil? %>class="fieldWithErrors"<% end %>>
           <!--
             <div>
             <%= radio_button 'outgoing_message',

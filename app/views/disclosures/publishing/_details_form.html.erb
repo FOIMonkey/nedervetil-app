@@ -21,7 +21,7 @@
         <%= f.text_field :title, maxlength: 200, required: !adding, value: (adding ? '' : document.title), 'aria-describedby': 'title-help' %>
         <span class="publish-field__help" id="title-help"><%= _('Say what it’s about, like “Library opening hours”. It goes public, so leave out names. Adding your own title means an admin will check it before it goes public.') %><% if adding %> <%= _('With none, it’s called “{{title}}”.', title: suggested) %><% end %></span>
       </div>
-      <details class="publish-help publish-details__more"<%= ' open' if document.errors.any? %>>
+      <details class="publish-help publish-details__more" <% if document.errors.any? %>open<% end %>>
         <summary><%= _('Description, date and type') %></summary>
         <div class="publish-field">
           <%= f.label :description, _('Description (optional)') %>

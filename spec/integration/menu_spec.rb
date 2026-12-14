@@ -33,6 +33,8 @@ RSpec.describe 'The menu', feature: :alaveteli_pro do
     get alaveteli_pro_dashboard_path
     nav = page.css('#navigation a').map(&:text)
     expect(nav).to include('Home')
+    expect(page.css('#navigation [aria-current=true]').map(&:text)).
+      to eq(['Home'])
     expect(nav).not_to include('Dashboard', 'Requests')
   end
 
@@ -63,6 +65,8 @@ RSpec.describe 'The menu', feature: :alaveteli_pro do
   it 'carries a topic nation through the top navigation without choosing a question for the user' do
     get '/topics/streets', params: { nation: 'scotland' }
     expect(response.headers['Cache-Control']).to include('private', 'no-store')
+    expect(page.css('#navigation [aria-current=true]').map(&:text)).
+      to eq(['Topics'])
     expect(page.at_css('#make-request-link').text).to eq('Make request')
     get page.at_css('#make-request-link')['href']
     expect(page.at_css('#content h1').text).to eq('Who holds it?')
@@ -77,6 +81,9 @@ RSpec.describe 'The menu', feature: :alaveteli_pro do
                                             step: 'write')
     follow_redirect!
     nav = page.at_css('#make-request-link')
+    expect(page.css('#navigation [aria-current=true]').map(&:name)).
+      to eq(['button'])
+    expect(nav['aria-current']).to eq('true')
     expect([nav.name, nav['form'], nav['name'], nav['value']]).
       to eq(%w[button write_form journey_step write])
     expect(page.css('.navigation button[form="write_form"]').

@@ -97,10 +97,10 @@ RSpec.describe 'Admin queue queries' do
     end
 
     def every_page(document)
-      needles = described_class.needles_for(document.requester)
+      needles = described_class.rules_for(document.requester)
       document.pages.flat_map do |page|
         text = described_class.even(page.text)
-        needles.filter_map do |pattern, what|
+        needles.filter_map do |pattern, what, _kind|
           if text.match?(pattern)
             described_class::Hit.new(page: page.number,
                                      label: page.label,

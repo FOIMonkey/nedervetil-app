@@ -113,11 +113,18 @@ module RequestJourney
         if query.blank?
           []
         else
+          rank = AuthorityGroups::ExternalRelease.sanitize_sql_array(
+            ['ts_rank(external_releases.search_vector, ?::tsquery)', query]
+          )
           AuthorityGroups::ExternalRelease.visible.
             where(public_body_id: body.id).
             where('external_releases.search_vector @@ ?::tsquery', query).
-            newest_first.limit(LIMIT).
-            select(:title, :url, :released_on).to_a
+            order(Arel.sql("#{rank} DESC"), released_on: :desc, id: :desc).
+            limit(LIMIT).
+            select(:title, :url, :released_on, :date_source,
+                   AuthorityGroups::ExternalRelease.keyword_match_column(
+                     query, parsed: true
+                   )).to_a
         end
     end
 

@@ -76,21 +76,6 @@ module HasTagString
       tags.map(&:name_and_value).join(' ')
     end
 
-    # Returns a list of all the strings someone might want to search for.
-    # So that is the key by itself, or the key and value.
-    # e.g. if a request was tagged openlylocal_id:12345, they might
-    # want to search for 'openlylocal_id' or for 'openlylocal_id:12345' to find
-    # it.
-    def tag_array_for_search
-      ret = {}
-      tags.each do |tag|
-        ret[tag.name] = 1
-        ret[tag.name_and_value] = 1
-      end
-
-      ret.keys.sort
-    end
-
     # Test to see if class is tagged with the given tag
     def has_tag?(tag_as_string)
       tags.each do |tag|

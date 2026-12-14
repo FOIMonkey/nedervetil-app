@@ -176,7 +176,7 @@
 
           <% @info_request.public_body.questions.each do |question| %>
             <label for="<%= question.key %>">
-              <input type="radio" name="request_form_response" id="<%= question.key %>" value="<%= question.key %>" <%= 'checked="checked"' if params[:request_form_response] == question.key.to_s %>>
+              <input type="radio" name="request_form_response" id="<%= question.key %>" value="<%= question.key %>" <% if params[:request_form_response] == question.key.to_s %>checked="checked"<% end %>>
               <%= question.text %>
             </label>
           <% end %>

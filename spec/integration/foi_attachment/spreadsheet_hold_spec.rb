@@ -211,10 +211,28 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
         sheets: {
           'xl/worksheets/sheet1.xml' => OfficeFixtures.sheet_xml(cells)
         },
+        workbook_extra: '<externalReferences><externalReference r:id="rIdL"/>' \
+                        '</externalReferences><definedNames>' \
+                        '<definedName name="Fleet">Sheet1!$A$1</definedName>' \
+                        '</definedNames>',
+        workbook_rels: [['rIdL', "#{OfficeFixtures::R}externalLink",
+                         'externalLinks/externalLink1.xml']],
+        parts: {
+          'xl/externalLinks/externalLink1.xml' =>
+            ["#{OfficeFixtures::CT}spreadsheetml.externalLink+xml",
+             %(<externalLink #{OfficeFixtures::X}><externalBook r:id="rIdB"/>) +
+               '</externalLink>'],
+          'xl/externalLinks/_rels/externalLink1.xml.rels' =>
+            [nil, OfficeFixtures.rels(
+              [['rIdB', "#{OfficeFixtures::R}externalLinkPath", 'fleet.xlsx',
+                'External']]
+            )]
+        },
         core: nil
       )
       attachment = deliver(bytes)
-      FoiAttachment::SpreadsheetHold.new(attachment.file_blob, metadata).run
+      blob = attachment.file_blob
+      blob.analyze unless blob.analyzed?
       attachment.reload.prominence
     end
 
@@ -226,9 +244,9 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
       attachment = deliver(hidden_data)
       original = attachment.file_blob
       depth = FoiAttachment.connection.open_transactions
-      allow(original).to receive(:download).and_wrap_original do |read|
+      allow(original).to receive(:open).and_wrap_original do |open, &block|
         expect(FoiAttachment.connection.open_transactions).to eq(depth)
-        read.call.tap { attachment.replace_file!('New private file') }
+        open.call(&block).tap { attachment.replace_file!('New private file') }
       end
       expect { FoiAttachment::SpreadsheetHold.new(original, metadata).run }.
         not_to have_enqueued_job(ActionMailer::MailDeliveryJob)
@@ -755,11 +773,12 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
     let(:clean_xlsx) { File.binread(fixtures.join('data.xlsx')) }
 
     it 'leaves .xlsx waiting without holding or emailing, then recovers' do
-      clean = deliver(clean_xlsx, name: 'clean.xlsx')
-      suspect = deliver(hidden_data, name: 'suspect.xlsx')
-
       allow(OfficePackage::Isolated).to receive(:read).
         and_raise(AlaveteliSandbox::Refused, 'office cell unavailable')
+      clean = deliver(clean_xlsx, name: 'clean.xlsx')
+      suspect = deliver(hidden_data, name: 'suspect.xlsx')
+      expect(clean.file_blob.download).to eq(clean_xlsx)
+      expect(suspect.file_blob.download).to eq(hidden_data)
       ActionMailer::Base.deliveries.clear
 
       [clean, suspect].each do |att|

@@ -24,6 +24,11 @@ RSpec.describe 'File downloads', type: :request do
     a_string_matching(/\Adefault-src 'self' https:; .*'nonce-[^']+'/)
   end
 
+  # Rails can also vary forgery-protected responses by fetch metadata.
+  def protected_vary(fields)
+    a_string_matching(/\A#{Regexp.escape(fields)}(?:, Sec-Fetch-Site)?\z/)
+  end
+
   def attachment_named(name)
     "attachment; filename=\"#{name}\"; filename*=UTF-8''#{name}"
   end
@@ -59,7 +64,7 @@ RSpec.describe 'File downloads', type: :request do
         'content-transfer-encoding' => 'binary',
         'etag' => weak_etag,
         'set-cookie' => session_cookie,
-        'vary' => 'Cookie, Accept, X-Requested-With'
+        'vary' => protected_vary('Cookie, Accept, X-Requested-With')
       )
     end
 
@@ -153,7 +158,7 @@ RSpec.describe 'File downloads', type: :request do
           'content-transfer-encoding' => 'binary',
           'content-type' => 'application/zip',
           'set-cookie' => session_cookie,
-          'vary' => 'Cookie'
+          'vary' => protected_vary('Cookie')
         )
       )
     end
@@ -180,7 +185,7 @@ RSpec.describe 'File downloads', type: :request do
           'content-type' => 'application/zip',
           'last-modified' => a_string_matching(/ GMT\z/),
           'set-cookie' => session_cookie,
-          'vary' => 'Cookie',
+          'vary' => protected_vary('Cookie'),
           'x-accel-buffering' => 'no'
         )
       )

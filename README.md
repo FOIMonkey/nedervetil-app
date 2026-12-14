@@ -94,8 +94,9 @@ authors:
   import fixes (`Icalendar::Parser::ParseError` handling and removal of
   `URI.open`), fixing attachment text extraction skipping later attachments,
   the `pstore 0.3.0` path spec fix, fixing orphaned mail-server-log search
-  documents (`9716`), and immediate purging of unattached blobs stripped from
-  ActionText fields (`0.47.0.0`).
+  documents (`9716`), immediate purging of unattached blobs stripped from
+  ActionText fields (`0.47.0.0`), and the JSON-only signed-message verifier
+  setting (`a47dedca6`).
 - **Gareth Rees** — `0.46.8.0` holiday import HTTP/HTTPS URL validation, POST
   preview, and `fetch_url!` redirect handling; masking incoming message
   subjects in quoted-only body fallbacks (`IncomingMessage#safe_subject`); and
@@ -103,8 +104,9 @@ authors:
 - **Laurent Savaëte** — preventing attachment unlocking when the underlying raw
   email is absent (`15f1820b9`, incorporated prior to the move to one-file
   storage), the upstream `develop` design for reverting a reported request
-  (`69ed931b1`), and upstream `pg_trgm` trigram similarity search branch work
-  used for authority name typo fallback.
+  (`69ed931b1`), upstream `pg_trgm` trigram similarity search branch work used
+  for authority name typo fallback, and atomic admin audit-event transactions
+  adapted from `#9657`.
 
 Our black-box PDF redaction tools were inspired by, and in part ported from,
 [Froide](https://github.com/okfde/froide).

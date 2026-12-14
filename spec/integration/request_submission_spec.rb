@@ -50,7 +50,7 @@ RSpec.describe 'Submitting a request' do
       it "does not submit a request with #{verb.upcase}" do
         expect {
           send(verb, '/new', params: submission)
-        }.not_to(change { [InfoRequest.count, PostRedirect.count] })
+        }.not_to(change { [InfoRequest.count, PendingRequestDraft.count] })
         expect(response).to have_http_status(:ok)
       end
     end

@@ -17,10 +17,10 @@
           <%= render 'about' %>
         <% else %>
           <nav class="refusal-switch" aria-label="<%= _('Type of public body') %>">
-            <%= link_to _('UK-wide, England, Wales, NI'), help_refusals_path(where: 'uk'),
+            <%= link_to nav_label(_('UK-wide, England, Wales, NI')), help_refusals_path(where: 'uk'),
                         class: 'refusal-switch__tab',
                         aria: ({ current: 'page' } if @where == 'uk') %>
-            <%= link_to _('Scottish authorities'), help_refusals_path(where: 'scotland'),
+            <%= link_to nav_label(_('Scottish authorities')), help_refusals_path(where: 'scotland'),
                         class: 'refusal-switch__tab',
                         aria: ({ current: 'page' } if @where == 'scotland') %>
           </nav>
@@ -36,7 +36,7 @@
             <h2><%= _('What reason did they give?') %></h2>
             <p class="refusal-find" data-refusal-filter-target="box" hidden>
               <label for="refusal-find"><%= _('Find a reason or section number') %></label>
-              <input type="search" id="refusal-find" autocomplete="off" placeholder="<%= _('commercial, s43, manifestly unreasonable, 12') %>" data-refusal-filter-target="input" data-action="input->refusal-filter#filter">
+              <input type="search" id="refusal-find" autocomplete="off" placeholder="<%= _('e.g. cost') %>" data-refusal-filter-target="input" data-action="input->refusal-filter#filter">
             </p>
             <% if @common.any? %>
               <section class="help-group refusal-common" data-refusal-filter-target="common" aria-labelledby="refusal-common-heading">

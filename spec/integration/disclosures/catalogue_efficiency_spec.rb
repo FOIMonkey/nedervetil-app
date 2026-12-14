@@ -92,9 +92,9 @@ RSpec.describe 'Catalogue query efficiency' do
     expect(Disclosures::Search.new({}).total).to eq(0)
   end
 
-  describe 'scoring pages' do
+  describe 'ranking' do
     # Details never match and the oldest document's page matches best, so only
-    # scoring its page puts it first. Newest is base + 4.
+    # ranking by its text puts it first. Newest is base + 4.
     def found
       search = Disclosures::Search.new(q: 'quokkaword')
       [search.total, search.results.map(&:id)]
@@ -109,24 +109,24 @@ RSpec.describe 'Catalogue query efficiency' do
       end
     end
 
-    it 'gives the best page first when the matches are within the cap' do
+    it 'ranks by the whole text when the matches are within the limit' do
       expect(found).to eq([4, [base + 1, base + 4, base + 3, base + 2]])
     end
 
-    it 'scores pages for the newest within the cap, and still lists every match once' do
-      stub_const('Disclosures::Search::PAGE_SCORED', 2)
+    it 'ranks by title and description above the limit, then newest, still listing every match once' do
+      stub_const('Disclosures::Search::FULL_RANK_LIMIT', 2)
       expect(found).to eq([4, [base + 4, base + 3, base + 2, base + 1]])
     end
 
-    it 'lets strong details into the cap ahead of newer documents' do
-      stub_const('Disclosures::Search::PAGE_SCORED', 1)
+    it 'puts strong details ahead of newer documents above the limit' do
+      stub_const('Disclosures::Search::FULL_RANK_LIMIT', 1)
       Disclosures::Document.where(id: base + 2).
         update_all(title: 'quokkaword')
       expect(found.last.first).to eq(base + 2)
     end
 
     it 'keeps the order across pages' do
-      stub_const('Disclosures::Search::PAGE_SCORED', 2)
+      stub_const('Disclosures::Search::FULL_RANK_LIMIT', 2)
       stub_const('Disclosures::Search::PER_PAGE', 3)
       pages = [1, 2].flat_map do |number|
         Disclosures::Search.new(q: 'quokkaword', page: number).results.map(&:id)
@@ -241,5 +241,105 @@ RSpec.describe 'Catalogue query efficiency' do
     expect(Disclosures::Search.new({}).facet(:kind)).to eq([])
     get "/request/#{@feed_source.url_title}.json"
     expect(response).to have_http_status(:not_found)
+  end
+
+  it 'loads only the preview and still offers every document' do
+    expand_catalogue(document, 45)
+    loaded = 0
+    listener = ->(*, event) do
+      if event[:class_name] == 'Disclosures::Document'
+        loaded += event[:record_count]
+      end
+    end
+
+    event = 'instantiation.active_record'
+    ActiveSupport::Notifications.subscribed(listener, event) do
+      get '/'
+      expect(loaded).to eq(4)
+      expect(Nokogiri::HTML(response.body).css('.paper__title').size).to eq(4)
+
+      loaded = 0
+      get public_body_path(@feed_authority)
+      expect(loaded).to eq(6)
+      html = Nokogiri::HTML(response.body)
+      expect(html.css('.document-result').size).to eq(5)
+      expect(html.at_css('.body-more a')).to be_present
+
+      loaded = 0
+      get '/documents/000000000045'
+      expect(loaded).to be <= 4
+      expect(Nokogiri::HTML(response.body).css('.document-card__title').size).
+        to eq(2)
+    end
+  end
+
+  it 'keeps feed links in Help and explains the crawler restrictions' do
+    get '/documents', params: { q: 'ledger' }
+    html = Nokogiri::HTML(response.body)
+    expect(html.at_css('.documents a[rel=help]')).to be_nil
+    get '/help/api'
+    expect(response.body).to include('Do not crawl', '/robots.txt')
+    link = Nokogiri::HTML(response.body).
+      at_css('a[type="application/json"][href*="mode=publications"]')
+    expect(link['href']).to eq(feed_path)
+    get link['href']
+    expect(assert_feed(response).first['id']).to eq(document.public_id)
+  end
+
+  it 'keeps the page of results when only the filter count times out' do
+    allow(Disclosures::SearchEntry.connection).to receive(:select_rows).
+      and_wrap_original do |run, sql, *args, **opts|
+        if sql.to_s.include?('WITH matched AS MATERIALIZED')
+          raise ActiveRecord::QueryCanceled
+        end
+
+        run.call(sql, *args, **opts)
+      end
+    get '/documents', params: { q: 'ledger' }
+    html = Nokogiri::HTML(response.body)
+    expect(html.at_css('.document-result__title').text).
+      to include(document.title)
+    expect(html.text).to include('counting all matches took too long')
+    expect(html.text).not_to include('No published documents match',
+                                      'Browse all documents')
+  end
+
+  it 'reports timeouts once and never labels an incomplete list empty' do
+    expect(Disclosures::SearchEntry).to receive(:transaction).once.
+      and_raise(ActiveRecord::QueryCanceled)
+    get '/documents', params: { q: 'ledger' }
+    expect(response.body).to include('too broad')
+    expect(response.body).not_to include('No published documents match')
+  end
+
+  it 'keeps a cancelled search distinct from a valid empty feed' do
+    get '/documents.json', params: { q: 'zebracorn' }
+    expect(response.parsed_body).to eq([])
+    allow(Disclosures::SearchEntry).to receive(:transaction).
+      and_raise(ActiveRecord::QueryCanceled)
+
+    %w[/documents.atom /documents.json].each do |url|
+      get url, params: { q: 'ledger' }
+      expect(response).to have_http_status(:service_unavailable)
+      expect(response.headers['Retry-After']).to eq('60')
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+    end
+    expect(response.parsed_body.fetch('error')).to include('timed out')
+  end
+
+  it 'keeps Atom in display order without loading previews or sources' do
+    base = expand_catalogue(document, 6)
+    Disclosures::Document.find(base + 2).update_columns(
+      title: Disclosures::Document.find(base + 6).title
+    )
+    [{}, { q: 'ledger' }].each do |params|
+      expected = Disclosures::Search.new(params).results.map(&:public_id)
+      queries = selects { get '/documents.atom', params: params }
+      expect(response).to have_http_status(:ok)
+      entries = Nokogiri::XML(response.body).remove_namespaces!.css('entry id')
+      expect(entries.map { |id| id.text.split('/').last }).to eq(expected)
+      expect(queries.grep(/FROM "(?:foi_attachments|active_storage_blobs)"/)).
+        to be_empty
+    end
   end
 end

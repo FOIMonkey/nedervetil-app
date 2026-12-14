@@ -1,3 +1,5 @@
+@use "responsive/features/buttons" as *;
+
 // Ruby Sass 3.4 can't compile max(), min() or clamp() with var().
 
 .page-band--tabs {
@@ -287,7 +289,7 @@
   input[type=search] {
     flex: 1;
     min-width: 0;
-    height: 3rem;
+    @include button-field-height($button-standard);
     margin: 0;
     padding: 0 var(--space-3);
     border: var(--border) solid var(--color-rule);
@@ -295,11 +297,11 @@
     border-radius: 0;
     background: var(--color-field);
     color: var(--color-text);
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
   }
 
   .button {
-    height: 3rem;
+    @include button-size-standard;
     margin: 0;
   }
 }
@@ -355,6 +357,7 @@
 }
 
 .foi-trend {
+  container-type: inline-size;
   margin: 0 0 var(--space-7);
 
   figcaption h2 {
@@ -398,18 +401,12 @@
 
   text {
     fill: var(--color-text-soft);
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .trend__value {
     fill: var(--color-text);
     font-weight: 700;
-  }
-
-  summary {
-    padding: var(--space-1) 0;
-    font-weight: var(--weight-medium);
-    cursor: pointer;
   }
 
   details .foi-table {
@@ -426,6 +423,28 @@
   details .foi-table thead th + th {
     padding-left: var(--space-3);
   }
+}
+
+// The SVG scales its 640-unit viewBox down with the column. Counter that
+// scaling so the labels stay readable and give the endpoints room.
+@container (max-width: 555px) {
+  .foi-trend text { font-size: 19px; }
+  .foi-trend .trend__middle { display: none; }
+}
+
+@container (max-width: 445px) {
+  .foi-trend text { font-size: 23px; }
+}
+
+@container (max-width: 360px) {
+  .foi-trend text { font-size: 29px; }
+}
+
+.foi-trend summary,
+.foi-method summary {
+  padding: var(--space-3) 0;
+  font-weight: var(--weight-medium);
+  cursor: pointer;
 }
 
 .foi-trend__key {
@@ -504,6 +523,15 @@
 
   .foi-table--headline td:nth-child(2) {
     font-size: var(--text-lg);
+  }
+
+  .foi-trend details .foi-table th[scope=row] {
+    white-space: nowrap;
+  }
+
+  .foi-trend details .foi-table td,
+  .foi-trend details .foi-table thead th + th {
+    padding-left: var(--space-1);
   }
 
   // Long column headings (an authority's name) wrap rather than push the table sideways.

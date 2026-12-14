@@ -50,6 +50,26 @@ RSpec.describe AuthorityGroups::ReleaseSearch do
     expect(search.results).to eq([matched])
   end
 
+  it 'matches via behind-the-scenes keywords and ranks title matches ahead of keyword matches' do
+    keyword_only = make_release(
+      york,
+      'PCN Statistics',
+      Date.new(2026, 9, 1),
+      keywords: 'parking penalty fines unpaid cancelled'
+    )
+    title_match = make_release(
+      york,
+      'Parking fines issued',
+      Date.new(2025, 1, 1)
+    )
+
+    search = described_class.new(q: 'parking fines')
+    expect(search.total).to eq(2)
+    expect(search.results).to eq([title_match, keyword_only])
+    expect(search.highlighted_title(keyword_only)).to eq('PCN Statistics')
+    expect(search.highlighted_title(keyword_only)).not_to include('unpaid')
+  end
+
   it 'ranks stronger title matches first and breaks ties newest first' do
     weaker = make_release(
       york,
@@ -171,5 +191,16 @@ RSpec.describe AuthorityGroups::ReleaseSearch do
     AuthorityGroups::Setting.hide!(yorkshire)
     expect(described_class.new({}).facet(:group)).
       to eq([['local_council', 'Councils', 1]])
+  end
+
+  it 'marks the search too broad when PostgreSQL cancels a slow query' do
+    make_release(york, 'Parking permits', Date.new(2026, 4, 1))
+    search = described_class.new(q: 'parking')
+    allow(AuthorityGroups::ExternalRelease).to receive(:transaction).
+      and_raise(ActiveRecord::QueryCanceled, 'statement timeout')
+
+    expect(search.too_broad?).to be(true)
+    expect(search.total).to eq(0)
+    expect(search.results).to eq([])
   end
 end

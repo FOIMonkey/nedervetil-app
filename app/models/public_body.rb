@@ -217,6 +217,29 @@ class PublicBody < ApplicationRecord
       uniq
   end
 
+  # The picker joins the visitor's translation. Match the default one too,
+  # without adding a second row for a body before the limit.
+  def self.order_by_name_match(query)
+    match = <<~SQL.squish
+      lower(:query) IN (lower(public_body_translations.name),
+                        lower(public_body_translations.short_name))
+    SQL
+    unless AlaveteliLocalization.default_locale?(AlaveteliLocalization.locale)
+      match = <<~SQL.squish
+        #{match} OR EXISTS (
+          SELECT 1 FROM public_body_translations t
+          WHERE t.public_body_id = public_bodies.id AND t.locale = :default
+            AND lower(:query) IN (lower(t.name), lower(t.short_name))
+        )
+      SQL
+    end
+
+    exact_first = Arel.sql("CASE WHEN #{match} THEN 0 ELSE 1 END",
+                           query: query,
+                           default: AlaveteliLocalization.default_locale)
+    order(exact_first, 'public_body_translations.name')
+  end
+
   def self.with_domain(domain)
     return none unless domain
 

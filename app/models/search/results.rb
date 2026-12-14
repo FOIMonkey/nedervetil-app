@@ -14,8 +14,7 @@ module Search
     alias results items
 
     def initialize(items:, total_estimate:, current_page: 1, per_page: 10,
-                   offset: 0, spelling_correction: nil, words_to_highlight: [],
-                   has_normal_search_terms: false)
+                   offset: 0, spelling_correction: nil, words_to_highlight: [])
       @items = Array(items)
       @total_estimate = total_estimate.to_i
       @current_page = current_page.to_i
@@ -23,11 +22,6 @@ module Search
       @offset = offset.to_i
       @spelling_correction = spelling_correction
       @words_to_highlight = Array(words_to_highlight)
-      @has_normal_search_terms = has_normal_search_terms
-    end
-
-    def has_normal_search_terms?
-      @has_normal_search_terms
     end
 
     # Returns words to highlight in search results.
@@ -80,18 +74,6 @@ module Search
       return 1 if per_page <= 0
 
       (total_estimate / per_page.to_f).ceil
-    end
-
-    def first_item_number
-      return 0 if empty?
-
-      offset + 1
-    end
-
-    def last_item_number
-      return 0 if empty?
-
-      offset + size
     end
 
     # For compatibility with existing views that expect array-like behavior

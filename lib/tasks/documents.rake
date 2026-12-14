@@ -17,4 +17,18 @@ namespace :documents do
   task rebuild_topic_matches: :environment do
     Disclosures::TopicMatch.rebuild
   end
+
+  desc 'Check the search entries against the listed documents and repair ' \
+       'any out of step; prints only when something was repaired'
+  task check_search_entries: :environment do
+    repaired = Disclosures::SearchEntry.repair!
+    next if repaired.empty?
+
+    remaining = Disclosures::SearchEntry.drifted_ids
+    puts "Repaired #{repaired.size} search entries out of step with the " \
+         "listed documents: #{repaired.join(', ')}"
+    if remaining.any?
+      puts "Still out of step after repair: #{remaining.join(', ')}"
+    end
+  end
 end

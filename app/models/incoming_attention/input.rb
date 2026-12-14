@@ -136,20 +136,17 @@ module IncomingAttention
       available = files.none? do |part|
         part.erased_at || part.redacted_filename.blank?
       end
-      names = if available
-                files.map do |part|
-                  message.info_request.apply_censor_rules(
-                    part.redacted_filename, 'text/plain',
-                    redactable: part,
-                    redacted_attribute: :filename
-                  )
-                end
-              else
-                []
-              end
       # Image names stay here: only how many there are is sent.
-      images, documents = names.partition do |name|
-        FoiAttachment::Content.image_filename?(name)
+      images, document_parts = if available
+                                 files.partition do |part|
+                                   FoiAttachment::Content.
+                                     image_filename?(part.filename)
+                                 end
+                               else
+                                 [[], []]
+                               end
+      documents = document_parts.map do |part|
+        FoiAttachment::Content.ai_filename(message.info_request, part)
       end
       metadata = { 'attachment_filenames_available' => available,
                    'non_image_attachment_filenames' => documents,

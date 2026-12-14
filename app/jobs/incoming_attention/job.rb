@@ -123,7 +123,6 @@ module IncomingAttention
         restrictions: restrictions,
         error_code: response['error_code'],
         predicted_at: Time.current,
-        coverage_verified: false,
         lease_token: nil,
         lease_expires_at: nil
       }

@@ -11,6 +11,9 @@ require Rails.root.join(
 require Rails.root.join(
   'db/migrate/20261122000600_drop_foi_attachment_lock_and_replace_columns'
 ).to_s
+require Rails.root.join(
+  'db/migrate/20261209000900_create_disclosure_search_entries'
+).to_s
 
 RSpec.describe 'One-file production-safe migrations' do
   let(:connection) { ActiveRecord::Base.connection }
@@ -20,6 +23,11 @@ RSpec.describe 'One-file production-safe migrations' do
       klass.new.public_send(direction)
     end
   end
+
+  # The later search-entry triggers read columns these migrations remove.
+  # Both hooks run inside the example's transaction.
+  before { run_migration(CreateDisclosureSearchEntries, :down) }
+  after { run_migration(CreateDisclosureSearchEntries, :up) }
 
   describe PrepareOneFileStorage do
     it 'backfills read_at, last_activity_at, and preserves public prominence on published documents' do

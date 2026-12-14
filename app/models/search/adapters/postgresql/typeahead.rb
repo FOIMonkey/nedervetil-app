@@ -4,6 +4,8 @@ module Search
       # Authority typeahead using AuthorityQuery with a SimilarNameQuery
       # fallback (see doc/FORK.md).
       class Typeahead < Search::Adapter
+        MAX_BYTES = 252
+
         def initialize(query_string, exclude_tags: [])
           @exclude_tags = exclude_tags
           super(query_string, {})
@@ -15,6 +17,7 @@ module Search
 
           found = AuthorityQuery.new(terms.join(' | '),
                                      all_terms: terms.join(' & '),
+                                     exact_name: exact_name,
                                      exclude_tags: @exclude_tags).
                   results(page: page, per_page: per_page)
           return found unless found.total_estimate.zero?
@@ -25,9 +28,16 @@ module Search
 
         private
 
+        # Compare the original spelling, including apostrophes. A truncated
+        # prefix cannot establish an exact match.
+        def exact_name
+          name = query.to_s.strip
+          name if name.bytesize <= MAX_BYTES
+        end
+
         def text
           Searchable.without_apostrophes(query).
-            truncate_bytes(252, omission: nil)
+            truncate_bytes(MAX_BYTES, omission: nil)
         end
 
         def prepared_terms

@@ -44,7 +44,7 @@
         <button type="submit" class="button"><%= _('Restore {{date}}', date: fmt.(current.original_due_on)) %></button>
       <% end %>
     <% end %>
-    <details class="deadlines-panel__change"<%= ' open' if flash[:error].present? %>>
+    <details class="deadlines-panel__change" <% if flash[:error].present? %>open<% end %>>
       <summary><%= _('Change the due date') %></summary>
       <%= form_tag request_deadline_path(request_id: info_request.id, stage: stage), class: 'deadlines-panel__form', data: { turbo_action: 'replace', lands_on: 'deadlines' } do %>
         <p>

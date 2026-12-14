@@ -10,8 +10,8 @@
           <thead><tr><th scope="col"><span class="visually-hidden"><%= _('Figure') %></span></th><th scope="col"><%= body.name %></th><% if scotland %><th scope="col"><%= _('All Scottish authorities') %></th><% end %></tr></thead>
           <tbody>
             <tr><th scope="row"><%= _('Requests') %></th><td><%= number_with_delimiter(record.requests) %></td><% if scotland %><td><%= number_with_delimiter(scotland.requests) %></td><% end %></tr>
-            <% if record.on_time %><tr><th scope="row"><%= _('Answered on time') %></th><td><%= record.on_time %>%</td><% if scotland %><td><%= scotland.on_time %>%</td><% end %></tr><% end %>
-            <% if record.released %><tr><th scope="row"><%= _('Got some or all of the information') %></th><td><%= record.released %>%</td><% if scotland %><td><%= scotland.released %>%</td><% end %></tr><% end %>
+            <% if record.on_time %><tr><th scope="row"><%= _('Answered on time') %></th><td><%= record.on_time %>%</td><% if scotland %><td><%= scotland.on_time ? "#{scotland.on_time}%" : '–' %></td><% end %></tr><% end %>
+            <% if record.released %><tr><th scope="row"><%= _('Got some or all of the information') %></th><td><%= record.released %>%</td><% if scotland %><td><%= scotland.released ? "#{scotland.released}%" : '–' %></td><% end %></tr><% end %>
           </tbody>
         </table>
       </section>
@@ -19,7 +19,7 @@
         <figure class="foi-trend">
           <figcaption>
             <h2><%= _('Answered on time, {{first_year}} to {{last_year}}', first_year: authority_year(@years.first[0]), last_year: authority_year(@years.last[0])) %></h2>
-            <p class="foi-trend__key"><%= _('Columns: {{public_body_name}}. Dashed marks: all Scottish authorities.', public_body_name: body.name) %></p>
+            <p class="foi-trend__key"><%= _('The bars show {{public_body_name}}.', public_body_name: body.name) %> <% if @years.any? { |_, _, all| all&.on_time } %><%= _('Dashed lines show the rate across Scotland.') %><% end %></p>
           </figcaption>
           <%= render 'authority_feeds/trend', body: body, years: @years %>
           <details>
@@ -35,7 +35,13 @@
           </details>
         </figure>
       <% end %>
-      <p class="foi-record__source"><% if record.note %><%= record.note %>. <% end %><%= _('Reported to the {{commissioner}}.', commissioner: link_to(_('Scottish Information Commissioner'), record.source)) %> <%= link_to _('Open Government Licence v3.0'), 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/' %>. <%= _('Below {{count}} requests in a year, no percentages are shown.', count: FoiStatistics::MIN_REQUESTS) %></p>
+      <details class="foi-method">
+        <summary><%= _('How we calculate the percentages') %></summary>
+        <p><%= _('The request count covers requests received that year. The percentages use responses and outcomes reported that year, which can relate to earlier requests.') %></p>
+        <p><%= _('On time is the share of cases answered on time. Late replies and unanswered cases also count towards the total.') %></p>
+        <p><%= _('For disclosure, we count cases where all or some information was released. The total also includes cases where none was released or the information was not held. We exclude refusals to deal with a request and cases where the body neither confirmed nor denied holding the information.') %></p>
+      </details>
+      <p class="foi-record__source"><% if record.note %><%= record.note %>. <% end %><%= _('Reported to the {{commissioner}}.', commissioner: link_to(_('Scottish Information Commissioner'), record.source)) %> <%= link_to _('Open Government Licence v3.0'), 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/' %>. <%= _('We only show years with at least {{count}} requests for this body. A dash means a figure is unavailable.', count: FoiStatistics::MIN_REQUESTS) %></p>
     <% end %>
     <% if @page.decision_feeds.any? %>
       <%= render 'authority_feeds/decisions', body: body, page: @page, decisions: @decisions %>

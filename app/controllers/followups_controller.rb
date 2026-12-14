@@ -211,16 +211,19 @@ class FollowupsController < ApplicationController
     if posted.respond_to?(:key?) && posted.key?(:letter)
       @followup_letter = posted[:letter]
     end
-    middle = if @internal_review &&
-                Deadlines::FollowupLetter.scottish?(@info_request) &&
-                params.key?(:review_reason)
-               Deadlines::FollowupLetter.scottish_review(@info_request,
-                                                         params[:review_reason],
-                                                         params[:review_more])
-             else
-               @followup_letter
-             end
-    return unless middle && @user
+    if @internal_review && Deadlines::FollowupLetter.scottish?(@info_request) &&
+       params.key?(:review_reason)
+      @review_more = params[:review_more].to_s
+      middle = Deadlines::FollowupLetter.scottish_review(
+        @info_request, params[:review_reason], @review_more
+      )
+    else
+      middle = @followup_letter
+    end
+    unless middle && @user
+      @whole_followup = posted[:body] if posted.respond_to?(:key?)
+      return
+    end
 
     rest = if posted.respond_to?(:to_unsafe_h)
              posted.to_unsafe_h.except('letter')
@@ -287,6 +290,7 @@ class FollowupsController < ApplicationController
 
   def set_outgoing_message
     @outgoing_message = OutgoingMessage.new(outgoing_message_params)
+    @outgoing_message.editable_body = @review_more || @followup_letter
     @outgoing_message.add_signature(@user.name) if @user
   end
 

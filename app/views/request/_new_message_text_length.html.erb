@@ -1,8 +1,36 @@
-<p class="message-text-length"
+<% checks = RequestJourney::Checks %>
+<% hint = local_assigns[:hint] %>
+<% kind = local_assigns.fetch(:kind, :request) %>
+<% limit = kind == :request ? RequestLetter::Length::REQUEST : RequestLetter::Length::FOLLOWUP %>
+<% maximum = number_with_delimiter(limit) %>
+<p id="request-length" class="<%= local_assigns.fetch(:style_class, 'request-sheet__guidance') %>"
    data-controller="text-length"
-   data-text-length-field-value="#outgoing_message_body"
-   data-text-length-threshold-l-value="800"
-   data-text-length-message-l-value="<%= _("Getting long – remember to keep it focussed") %>"
-   data-text-length-threshold-xl-value="2000"
-   data-text-length-message-xl-value="<%= _("Very long – shorter requests are more successful") %>">
+   data-text-length-field-value="<%= local_assigns.fetch(:field, '#outgoing_message_body') %>"
+   data-text-length-limit-value="<%= limit %>"
+   data-text-length-count-value="<%= _('{{used}} of {{limit}} characters', used: '%d', limit: maximum) %>"
+   data-text-length-one-value="<%= _('1 character over the limit of {{limit}}.', limit: maximum) %>"
+   data-text-length-many-value="<%= _('{{count}} characters over the limit of {{limit}}.', count: '%d', limit: maximum) %>"
+   data-text-length-over-value="<%= _('Your message is over the character limit.') %>"
+   data-text-length-fits-value="<%= _('Your message is within the character limit.') %>"
+   data-text-length-message-s-value="<%= hint %>"
+   <% if kind == :request %>
+     data-text-length-message-over-value="<%= _('Keep your main question and the dates. Cut extra questions and repeated instructions.') %>"
+     data-text-length-threshold-l-value="<%= checks::LONG %>"
+     data-text-length-message-l-value="<%= _(checks::LONG_NOTE) %>"
+     data-text-length-threshold-xl-value="<%= checks::VERY_LONG %>"
+     data-text-length-message-xl-value="<%= _(checks::VERY_LONG_NOTE) %>"
+   <% elsif kind == :reply %>
+     data-text-length-message-over-value="<%= _('Shorten your reply. Keep the points the authority needs to answer.') %>"
+     data-text-length-threshold-l-value="2000"
+     data-text-length-message-l-value="<%= _('Focus on the question they asked or the information still missing.') %>"
+   <% else %>
+     data-text-length-message-over-value="<%= _('Shorten your review. Keep the decisions you dispute and your reasons.') %>"
+     data-text-length-threshold-l-value="5000"
+     data-text-length-message-l-value="<%= _('Number the points you disagree with. Say what is missing and what you want them to reconsider.') %>"
+   <% end %>>
+  <span data-text-length-target="count"><%= _('Limit of {{limit}} characters.', limit: maximum) %></span>
+  <span role="status" aria-atomic="true">
+    <span class="visually-hidden" data-text-length-target="announcement"></span>
+    <span data-text-length-target="hint"><%= hint %></span>
+  </span>
 </p>

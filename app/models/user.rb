@@ -55,6 +55,12 @@
 # and authentication records; supports Devise credentials, banning, closing,
 # anonymisation, erasure and admin-only search.
 class User < ApplicationRecord
+  # Legacy pre-Devise and track-email columns, pending drop.
+  self.ignored_columns += %w[
+    hashed_password salt login_token otp_enabled otp_secret_key otp_counter
+    otp_last_used_at otp_backup_codes last_daily_track_email
+  ]
+
   include Rails.application.routes.url_helpers
   include LinkToHelper
 
@@ -88,21 +94,17 @@ class User < ApplicationRecord
   }
   scope :with_role, -> (name) { with_any_role(name) }
 
-  # Every text column but otp_backup_codes, which is an alias for the array
-  # devise_otp_backup_codes.
-  normalizes :email, :name, :hashed_password, :salt, :url_name, :ban_text,
-             :locale, :email_bounce_message, :otp_secret_key, :login_token,
-             :encrypted_password, :reset_password_token, :confirmation_token,
-             :unconfirmed_email, :otp_secret, :authentication_version,
+  normalizes :email, :name, :url_name, :ban_text, :locale,
+             :email_bounce_message, :encrypted_password,
+             :reset_password_token, :confirmation_token, :unconfirmed_email,
+             :otp_secret, :authentication_version,
              with: Whitespace::TRIM
 
-  admin_columns exclude: [:hashed_password, :salt,
-                          :login_token, :encrypted_password,
+  admin_columns exclude: [:encrypted_password,
                           :reset_password_token,
                           :confirmation_token, :otp_secret,
                           :devise_otp_backup_codes,
                           :authentication_version,
-                          :otp_secret_key, :otp_counter, :otp_backup_codes,
                           :url_name]
 
   has_many :authentication_returns, dependent: :delete_all
@@ -126,13 +128,6 @@ class User < ApplicationRecord
            inverse_of: :user,
            through: :info_requests
   has_many :draft_info_requests,
-           -> { order(created_at: :desc) },
-           inverse_of: :user,
-           dependent: :destroy
-  has_many :user_info_request_sent_alerts,
-           inverse_of: :user,
-           dependent: :destroy
-  has_many :post_redirects,
            -> { order(created_at: :desc) },
            inverse_of: :user,
            dependent: :destroy
@@ -327,11 +322,7 @@ class User < ApplicationRecord
   end
 
   def close!
-    update!(
-      closed_at: Time.zone.now,
-      receive_email_alerts: false,
-      login_token: nil
-    )
+    update!(closed_at: Time.zone.now, receive_email_alerts: false)
   end
 
   def closed?
@@ -363,11 +354,6 @@ class User < ApplicationRecord
   # the :trusted column, which stores only the admin tick.
   def trusted?
     active? && (self[:trusted] || is_admin? || internal_admin_user?)
-  end
-
-  # Legacy writer alias used by theme specs; intentionally no reader.
-  def no_limit=(value)
-    self.trusted = value
   end
 
   def can_fail_html

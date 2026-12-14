@@ -103,7 +103,7 @@ RSpec.describe 'Outgoing message delivery status page', type: :request do
       end
     end
 
-    context 'as other user' do
+    context 'as other user', local_requests: false do
       it 'answers not found, as for a message that does not exist' do
         expect_signed_in
         get status_path
@@ -133,7 +133,7 @@ RSpec.describe 'Outgoing message delivery status page', type: :request do
       end
     end
 
-    context 'when the request cannot be viewed' do
+    context 'when the request cannot be viewed', local_requests: false do
       let(:info_request) do
         FactoryBot.build(:info_request, user: user, prominence: 'hidden')
       end

@@ -203,19 +203,19 @@ class FoiAttachment::SpreadsheetHold
       return true
     end
 
-    bytes = blob.download
-    return true unless OfficePackage.package?(bytes)
-    if bytes.bytesize > OfficePackage::ExcelMetadata::MAX_TOTAL + (1024 * 1024)
-      return true
-    end
+    texts = blob.open do |file|
+      if file.size > OfficePackage::ExcelMetadata::MAX_TOTAL + 1.megabyte
+        return true
+      end
+      return true unless OfficePackage.package?(file.read(4))
 
-    has_embedded = false
-    texts = OfficePackage::Isolated.read(%w[content_texts embedded_excel],
-                                         bytes: bytes) do |read|
-      has_embedded = embedded_content?(read.value('embedded_excel'))
-      read.value('content_texts')
+      OfficePackage::Isolated.read(%w[content_texts embedded_excel],
+                                   path: file.path) do |read|
+        return true if embedded_content?(read.value('embedded_excel'))
+
+        read.value('content_texts')
+      end
     end
-    return true if has_embedded
 
     text = PiiCheck.deduplicated(texts).join("\n")
     return true if text.match?(MySociety::Validate.email_find_regexp)

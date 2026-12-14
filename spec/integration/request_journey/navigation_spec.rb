@@ -2,6 +2,7 @@ require 'spec_helper'
 
 RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
   include_context 'with incoming attention off'
+  include_context 'with production error pages'
   include_context 'with document OCR off'
 
   let(:owner) do
@@ -38,9 +39,9 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
     carried = choices.empty? ? {} : { request_choice: choices }
     expect(view.request_journey_choices).to eq(choices)
     expect(view.make_request_path).to eq(request_form_path(choices))
-    expect(view.make_request_path(other)).to eq(
-      request_form_path(choices.merge(public_body: other.url_name))
-    )
+    fresh = choices[:draft_id] ? {} : choices
+    expect(view.make_request_path(other)).
+      to eq(request_form_path(fresh.merge(public_body: other.url_name)))
     expect(destinations).to eq(
       'request' => request_form_path(choices),
       'home' => alaveteli_pro_dashboard_path(carried),
@@ -164,7 +165,7 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
         }
       }
       choices = {
-        subject: 's' * 200, question: 'How many bins?', draft_id: '12',
+        draft_id: '12',
         from: '34', public_body: council.url_name,
         journey: { 'topic' => 'streets', 'nation' => 'wales',
                    'holder' => 'local_council' }
@@ -284,8 +285,50 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
         request_choice: address
       }
       expect_inbox_journey({})
-      expect_nav_buttons(form: 'authority_form', step: 'who')
-      expect(menu).to eq(menu_buttons('authority_form', 'who'))
+      expect_nav_links({})
+      expect(menu).to eq(menu_links({}))
+    end
+
+    it 'keeps an existing subject out of Find and authority links' do
+      draft = FactoryBot.create(:draft_info_request,
+                                user: owner,
+                                public_body: council,
+                                title: 'PrivateMarker')
+      get new_alaveteli_pro_info_request_path, params: {
+        draft_id: draft.id, step: 'who', query: 'Example'
+      }
+      form = page.at_css('#authority_form[method=get]')
+      expect(form.at_css('[name=draft_id]')['value']).to eq(draft.id.to_s)
+      expect(form.css('[name=subject], [name=question]')).to be_empty
+      expect(page.css('.authority-results__name')).not_to be_empty
+      expect(page.css('a[href]').map { |a| a['href'] }.join).
+        not_to include('PrivateMarker')
+      expect(page.at_css('#make-request-link')['href']).
+        to include("draft_id=#{draft.id}", 'step=who')
+    end
+
+    it 'does not put the title of a copied request in the Who menu' do
+      previous = FactoryBot.create(
+        :info_request, user: owner, title: 'CopiedMarker', public_body: council
+      )
+      get new_alaveteli_pro_info_request_path, params: { from: previous.id }
+      expect(page.at_css('#authority_form')).to be_present
+      expect(page.css('a[href]').map { |a| a['href'] }.join).
+        not_to include('CopiedMarker')
+      expect(page.at_css('#make-request-link')['href']).
+        to include("from=#{previous.id}")
+    end
+
+    it 'excludes private POST fields if the authority is no longer found' do
+      post new_alaveteli_pro_info_request_path, params: {
+        public_body: 'no_such_authority', subject: 'PrivateMarker',
+        question: 'QuestionMarker', query: 'Example', step: 'who'
+      }
+      expect(page.at_css('#authority_form')).to be_present
+      expect(page.css('#authority_form [name=subject], ' \
+                      '#authority_form [name=question]')).to be_empty
+      expect(page.css('a[href]').map { |a| a['href'] }.join).
+        not_to include('PrivateMarker', 'QuestionMarker')
     end
 
     it 'carries the authority, subject, question and topic at Subject' do
@@ -310,8 +353,7 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
       get new_alaveteli_pro_info_request_path, params: {
         draft_id: draft.id, request_choice: address
       }
-      expect_inbox_journey(subject: 'Bin collections',
-                           public_body: council.url_name,
+      expect_inbox_journey(public_body: council.url_name,
                            draft_id: draft.id, journey: streets)
       expect_nav_buttons(form: 'write_form', step: 'write')
       expect(menu).to eq(menu_buttons('write_form', 'write'))
@@ -324,24 +366,204 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
         from: old.id, public_body: council.url_name
       }
       follow_redirect!
-      expect_inbox_journey(subject: 'Bin collections 2025',
-                           public_body: council.url_name,
+      expect_inbox_journey(public_body: council.url_name,
                            draft_id: owner.draft_info_requests.last.id,
                            from: old.id)
       expect_nav_buttons(form: 'write_form', step: 'write')
     end
 
-    it 'takes the choices along when the menu leaves the form' do
-      get new_alaveteli_pro_info_request_path, params: {
-        public_body: council.url_name, subject: 'Bin collections',
+    it 'filters the fields containing private text in request logs' do
+      filter = ActiveSupport::ParameterFilter.new(
+        Rails.application.config.filter_parameters
+      )
+      filtered = filter.filter(
+        'subject' => 'PrivateMarker',
+        'question' => 'PrivateMarker',
+        'info_request' => { 'title' => 'PrivateMarker' },
+        'outgoing_message' => { 'letter' => 'PrivateMarker',
+                                'body' => 'PrivateMarker' }
+      )
+      expect(filtered.to_s).not_to include('PrivateMarker')
+    end
+
+    it 'resumes the private subject after an unrelated document search' do
+      post new_alaveteli_pro_info_request_path, params: {
+        public_body: council.url_name, subject: 'Private draft wording',
         journey: streets, journey_destination: 'documents'
       }
+      draft = owner.draft_info_requests.sole
+      choices = { draft_id: draft.id, step: 'subject' }
       expect(response).to redirect_to(
-        disclosure_documents_path(
-          request_choice: { subject: 'Bin collections',
-                            public_body: council.url_name, journey: streets }
-        )
+        disclosure_documents_path(request_choice: choices)
       )
+      expect(draft.journey_context).to eq(streets)
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+      get disclosure_documents_path, params: {
+        request_choice: choices, q: 'Street lights', body: other.url_name
+      }
+      expect(response.body).not_to include('Private draft wording')
+      get page.at_css('#make-request-link')['href']
+      expect(page.at_css('#subject')['value']).to eq('Private draft wording')
+      expect(page.at_css('.request-to').text).to include(council.name)
+      expect(owner.info_requests).to be_empty
+    end
+
+    def check_publications(**changes)
+      post new_alaveteli_pro_info_request_path, params: {
+        public_body: council.url_name, subject: 'Bus stops', check: '1',
+        journey: streets
+      }.merge(changes)
+      expect(response).to have_http_status(:see_other)
+      expect(CGI.unescape(response.location)).not_to include('Bus stops')
+    end
+
+    it 'checks only once when no matches take the user straight to Write' do
+      expect(RequestJourney::Suggestions).
+        to receive(:new).once.and_call_original
+      check_publications
+      draft = owner.draft_info_requests.sole
+      expect(response).to redirect_to(
+        new_alaveteli_pro_info_request_path(draft_id: draft.id, step: 'write')
+      )
+      follow_redirect!
+      expect(page.at_css('#info_request_title')['value']).to eq('Bus stops')
+    end
+
+    it 'gives the frame a private editor address without fetching it twice' do
+      post new_alaveteli_pro_info_request_path,
+           params: { public_body: council.url_name, subject: 'Bus stops',
+                     check: '1' },
+           headers: { 'Turbo-Frame' => 'publication-check' }
+      expect(response).to have_http_status(:created)
+      expect(response.body).to be_empty
+      expect(response.headers['Cache-Control']).to eq('private, no-store')
+      draft = owner.draft_info_requests.sole
+      expect(response.location).to end_with(
+        new_alaveteli_pro_info_request_path(draft_id: draft.id, step: 'write')
+      )
+    end
+
+    it 'reuses an untouched subject on a repeat check without a draft ID' do
+      check_publications
+      first = response.location
+      draft = owner.draft_info_requests.sole
+      expect { check_publications }.not_to change(DraftInfoRequest, :count)
+      expect(response.location).to eq(first)
+      expect(draft.reload.updated_at).to eq(draft.created_at)
+    end
+
+    it 'reuses the same untouched subject across menu exits and Write' do
+      fields = { public_body: council.url_name, subject: 'Bus stops',
+                 journey: streets }
+      post request_form_path, params: fields.merge(journey_destination: 'home')
+      draft = owner.draft_info_requests.sole
+      check_publications
+      expect(response).to redirect_to(
+        request_form_path(draft_id: draft.id, step: 'write')
+      )
+      choices = { draft_id: draft.id, step: 'subject' }
+      post request_form_path,
+           params: fields.merge(journey_destination: 'search')
+      expect(response).to redirect_to(site_search_path(request_choice: choices))
+      post request_form_path, params: fields.merge(step: 'who')
+      expect(response).to redirect_to(
+        request_form_path(draft_id: draft.id, step: 'who')
+      )
+      expect(owner.draft_info_requests.reload.sole).to eq(draft)
+    end
+
+    it 'protects later edits when an older subject form leaves via the menu' do
+      check_publications
+      draft = owner.draft_info_requests.sole
+      draft.update!(body: 'Later private edits')
+      post request_form_path, params: {
+        public_body: council.url_name, subject: 'Bus stops', journey: streets,
+        journey_destination: 'documents'
+      }
+      expect(draft.reload.body).to eq('Later private edits')
+      fresh = owner.draft_info_requests.where.not(id: draft.id).sole
+      choices = { draft_id: fresh.id, step: 'subject' }
+      expect(response).to redirect_to(
+        disclosure_documents_path(request_choice: choices)
+      )
+      expect(fresh.body).not_to include('Later private edits')
+    end
+
+    it 'leaves subsequent edits alone when the initial form is replayed' do
+      check_publications
+      draft = owner.draft_info_requests.sole
+      draft.update!(body: 'A new private request')
+      expect { check_publications }.to change(DraftInfoRequest, :count).by(1)
+      expect(draft.reload.body).to eq('A new private request')
+      fresh = owner.draft_info_requests.where.not(id: draft.id).sole
+      expect(response.location).to include("draft_id=#{fresh.id}")
+      expect(fresh.body).not_to include('A new private request')
+    end
+
+    it 'distinguishes the authority, subject, topic and question' do
+      check_publications
+      [{ public_body: other.url_name }, { subject: 'Cycle lanes' },
+       { journey: { nation: 'wales' } }, { question: 'Where are they?' }].
+        each do |changes|
+          expect { check_publications(**changes) }.
+            to change(DraftInfoRequest, :count).by(1)
+          check_publications
+        end
+    end
+
+    it 'starts a fresh draft after one is discarded' do
+      check_publications
+      owner.draft_info_requests.sole.destroy!
+      expect { check_publications }.to change(DraftInfoRequest, :count).by(1)
+    end
+
+    it 'keeps draft wording out of review links and ignores URL suggestions' do
+      draft = FactoryBot.create(
+        :draft_info_request,
+        user: owner, public_body: council, title: 'PrivateMarker'
+      )
+      get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
+      expect(page.css('a[href]').map { |a| a['href'] }.join).
+        not_to include('PrivateMarker')
+      expect(view.request_journey_choices).not_to have_key(:subject)
+    end
+
+    it 'keeps empty subjects out of the inbox and never sends from a step' do
+      post new_alaveteli_pro_info_request_path, params: {
+        public_body: council.url_name, subject: '',
+        journey_destination: 'search'
+      }
+      expect(response).to have_http_status(:see_other)
+      expect(owner.draft_info_requests).to be_empty
+      expect(owner.info_requests).to be_empty
+    end
+
+    it 'does not let another user open or update a subject draft' do
+      draft = FactoryBot.create(
+        :draft_info_request, public_body: council, title: 'UnchangedMarker'
+      )
+      path = new_alaveteli_pro_info_request_path(draft_id: draft.id)
+      get path
+      expect(response).to have_http_status(:not_found)
+      post path, params: { subject: 'Changed', journey_destination: 'search' }
+      expect(response).to have_http_status(:not_found)
+      expect(draft.reload.title).to eq('UnchangedMarker')
+    end
+
+    it 'keeps the body when changing the authority and subject' do
+      text = RequestLetter.join('Please provide the list.', council.name,
+                                owner.name)
+      draft = owner.draft_info_requests.create!(
+        public_body: council, body: text, title: 'List'
+      )
+      post new_alaveteli_pro_info_request_path, params: {
+        public_body: other.url_name, subject: 'New list', draft_id: draft.id,
+        journey_destination: 'search'
+      }
+      expect(draft.reload.public_body).to eq(other)
+      expect(draft.title).to eq('New list')
+      expect(draft.body).to eq(RequestLetter.join('Please provide the list.',
+                                                   other.name, owner.name))
     end
 
     it 'gives links, not buttons, at Check and send' do
@@ -353,8 +575,8 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
         draft_id: draft.id, request_choice: address
       }
       expect(response).to have_http_status(:ok)
-      choices = { subject: 'Bin collections', public_body: council.url_name,
-                  draft_id: draft.id, journey: streets }
+      choices = { public_body: council.url_name, draft_id: draft.id,
+                  journey: streets }
       expect_inbox_journey(choices)
       expect_nav_links(choices)
       expect(menu).to eq(menu_links(choices))
@@ -366,8 +588,7 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
                                 title: 'Bin collections', body: nil)
       get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
       expect(response).to have_http_status(:unprocessable_content)
-      expect_inbox_journey(subject: 'Bin collections',
-                           public_body: council.url_name, draft_id: draft.id)
+      expect_inbox_journey(public_body: council.url_name, draft_id: draft.id)
       expect_nav_buttons(form: 'write_form', step: 'write')
       expect(menu).to eq(menu_buttons('write_form', 'write'))
     end
@@ -387,8 +608,7 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
         draft_id: draft.id, review_token: RequestJourney::Review.token(draft)
       }
       expect(response).to have_http_status(:unprocessable_content)
-      choices = { subject: draft.title, public_body: council.url_name,
-                  draft_id: draft.id }
+      choices = { public_body: council.url_name, draft_id: draft.id }
       expect_inbox_journey(choices)
       expect_nav_links(choices)
       expect(menu).to eq(menu_links(choices))
@@ -405,6 +625,64 @@ RSpec.describe 'Request journey navigation', feature: :alaveteli_pro do
   end
 
   describe 'on the documents search' do
+    it 'keeps the draft on a redirect from an empty authority tab' do
+      draft = FactoryBot.create(:draft_info_request, user: owner,
+                                                     public_body: council)
+      choices = { draft_id: draft.id, step: 'subject' }
+      get public_body_documents_path(url_name: other.url_name),
+          params: { request_choice: choices, q: 'Separate search' }
+      expect(response).to redirect_to(
+        public_body_path(other, request_choice: choices)
+      )
+      follow_redirect!
+      expect(page.at_css('#make-request-link')['href']).
+        to eq(request_form_path(choices))
+    end
+
+    it 'keeps only the draft return path through disclosure log results' do
+      draft = FactoryBot.create(:draft_info_request, user: owner,
+                                                     public_body: council,
+                                                     title: 'PrivateMarker')
+      9.times do |i|
+        AuthorityGroups::ExternalRelease.create!(
+          public_body: other, title: "Maintenance plans #{i}",
+          keywords: 'road repairs', released_on: Date.new(2026, 1, 1),
+          url: "https://council.example.invalid/plans/#{i}"
+        )
+      end
+      choices = { draft_id: draft.id, step: 'subject' }
+      options = { q: 'road repairs', request_choice: choices }
+      get site_search_path, params: options
+      expect(page.at_css('#make-request-link').text).to eq('Resume draft')
+      get page.at_css('#found-releases .site-search__all a')['href']
+      expect(page.at_css('#make-request-link')['href']).
+        to eq(request_form_path(choices))
+      id_field = '[name="request_choice[draft_id]"]'
+      expect(page.at_css(".documents__search #{id_field}")['value']).
+        to eq(draft.id.to_s)
+
+      get disclosure_documents_path, params: options
+      expect(page.at_css('.search-request')).to be_nil
+      get page.at_css('.documents-kinds a[href*="disclosure_log"]')['href']
+      get page.at_css('.documents-sort a')['href']
+      expect(page.at_css('.documents-sort strong').text).to eq('Newest')
+      step_field = '[name="request_choice[step]"]'
+      expect(page.at_css(".documents-facets #{step_field}")['value']).
+        to eq('subject')
+      expect(page.at_css('.releases__title')['href']).not_to include('draft')
+      expect(response.body).not_to include('PrivateMarker')
+      expect(response.headers['Cache-Control']).
+        to include('private', 'no-store')
+      get page.at_css('.releases__authority')['href']
+      expect(page.at_css(".body-search #{id_field}")['value']).
+        to eq(draft.id.to_s)
+      expect(page.at_css('.page-band__button')['href']).not_to include('draft')
+      get page.at_css('#make-request-link')['href']
+      expect(page.at_css('#subject')['value']).to eq('PrivateMarker')
+      expect(page.at_css('.request-to__name').text).to include(council.name)
+      expect(owner.draft_info_requests.sole).to eq(draft)
+    end
+
     let(:address) do
       { subject: 'From the address', question: 'From the address?',
         public_body: other.url_name,

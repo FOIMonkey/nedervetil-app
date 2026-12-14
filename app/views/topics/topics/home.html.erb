@@ -2,11 +2,11 @@
 <div class="topics">
   <section class="page-band page-band--topics" aria-labelledby="topics-title">
     <h1 id="topics-title" class="page-band__title page-band__title--huge"><%= _('What do you want to know?') %></h1>
-    <p class="page-band__summary topics__pitch"><%= current_user ? _('Find who holds it, see what’s already released, and ask in private.') : _('Find who holds it and see what’s already released.') %></p>
+    <p class="page-band__summary topics__pitch"><%= current_user ? _('Find who holds it, see what’s already released, and ask in private.') : _('Search freedom of information documents and disclosure logs, or find a public body to ask.') %></p>
     <% more = @topic_count.to_i > @topics.size %>
     <%= form_tag site_search_path, method: :get, role: 'search', enforce_utf8: false, class: 'band-search band-search--wide' do %>
-      <label for="topics-q" class="visually-hidden"><%= _('Search authorities, topics, help and documents') %></label>
-      <input type="search" id="topics-q" name="q" placeholder="<%= _('Bin collections') %>" maxlength="200" autocomplete="off">
+      <label for="topics-q" class="visually-hidden"><%= _('Search authorities, topics, help, documents and disclosure log releases') %></label>
+      <input type="search" id="topics-q" name="q" placeholder="<%= _('Parking fines') %>" maxlength="200" autocomplete="off">
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
     <ul class="home-topics">
@@ -48,7 +48,8 @@
   <% end %>
 
   <p class="topics__other">
-    <%= _('Something else?') %> <%= link_to _('Search documents'), disclosure_documents_path %>
-    <%= _('or {{browse_authorities}}.', browse_authorities: link_to(_('browse authorities'), authority_groups_path)) %>
+    <%= link_to _('Search documents'), disclosure_documents_path %><%= MetaLine::GAP %>
+    <%= link_to _('Browse disclosure logs'), external_releases_path %><%= MetaLine::GAP %>
+    <%= link_to _('Browse authorities'), authority_groups_path %>
   </p>
 </div>

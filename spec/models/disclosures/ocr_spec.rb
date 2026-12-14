@@ -39,16 +39,14 @@ RSpec.describe 'Disclosures OCR' do
     expect(page.text_source).to eq('ocr')
     expect(page.text.strip).not_to be_empty
     expect(document.render_notes).to include('ocr' => 'on', 'ocr_pages' => 1)
-    expect(Disclosures::Checks.unreadable_pages(document)).to be_empty
   end
 
-  it 'leaves a scanned page without text when OCR is off, and lists it for checking by eye' do
+  it 'leaves a scanned page as an image without text when OCR is off' do
     document = scanned_document
     page = document.pages.first
     expect(page).
       to have_attributes(kind: 'image', text_source: 'none', text: '')
     expect(page.image).to be_attached
     expect(document.render_notes).to include('ocr' => 'off')
-    expect(Disclosures::Checks.unreadable_pages(document)).to eq([page])
   end
 end

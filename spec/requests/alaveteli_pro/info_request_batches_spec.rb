@@ -119,6 +119,33 @@ RSpec.describe 'Pro batch request pages', type: :request do
     end
   end
 
+  it 'checks the editable batch once, before substituting authority names' do
+    sign_in user
+    opening = OutgoingMessage::Template::BatchRequest.placeholder_salutation
+    text = opening.ljust(3000, ' Park 2025.')
+    text[-1] = '.'
+    draft.update!(body: text + 'AB')
+    get preview_new_alaveteli_pro_info_request_batch_path(params)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(error_messages.join).to include('2 characters over')
+    expect(page.at_css('#write_form textarea').text.strip).to eq(text + 'AB')
+    expect(page.at_css('#write_form textarea')['aria-describedby']).
+      to eq('request-length-error')
+    expect do
+      post alaveteli_pro_info_request_batches_path, params: params
+    end.not_to change(InfoRequestBatch, :count)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(draft.reload.body).to eq(text + 'AB')
+
+    body_1.update!(name: 'A public body with a particularly long name')
+    draft.update!(body: text)
+    post alaveteli_pro_info_request_batches_path, params: params
+    expect(response).to be_redirect
+    batch = user.info_request_batches.sole
+    message = batch.create_request!(body_1).outgoing_messages.sole
+    expect(message.body.length).to be > 3000
+  end
+
   describe 'GET preview' do
     let(:action) do
       get preview_new_alaveteli_pro_info_request_batch_path(params)

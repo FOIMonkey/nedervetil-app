@@ -22,9 +22,7 @@ RSpec.describe 'Admin two factor', type: :request do
                'following-sibling::table[1]//a').map { |link| link['href'] }
   end
 
-  it 'reports current enrolment without treating old HOTP data as a factor' do
-    waiting.update_columns(otp_enabled: true,
-                           otp_secret_key: 'invented-legacy-secret')
+  it 'reports current enrolment' do
     get admin_two_factor_path
     expect(response).to have_http_status(:ok)
     expect(totp_counts).to eq(%w[3 2])

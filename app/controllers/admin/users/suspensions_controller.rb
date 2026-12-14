@@ -29,6 +29,7 @@ class Admin::Users::SuspensionsController < AdminController
 
   def set_suspension_reason
     @suspension_reason =
-      params[:suspension_reason] || _('Account suspended – Please contact us')
+      params[:suspension_reason].to_s.strip.presence ||
+      _('Account suspended – Please contact us')
   end
 end

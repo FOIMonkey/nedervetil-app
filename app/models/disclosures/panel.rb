@@ -110,11 +110,18 @@ module Disclosures
       rows = readable.map do |row|
         Row.new(suggestion: row,
                 attachment: row.foi_attachment,
-                name: row.display_name,
+                name: display_name_for(row),
                 document: document_for(row),
                 email_text: row.rule.to_s.start_with?('email'))
       end
       rows.sort_by! { |row| row.email_text ? 0 : 1 }
+    end
+
+    def display_name_for(row)
+      attachment = row.foi_attachment
+      return row.display_name if attachment.filename.blank?
+
+      attachment.display_filename
     end
 
     def fold(rows, message)

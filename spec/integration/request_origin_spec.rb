@@ -82,31 +82,36 @@ RSpec.describe 'Where a form may be sent from', type: :request do
       not_to include('_nedervetil_session')
   end
 
-  it 'accepts a signed-in admin’s form with its token, without an Origin' do
-    with_setting(ActionController::Base, :per_form_csrf_tokens, true) do
-      admin = FactoryBot.create(:admin_user)
-      sign_in(admin)
-      get '/admin/announcements/new'
-      form = Nokogiri::HTML(response.body).
-        at_css("form[action='/admin/announcements']")
-      post '/admin/announcements',
-           params: { authenticity_token:
-                       form.at_css('[name=authenticity_token]')['value'],
-                     announcement: { visibility: 'everyone',
-                                     title: 'Notice', content: 'Hello' } }
-      expect(response).not_to have_http_status(422)
-      expect(Announcement.where(title: 'Notice')).to exist
-    end
-  end
+  [nil, 'same-origin', 'same-site'].each do |fetch_site|
+    context "when Sec-Fetch-Site is #{fetch_site || 'absent'}" do
+      let(:headers) { fetch_site ? { 'Sec-Fetch-Site' => fetch_site } : {} }
 
-  it 'still wants the token from someone signed in' do
-    user = FactoryBot.create(:user)
-    post '/profile/sign_in',
-         params: { user_signin: { email: user.email,
-                                  password: 'jonespassword' } },
-         headers: { 'Origin' => here }
-    post '/help/contact', params: forms.dig('contact', 1),
-                          headers: { 'Origin' => here }
-    expect(response).to have_http_status(422)
+      it 'accepts a signed-in admin’s form with its token, without an Origin' do
+        with_setting(ActionController::Base, :per_form_csrf_tokens, true) do
+          sign_in(FactoryBot.create(:admin_user))
+          get '/admin/announcements/new'
+          form = Nokogiri::HTML(response.body).
+            at_css("form[action='/admin/announcements']")
+          token = form.at_css('[name=authenticity_token]')['value']
+          post '/admin/announcements',
+               headers: headers,
+               params: { authenticity_token: token,
+                         announcement: { visibility: 'everyone',
+                                         title: 'Notice', content: 'Hello' } }
+          expect(Announcement.where(title: 'Notice')).to exist
+        end
+      end
+
+      it 'still wants the token from someone signed in' do
+        user = FactoryBot.create(:user)
+        post '/profile/sign_in',
+             params: { user_signin: { email: user.email,
+                                      password: 'jonespassword' } },
+             headers: { 'Origin' => here }
+        post '/help/contact', params: forms.dig('contact', 1),
+                              headers: headers.merge('Origin' => here)
+        expect(response).to have_http_status(422)
+      end
+    end
   end
 end

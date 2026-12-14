@@ -120,8 +120,11 @@ module PrivateArchive
 
     @public_body = body
     @title = body.name
-    @search = Disclosures::Search.new(body: body.url_name, q: params[:q],
-                                      page: params[:page])
+    # Show five cards and use the sixth to decide whether to offer View all.
+    # Older numbered links retain their original 20-row offsets.
+    query = { body: body.url_name, q: params[:q], page: params[:page] }
+    size = params[:page].to_i > 1 ? Disclosures::Search::PER_PAGE : 6
+    @search = Disclosures::Search.new(query, size)
     render template: 'public_body/documents'
   end
 

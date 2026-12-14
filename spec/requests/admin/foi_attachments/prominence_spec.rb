@@ -67,6 +67,17 @@ RSpec.describe 'Admin attachment prominence', type: :request do
       end
     end
 
+    it 'rolls back visibility if the audit event cannot be written' do
+      allow_any_instance_of(InfoRequest).to receive(:log_event).
+        and_raise(RuntimeError, 'audit write failed')
+      expect_any_instance_of(FoiAttachment).not_to receive(:expire)
+
+      expect { patch prominence_path, params: params }.
+        to raise_error(RuntimeError, 'audit write failed')
+      expect(attachment.reload.prominence).to eq('requester_only')
+      expect(attachment.prominence_reason).to be_nil
+    end
+
     context 'on an unsuccessful update' do
       let(:params) do
         {

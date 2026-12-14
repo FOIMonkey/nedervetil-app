@@ -107,11 +107,28 @@ module ApplicationHelper
       object.errors.each do |error|
         error_message =
           options[:full_message] ? error.full_message : error.message
-        error_messages << content_tag(:li, h(error_message))
+        # The live counter replaces only the stale count on the next edit.
+        id = 'request-length-error' if error.type == :letter_too_long
+        error_messages << content_tag(:li, h(error_message), id: id)
       end
     end
 
     content_tag(:div, content_tag(:ul, error_messages), html)
+  end
+
+  # Point to the precise length error when that is the only issue with
+  # the letter. Other body errors stay linked after the count changes.
+  def request_letter_attributes(*messages, autofocus: false)
+    errors = messages.compact.flat_map { |message| message.errors.where(:body) }
+    return { 'aria-describedby': 'request-length' } if errors.empty?
+
+    description = if errors.all? { |error| error.type == :letter_too_long }
+                    'request-length-error'
+                  else
+                    'errorExplanation'
+                  end
+    { autofocus: autofocus, 'aria-invalid': 'true',
+      'aria-describedby': description }
   end
 
   def error_box_attributes(options)
@@ -159,43 +176,10 @@ module ApplicationHelper
     asset.compiled_content.dup.force_encoding('utf-8')
   end
 
-  # Public: Checks whether there is an active theme
-  # Relies on the convention that themes prepend their view path to the
-  # standard Rails view path in the view_paths array
-  #
-  # Returns a Boolean
-  def theme_installed?
-    view_paths.paths.count > 1
-  end
-
-  # Public: Whether the asset file is overridden in the current theme
-  # Relies on the convention that themes prepend their view path to the
-  # standard Rails view path in the view_paths array
-  #
-  # Returns a Boolean
-  def theme_asset_exists?(asset_path)
-    file_path =
-      if theme_installed?
-        view_paths.paths.first.to_s.
-          gsub("/lib/views", "/app/assets/#{asset_path}")
-      else
-        view_paths.paths.first.to_s.
-          gsub("/app/views", "/app/assets/#{asset_path}")
-      end
-    File.exist?(file_path)
-  end
-
   # Checked against Ability on each call rather than cached in the session;
   # used by admin links, theme layouts and the site add-on.
   def is_admin?
     can?(:access, :admin)
-  end
-
-  def cache_if_caching_fragments(key, *args)
-    return yield unless AlaveteliConfiguration.cache_fragments && key
-
-    locale_key = Array(key) << AlaveteliLocalization.locale
-    cache(locale_key, *args) { yield }
   end
 
   def inside_layout(layout = 'application', &block)
@@ -261,6 +245,26 @@ module ApplicationHelper
 
   def controller?(*controllers)
     controllers.include?(params[:controller])
+  end
+
+  # Visitors and signed-in users share these sections, including their subpages.
+  def main_nav_section
+    case params[:controller]
+    when 'topics/topics'
+      :topics
+    when 'disclosures/documents', 'disclosures/versions',
+         'authority_groups/releases', 'authority_groups/release_reports'
+      :documents
+    when 'public_body', 'authority_groups/groups', 'authority_feeds/sections'
+      :authorities
+    when 'help', 'help_site', 'help_refusals'
+      :help
+    end
+  end
+
+  # The stylesheet measures the translated label at its other weight.
+  def nav_label(text, reserve: text)
+    tag.span(text, data: { nav_label: reserve })
   end
 
   def action?(*actions)

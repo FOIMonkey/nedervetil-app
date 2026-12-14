@@ -35,6 +35,48 @@ RSpec.describe 'Reviewing a finished request', feature: :alaveteli_pro do
       to_h { |node| [node['name'], node['value']] }.merge('send' => '1')
   end
 
+  it 'keeps a long draft but requires a shorter letter for review and send' do
+    letter = ("Café 🚍\n" * 425) + 'Please supply the figures'
+    expect(letter.length).to eq(3_000)
+    write(letter + '.', save_draft: 1)
+    draft = owner.draft_info_requests.sole
+    expect(draft.body).to include(letter + '.')
+    get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(page.at_css('#send_form')).to be_nil
+    expect(page.at_css('#errorExplanation').text).to include('1 character over')
+    expect(page.at_css('#outgoing_message_letter').text.strip).
+      to eq(letter + '.')
+
+    # Also recheck a token issued before the change.
+    post alaveteli_pro_info_requests_path, params: {
+      draft_id: draft.id, review_token: RequestJourney::Review.token(draft)
+    }
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(owner.info_requests).to be_empty
+    expect(ActionMailer::Base.deliveries).to be_empty
+
+    write(letter.gsub("\n", "\r\n"), draft_id: draft.id, review: 1)
+    follow_redirect!
+    expect(page.at_css('#send_form')).to be_present
+    post alaveteli_pro_info_requests_path, params: send_params
+    expect(response).to be_redirect
+    expect(owner.info_requests.reload.sole.outgoing_messages.sole.body).
+      to eq(RequestLetter.join(letter, body.name, owner.name))
+  end
+
+  it 'checks every editable line of an old whole-letter draft' do
+    letter = ('Please send the figures.' * 125) + "\n\n\nThanks."
+    draft = owner.draft_info_requests.create!(
+      title: 'Table tennis grants', public_body: body, body: letter
+    )
+    get preview_new_alaveteli_pro_info_request_path(draft_id: draft.id)
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(page.at_css('#errorExplanation').text).
+      to include('10 characters over')
+    expect(page.at_css('#outgoing_message_body').text.strip).to eq(letter)
+  end
+
   def reads
     sql = []
     callback = ->(*args) {
@@ -96,8 +138,54 @@ RSpec.describe 'Reviewing a finished request', feature: :alaveteli_pro do
     write('Please provide a copy of my file.', draft_id: draft.id, review: 1)
     follow_redirect!
     expect(page.at_css('.request-check__nudge').text).to include('About you?')
+    link = page.at_css('.request-check__nudge a.topic-out')
+    expect(link['href']).to eq(RequestJourney::Checks::SUBJECT_ACCESS)
+    expect(link['rel']).to eq('noreferrer')
+    expect(page.css('.request-check__nudge a').last.text).to eq('Edit request')
     expect(response.body).not_to include('all correspondence')
     expect(draft.reload.journey_context).to include('topic' => 'streets')
+  end
+
+  it 'shows a single editable prompt without JS and clears it after repair' do
+    letter = "Here’s a draft FOI request:\nPlease send [insert topic]."
+    write(letter, review: 1)
+    follow_redirect!
+    note = page.css('.request-check__nudge').sole
+    expect(note.text).to include('Fill in the gaps')
+    expect(note.text).not_to include('insert topic', 'AI')
+    expect(page.at_css('#send_form')).to be_present
+    edit = note.at_css('a')
+    expect(edit['href']).not_to include('topic')
+    get edit['href']
+    expect(page.at_css('#outgoing_message_letter').text.delete_prefix("\n")).
+      to eq(letter)
+    write('Please send the signed parks contract for 2025.',
+          review: 1, draft_id: owner.draft_info_requests.sole.id)
+    follow_redirect!
+    expect(page.at_css('.request-check__nudge')).to be_nil
+    expect(owner.info_requests).to be_empty
+  end
+
+  it 'uses the editor count for guidance before extra lines are collapsed' do
+    letter = ('Park 2025.' * 199) + "\n\n\nFigures"
+    expect(letter.length).to eq(2_000)
+    write(letter, review: 1)
+    follow_redirect!
+    expect(page.at_css('.request-check__nudge').text).
+      to include('Start with the essentials')
+    expect(page.at_css('#send_form')).to be_present
+  end
+
+  it 'allows an intact long letter to be reviewed and sent without JS' do
+    letter = 'Please send the park budget. ' + ('Detailed context. ' * 125)
+    write(letter, review: 1)
+    follow_redirect!
+    expect(page.at_css('.request-check__nudge').text).
+      to include('Start with the essentials')
+    expect(page.at_css('#send_form').text).not_to include('Detailed context')
+    post alaveteli_pro_info_requests_path, params: send_params
+    expect(owner.info_requests.reload.sole.outgoing_messages.sole.body).
+      to eq(RequestLetter.join(letter, body.name, owner.name))
   end
 
   it 'requires a review and refuses a send from an older reviewed version' do
@@ -174,10 +262,14 @@ RSpec.describe 'Reviewing a finished request', feature: :alaveteli_pro do
       'q' => 'Table tennis'
     )
     get '/documents', params: query
-    get page.at_css('.search-request a')['href']
+    expect(page.at_css('.search-request')).to be_nil
+    resume = page.at_css('#make-request-link')
+    expect(resume.text).to eq('Resume draft')
+    get resume['href']
     expect(page.at_css('#outgoing_message_letter').text).
       to include('edited grants register')
-    expect(page.at_css('#info_request_title')['value']).to eq('Table tennis')
+    expect(page.at_css('#info_request_title')['value']).
+      to eq('Table tennis grants')
     expect(page.at_css('.request-sheet__to').text).to include(body.name)
   end
 
@@ -215,5 +307,36 @@ RSpec.describe 'Reviewing a finished request', feature: :alaveteli_pro do
                                                      review_token: token }
     expect(response).to have_http_status(:not_found)
     expect(response.body).not_to include(secret)
+  end
+
+  it 'saves a letter before search and carries only its ID' do
+    letter = 'Please send the private schedule for the library.'
+    expect { write(letter, journey_destination: 'search') }.
+      not_to change(InfoRequest, :count)
+    draft = owner.draft_info_requests.last
+    expect(draft.body).to include(letter)
+    expect(response).to redirect_to(
+      site_search_path(request_choice: { draft_id: draft.id })
+    )
+    follow_redirect!
+    expect(response.body).not_to include(letter)
+    field = page.at_css(
+      '.site-search__form input[name="request_choice[draft_id]"]'
+    )
+    expect(field['value']).to eq(draft.id.to_s)
+  end
+
+  it 'keeps a stored letter private across a search and a change of account' do
+    secret = 'The private letter is about a missing schedule.'
+    write(secret, journey_destination: 'search')
+    draft = owner.draft_info_requests.last
+    follow_redirect!
+    expect(response.headers['Cache-Control']).to eq('private, no-store')
+    expect(response.body).not_to include(secret)
+    sign_in(FactoryBot.create(:user))
+    get new_alaveteli_pro_info_request_path(draft_id: draft.id, step: 'write')
+    expect(response).to have_http_status(:not_found)
+    expect(response.body).not_to include(secret)
+    expect(draft.reload.body).to include(secret)
   end
 end

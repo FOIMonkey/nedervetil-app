@@ -21,6 +21,7 @@ RAILS_LOG_LEVEL=warn
 # Once an hour
 31 * * * * <%= user %> <%= vhost_dir %>/<%= vcspath %>/vendor/mysociety/bin/run-with-lockfile.sh -n <%= vhost_dir %>/load-mail-server-logs.lock <%= vhost_dir %>/<%= vcspath %>/script/load-mail-server-logs || echo "stalled?"
 37 * * * * <%= user %> <%= vhost_dir %>/<%= vcspath %>/vendor/mysociety/bin/run-with-lockfile.sh -n <%= vhost_dir %>/documents-clean-up.lock "cd <%= vhost_dir %>/<%= vcspath %> && bin/rails --quiet documents:clean_up" || echo "stalled?"
+52 3 * * * <%= user %> <%= vhost_dir %>/<%= vcspath %>/vendor/mysociety/bin/run-with-lockfile.sh -n <%= vhost_dir %>/documents-check-search-entries.lock "cd <%= vhost_dir %>/<%= vcspath %> && bin/rails --quiet documents:check_search_entries" || echo "stalled?"
 
 # Once a day, early morning
 23 4 * * * <%= user %> <%= vhost_dir %>/<%= vcspath %>/vendor/mysociety/bin/run-with-lockfile.sh -n <%= vhost_dir %>/delete-old-things.lock <%= vhost_dir %>/<%= vcspath %>/script/delete-old-things || echo "stalled?"
