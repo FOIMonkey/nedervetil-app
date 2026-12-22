@@ -190,6 +190,9 @@ class User < ApplicationRecord
 
   validates_presence_of :name, message: _('Please enter your name')
 
+  validate :name_for_delivery, if: :will_save_change_to_name?
+  before_validation :email_for_delivery, if: :will_save_change_to_email?,
+                                         prepend: true
   validate :name_is_not_email
 
   after_update :expire_requests_on_rename
@@ -442,8 +445,23 @@ class User < ApplicationRecord
 
   private
 
+  # The suspension label in #name is added for display only.
+  def name_for_delivery
+    return if MailHeaderValidator.plain?(self[:name], maximum: 255)
+
+    errors.add(:name, _('Enter your name on one line, up to 255 characters'))
+  end
+
+  # Reject null bytes before Devise's PostgreSQL uniqueness query.
+  def email_for_delivery
+    return if email.blank? || MailHeaderValidator.address?(email)
+
+    errors.add(:email, :invalid)
+    throw :abort
+  end
+
   def name_is_not_email
-    return unless MySociety::Validate.is_valid_email(name)
+    return unless MySociety::Validate.is_valid_email(self[:name])
 
     errors.add(
       :name,

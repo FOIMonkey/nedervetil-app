@@ -247,4 +247,25 @@ RSpec.describe OfficePackage do
       ).kind).to eq(:presentation)
     end
   end
+
+  describe OfficePackage::Guard do
+    it 'refuses a part that holds more than the archive says' do
+      text = 'words ' * 50_000
+      bytes = OfficeFixtures.zip([['word/document.xml', text]]).b
+      bytes.gsub!([text.bytesize].pack('V'), [10].pack('V'))
+
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, 'larger.docx')
+        File.binwrite(path, bytes)
+        Zip::File.open(path) do |zip|
+          entry = zip.entries.first
+          expect(entry.size).to eq(10)
+          %i[read unpack!].each do |method|
+            expect { described_class.public_send(method, entry) }.
+              to raise_error(described_class::Refused, 'part_larger')
+          end
+        end
+      end
+    end
+  end
 end

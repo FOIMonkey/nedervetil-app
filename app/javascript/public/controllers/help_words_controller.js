@@ -33,9 +33,13 @@ export default class extends Controller {
 
   // A button answers to the space bar as well as Enter.
   press(event) {
-    if (event.key !== " " || !event.target.closest(".help-word")) { return }
+    const word = event.target.closest(".help-word")
+    if (!word) { return }
+
+    const close = event.key === "Escape" && word.getAttribute("aria-expanded") === "true"
+    if (event.key !== " " && !close) { return }
 
     event.preventDefault()
-    event.target.click()
+    word.click()
   }
 }

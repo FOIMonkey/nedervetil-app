@@ -241,6 +241,19 @@ RSpec.describe User, "showing the name" do
 end
 
 RSpec.describe User, 'when saving' do
+  it 'refuses a malformed email before the database uniqueness check' do
+    user = FactoryBot.build(:user, email: "\"a\0b\"@example.org")
+    expect(user).not_to be_valid
+    expect(user.errors[:email]).to be_present
+  end
+
+  it 'lets an existing user fix old details independently' do
+    user = FactoryBot.create(:user)
+    user.update_column(:email, 'a..b@example.org')
+    expect(user.reload.update(name: 'Updated')).to be(true)
+    expect(user.update(email: 'another..name@example.org')).to be(false)
+  end
+
   before do
     @user = User.new
   end

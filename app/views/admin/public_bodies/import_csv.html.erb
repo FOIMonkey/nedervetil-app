@@ -10,7 +10,7 @@
   <pre id="notice" class="info"><%= @notes %></pre>
 <% end %>
 
-<%= form_tag 'import_csv', :multipart => true do %>
+<%= form_tag import_csv_admin_bodies_path, :multipart => true do %>
   <p>
     <% if @original_csv_file && @temporary_csv_file %>
       CSV file:

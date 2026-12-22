@@ -22,6 +22,7 @@
 <p>
   <%= form_for([:alaveteli_pro, batch], html: { data: { controller: 'checkbox-gate' } }) do |f| %>
     <%= hidden_field_tag :draft_id, draft.id %>
+    <%= hidden_field_tag :review_token, RequestJourney::BatchReview.token(draft), id: nil %>
 
     <% if @info_request_batch.existing_batch %>
       <div class="errorExplanation" id="errorExplanation">
@@ -48,10 +49,9 @@
         </p>
         <p>
           <%=
-            _('Please remember that our ' \
-              '<a href="{{terms_url}}">terms and conditions</a> include ' \
-              '<strong>making responsible requests</strong>.',
-              terms_url: pro_page_path(id: 'legal'))
+            _('Read the <a href="{{terms_url}}">terms of use</a> ' \
+              'before sending this batch again.',
+              terms_url: help_terms_path(anchor: 'requests'))
           %>
         </p>
 

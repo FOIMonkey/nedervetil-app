@@ -1,6 +1,5 @@
 <% @title = _('Published document data') %>
 <%= page_band %>
-<%= render partial: 'sidebar' %>
 <div id="left_column_flip" class="left_column_flip">
   <p><%= _('These feeds list public documents hosted here. Accounts, requests and correspondence stay private. To find links to other sites’ disclosure logs, use the web search.') %></p>
 
@@ -13,3 +12,4 @@
   <p><%= _('Open only the files you need. If the service is busy, wait before trying again. Follow {{retry}} when present.', retry: tag.code('Retry-After')) %></p>
   <p><%= _('A publication can change or be withdrawn. Check the document link before citing it. A {{gone}} response means the document has been withdrawn. The feeds omit withdrawn documents.', gone: tag.code('410 Gone')) %></p>
 </div>
+<%= render partial: 'sidebar' %>

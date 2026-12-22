@@ -75,6 +75,119 @@ RSpec.describe 'Whole-site search' do
     expect(see_all(:topics)).to eq(['See all topics', '/topics'])
   end
 
+  it 'links straight to a question for a specific search and labels the nation' do
+    get '/search', params: { q: 'how many burglaries were recorded?' }
+    line = group(:topics).at_css('.site-search__line')
+    expect(line.text).to include('England')
+    expect(line.at_css('a').text).to eq('How many burglaries were recorded?')
+    get line.at_css('a')['href']
+    expect(response).to have_http_status(:ok)
+    expect(page.at_css('#content h1').text).
+      to include('How many burglaries were recorded?')
+
+    get '/search', params: { q: 'storm overflow' }
+    expect(group(:topics).at_css('.site-search__line a')['href']).
+      to eq('/topics/rivers/how-many-sewage-spills-were-there')
+
+    get '/search', params: { q: 'force' }
+    expect(group(:topics).at_css('.site-search__line a')).to be_nil
+  end
+
+  it 'never links a question to a nation without an answer' do
+    data = {
+      'title' => 'Birds', 'titles' => { 'wales' => 'Welsh birds' },
+      'summary' => 'Wildlife figures', 'order' => 1,
+      'questions' => [{ 'text' => 'How many puffins?', 'nations' => ['wales'],
+                        'published' => 'https://example.invalid/figures' }]
+    }
+    topic = Topics::Topic.new('birds', data)
+    allow(Topics::Topic).to receive(:all).and_return([topic])
+    get '/search', params: { q: 'puffin' }
+    line = group(:topics).at_css('.site-search__line')
+    expect(line.text).to include('Wales')
+    expect(line.at_css('a')['href']).
+      to eq('/topics/birds/how-many-puffins?nation=wales')
+    title = group(:topics).at_css('.site-search__title')
+    expect(title.text).to eq('Welsh birds')
+    expect(title['href']).to eq('/topics/birds?nation=wales')
+
+    get '/search', params: { q: 'puffins Scotland' }
+    expect(group(:topics)).to be_nil
+  end
+
+  it 'keeps a named nation on the question and its topic without changing other searches' do
+    body = FactoryBot.create(:public_body, name: 'Northern Ireland CCTV Board')
+    FactoryBot.create(:public_body, name: 'CCTV Board')
+    get '/search', params: { q: 'Northern Ireland CCTV' }
+    expect(titles(:authorities)).to eq([body.name])
+    expect(group(:topics).at_css('.site-search__title')['href']).
+      to eq('/topics/streets?nation=northern_ireland')
+    expect(group(:topics).at_css('.site-search__line a')['href']).
+      to end_with('?nation=northern_ireland')
+
+    get '/search', params: { q: 'Scotland' }
+    expect(group(:topics)&.css('.site-search__item').to_a.size).
+      to be < SiteSearch::SHOWN
+  end
+
+  it 'keeps initialisms and section numbers together and still accepts prefixes' do
+    sample = ->(name, text) do
+      question = { 'text' => text,
+                   'published' => 'https://example.invalid/table' }
+      data = { 'title' => name, 'summary' => 'Figures', 'order' => 1,
+               'questions' => [question] }
+      Topics::Topic.new(name.downcase, data)
+    end
+    topics = [sample.call('Tax', 'Do taxis need a permit?'),
+              sample.call('Hospitals', 'How long do people wait in A&E?'),
+              sample.call('Benefits', 'How many PIP decisions?'),
+              sample.call('Money', 'What is in a procurement pipeline?'),
+              sample.call('Planning', 'Where is the section 106 agreement?')]
+    allow(Topics::Topic).to receive(:all).and_return(topics)
+    ['A&E', 'A & E waits'].each do |text|
+      get '/search', params: { q: text }
+      expect(titles(:topics)).to eq(['Hospitals'])
+      expect(group(:topics).at_css('.site-search__line a').text).
+        to include('A&E')
+    end
+    get '/search', params: { q: 'pip' }
+    expect(titles(:topics)).to eq(['Benefits'])
+    get '/search', params: { q: 'procure' }
+    expect(titles(:topics)).to eq(['Money'])
+    get '/search', params: { q: 'section 12' }
+    expect(group(:topics)).to be_nil
+  end
+
+  it 'only combines terms inside one record or its topic heading' do
+    travel = {
+      'title' => 'Travel', 'order' => 1, 'summary' => 'Buses and rail',
+      'holders' => [{ 'what' => 'Vehicle tax', 'who' => 'Vehicle Office' },
+                    { 'what' => 'Bus routes', 'who' => 'The council' }]
+    }
+    policing = {
+      'title' => 'Police', 'order' => 2, 'summary' => 'Policing',
+      'holders' => [{ 'what' => 'Council tax for policing', 'who' => 'Mayor' }]
+    }
+    unrelated = Topics::Topic.new('travel', travel)
+    levy = Topics::Topic.new('levy', policing)
+    allow(Topics::Topic).to receive(:all).and_return([unrelated, levy])
+    get '/search', params: { q: 'council tax' }
+    expect(titles(:topics)).to eq(['Police'])
+    expect(group(:topics).text).to include('Council tax for policing')
+    expect(group(:topics).at_css('.site-search__line a')['href']).
+      to eq('/topics/levy/who-holds-it')
+  end
+
+  it 'shows a specific service without handing a query to another site' do
+    get '/search', params: { q: 'report a pothole' }
+    line = group(:topics).at_css('.site-search__line')
+    expect(line.at_css('a')['href']).to eq('https://report.example/pothole')
+    expect(line.text).to include('Report it online', 'another site', 'England')
+    get '/search', params: { q: 'potholes' }
+    expect(group(:topics).at_css('.site-search__line a')['href']).
+      to start_with('/topics/streets/')
+  end
+
   # "People" singular is "person", which the Homes question doesn't have.
   it 'finds topics by the words as typed, leaving out words under three letters' do
     get '/search', params: { q: 'homeless people' }
@@ -115,8 +228,8 @@ RSpec.describe 'Whole-site search' do
     HelpSite.root = Rails.root.join('spec/fixtures/help_site').to_s
     get '/search', params: { q: 'loan' }
     expect(titles(:help)).
-      to eq(['How long can I keep a book?', 'Can I renew a loan?'])
-    expect(group(:help).at_css('a')['href']).to eq('/help/borrowing/how-long')
+      to eq(['Can I renew a loan?', 'How long can I keep a book?'])
+    expect(group(:help).at_css('a')['href']).to eq('/help/borrowing/renewing')
     expect(group(:help).css('.site-search__from').map(&:text).uniq).
       to eq(['Borrowing books'])
     expect(see_all(:help)).to be_nil
@@ -126,6 +239,51 @@ RSpec.describe 'Whole-site search' do
     expect(response.headers['x-robots-tag']).to eq('noindex, nofollow')
     get '/help'
     expect(response.headers['x-robots-tag']).to be_nil
+  end
+
+  it 'surfaces the checker for a citation only when it is available' do
+    get '/search', params: { q: 'section 12' }
+    expect(group(:help)).to be_nil
+
+    HelpSite.root = Rails.root.join('spec/fixtures/help_site').to_s
+    FactoryBot.create(:public_body, name: 'Section 12 Library')
+    terms = ['Section 12', 'S.22A', '40(2)', 'Reg 12(4)(b)', 'cost limit',
+             'refused']
+    terms.each do |term|
+      get '/search', params: { q: term }
+      expect(page.at_css('.site-search__group')['id']).to eq('found-help')
+      expect(titles(:help).first).to eq('Check a refusal')
+      expect(group(:help).at_css('a')['href']).to eq('/help/refusals')
+    end
+    ['20 working days', 'section 106'].each do |term|
+      get '/search', params: { q: term }
+      expect(page.at_css('#found-help a[href="/help/refusals"]')).to be_nil
+    end
+  end
+
+  it 'puts publications before incidental help mentions but keeps direct questions prominent' do
+    HelpSite.root = Rails.root.join('spec/fixtures/help_site').to_s
+    AuthorityGroups::ExternalRelease.create!(
+      public_body: FactoryBot.create(:public_body),
+      title: 'Overdue loan statistics',
+      url: 'https://example.invalid/figures', released_on: Date.new(2026, 2, 1)
+    )
+    get '/search', params: { q: 'overdue' }
+    expect(page.css('.site-search__group').map { _1['id'] }).
+      to eq(%w[found-releases found-help])
+    get '/search', params: { q: 'loan' }
+    expect(page.css('.site-search__group').map { _1['id'] }).
+      to eq(%w[found-help found-releases])
+  end
+
+  it 'recognises everyday ways of asking a question, but only in full' do
+    HelpSite.root = Rails.root.join('spec/fixtures/help_site').to_s
+    get '/search', params: { q: 'When  is it DUE?' }
+    expect(titles(:help)).to eq(['How long can I keep a book?'])
+    get '/search', params: { q: 'date' }
+    expect(group(:help)).to be_nil
+    get '/search', params: { q: '?' }
+    expect(group(:help)).to be_nil
   end
 
   it 'reads no help pack before any words are typed' do
@@ -175,7 +333,32 @@ RSpec.describe 'Whole-site search' do
       to include('Zebracorn')
     expect(group(:documents).at_css('.document-result__title a')['href']).
       to eq("/documents/#{document.to_param}")
+    report = group(:documents).
+      css('form.release-report-form[action="/report"]').sole
+    expect(report.at_css('input[name="document_id"]')['value']).
+      to eq(document.public_id)
+    expect(report.at_css('button').text).to include('Report', document.title)
+    back = report.at_css('input[name="return_to"]')['value']
+    expect(back).to eq('/search?q=zebracorn')
     expect(see_all(:documents)).to be_nil
+
+    get '/report', params: { document_id: document.public_id, return_to: back }
+    expect(page.at_css('.page-band__back a')['href']).to eq(back)
+    expect(page.at_css('.release-report__title').text).to eq(document.title)
+  end
+
+  it 'keeps a separate report target for each authority sharing a document title' do
+    records = Array.new(2) { |i| published('Winter routes', "Depot #{i}") }
+    get '/documents'
+    rows = page.css('.document-result__bodies li')
+    expect(rows.size).to eq(2)
+    records.each do |record|
+      path = disclosure_document_path(record)
+      row = rows.find { |li| li.at_css('a')['href'] == path }
+      expect(row.at_css('input[name="document_id"]')['value']).
+        to eq(record.public_id)
+      expect(row.at_css('button').text).to include(record.public_body.name)
+    end
   end
 
   it 'never shows requests or people, whatever their words' do
@@ -223,6 +406,9 @@ RSpec.describe 'Whole-site search' do
     expect(titles(:releases).size).to eq(SiteSearch::SHOWN_RELEASES)
     expect(group(:releases).text).not_to include('Narwhal crossing hidden')
     expect(group(:releases).css('a[href^="/report?"]')).to be_empty
+    slug = releases.last.public_body.url_name
+    expect(group(:releases).at_css('.releases__authority')['href']).
+      to eq(public_body_documents_path(url_name: slug))
     forms = group(:releases).css('form.release-report-form')
     expect(forms.size).to eq(SiteSearch::SHOWN_RELEASES)
     expect(forms.first.at_css('input[name="release_id"]')['value']).

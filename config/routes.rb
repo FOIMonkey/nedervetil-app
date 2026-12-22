@@ -335,6 +335,7 @@ Rails.application.routes.draw do
   match '/help/privacy' => 'help#privacy',
         :as => :help_privacy,
         :via => :get
+  get '/help/terms' => 'help#terms', as: :help_terms
   match '/help/api' => 'help#api',
         :as => :help_api,
         :via => :get
@@ -677,6 +678,7 @@ Rails.application.routes.draw do
   ####
 
   #### Pro Pages
+  get '/pro/pages/legal' => redirect('/help/terms')
   namespace :alaveteli_pro, path: :pro, as: :pro do
     resources :pages, only: [:show]
   end

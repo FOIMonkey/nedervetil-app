@@ -1,6 +1,6 @@
 class InfoRequestBatchMailerPreview < ActionMailer::Preview
   def batch_sent
-    InfoRequestBatchMailer.batch_sent(info_request_batch, unrequestable, user)
+    InfoRequestBatchMailer.batch_sent(info_request_batch, outcomes, user)
   end
 
   private
@@ -12,8 +12,11 @@ class InfoRequestBatchMailerPreview < ActionMailer::Preview
     )
   end
 
-  def unrequestable
-    [PublicBody.first]
+  def outcomes
+    InfoRequestBatch::Outcomes.new(
+      sent: InfoRequest.limit(2).to_a, failed: [], unresolved: [],
+      waiting: [], skipped: [PublicBody.first]
+    )
   end
 
   def user

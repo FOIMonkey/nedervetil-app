@@ -8,7 +8,7 @@ module AuthorityFeeds
     before_action :find_body
 
     def documents
-      @search = Disclosures::Search.new(body: @public_body.url_name,
+      @search = Disclosures::Search.new(body: @public_body,
                                         q: params[:q],
                                         page: params[:page])
       @page = Page.new(@public_body, documents: documents?)
@@ -52,9 +52,8 @@ module AuthorityFeeds
 
     def find_body
       @public_body =
-        PublicBody.find_by_url_name_with_historic(params[:url_name]) or
-        raise ActiveRecord::RecordNotFound
-      raise ActiveRecord::RecordNotFound if @public_body.internal_admin_body?
+        PublicBody.find_by_url_name_with_historic(params[:url_name])
+      require_listed_body!(@public_body)
     end
 
     def documents?

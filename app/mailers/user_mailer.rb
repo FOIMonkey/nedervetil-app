@@ -28,14 +28,9 @@ class UserMailer < ApplicationMailer
     })
   end
 
-  def changeemail_confirm(user, new_email, url)
-    @name = user.name
+  # Omit existing account name/email since the new address is unverified.
+  def changeemail_confirm(_user, new_email, url)
     @url = url
-    @old_email = user.email
-    @new_email = new_email
-
-    # Sent to new_email so clicking proves ownership before switching sign-in
-    # and recovery; using the current user's locale is fine.
     subject = _(
       "Confirm your new email address on {{site_name}}",
       site_name: site_name
@@ -45,7 +40,6 @@ class UserMailer < ApplicationMailer
 
   # Notifies the current address so the owner sees unauthorised change attempts.
   def changeemail_requested(user, new_email)
-    @name = user.name
     @new_email = new_email
 
     mail_user(user, subject: -> {

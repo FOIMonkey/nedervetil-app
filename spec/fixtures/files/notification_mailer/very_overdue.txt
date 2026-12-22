@@ -1,9 +1,4 @@
-Test public body are long overdue.
+If Test public body still hasn’t answered your FOI request “Here is a character that needs quoting …”, you can ask them to review the delay.
 
-They have still not replied to your FOI request Here is a character that needs quoting …, as normally required by law.
-
-Click on the link below to send a message to Test public body telling them to reply to your request. You might like to ask for an internal review, asking them to find out why their response to the request has been so slow.
-
-http://test.host/profile/sign_in?r=%2Frequest%2FINFO_REQUEST_URL_TITLE%2Ffollowups%2Fnew
-
--- the Alaveteli team
+Write to them through Alaveteli.
+http://test.host/inbox/followups/INFO_REQUEST_ID

@@ -13,9 +13,8 @@ module Disclosures
     end
 
     def title
-      likely = reply.rows.count { |row| likely?(row) }
-      if likely.positive?
-        n_('Share this file?', 'Share these {{count}}?', likely, count: likely)
+      if reply.rows.any? { |row| likely?(row) }
+        _('Choose what to share')
       elsif reply.pending && reply.rows.empty?
         _('Reading the reply')
       elsif reply.rows.any? && reply.rows.all? { |row| done?(row) }
@@ -52,6 +51,8 @@ module Disclosures
       Document.transaction do
         choices.each_pair do |id, choice|
           attachment = message.foi_attachments.find_by(id: id) or next
+          next unless Ability::RequesterVisible.requester?(attachment)
+
           document = Document.find_by(foi_attachment_id: attachment.id)
           if document
             change!(document, choice.to_s)

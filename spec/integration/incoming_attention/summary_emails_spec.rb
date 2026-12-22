@@ -66,7 +66,8 @@ RSpec.describe 'Summary emails' do
       mail = ActionMailer::Base.deliveries.last
       expect(mail.subject).to eq('Fife Council replied')
       expect(mail.body.decoded).
-        to include('Fife Council replied.', 'An email as replies arrive.')
+        to include('Fife Council · Replied', 'Email settings')
+      expect(mail.body.decoded.scan('Fife Council').size).to eq(1)
     end
   end
 end

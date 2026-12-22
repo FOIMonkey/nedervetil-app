@@ -64,6 +64,9 @@
             <% end %>
             <p class="help-none" data-refusal-filter-target="none" hidden>
               <%= _('No reason matches. Try a different word or section number from their reply.') %>
+              <% unless @info_request %>
+                <%= _('Check the type of public body above. Scottish and UK laws use different numbers.') %>
+              <% end %>
               <% if @refusals.reason('no-reason')&.laws_in(@where)&.any? %>
                 <%= _('If their reply didn’t name a legal exemption, try') %>
                 <%= link_to _('no legal reason given'), help_refusal_path('no-reason', refusal_params), data: { turbo_frame: '_top' } %>.

@@ -35,6 +35,7 @@ long_links:
 - 'app/views/attachment_management/revisions/show.html.erb: Draw redaction boxes on
   this PDF'
 - 'app/views/disclosures/_request_panel.html.erb: Delete the emails, keep the documents'
+- 'app/views/admin/disclosures/documents/_manager_panel.html.erb: Check why it was hidden'
 - 'app/views/admin/disclosures/documents/_manager_panel.html.erb: Download the original
   as received (admins only)'
 - 'app/views/admin/disclosures/documents/_manager_panel.html.erb: See version {{number}}

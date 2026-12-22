@@ -77,7 +77,12 @@ module Disclosures
     end
 
     def reason(document)
-      latest_review_event(document)&.details&.dig('reason')
+      review = latest_review_event(document) or return
+
+      hide = document.events.reverse_each.find do |event|
+        event.action == 'hide_requested' && event.id > review.id
+      end
+      hide&.details&.dig('note') || review.details['reason']
     end
 
     def findings(document)

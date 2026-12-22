@@ -1,11 +1,35 @@
+<% lookup = local_assigns[:search] %>
+<% chosen = local_assigns[:nation] || lookup&.topic_nation %>
 <ul class="site-search__list">
   <% group.items.each do |topic| %>
     <li class="site-search__item">
-      <%= link_to topic.title, request_journey_link_path(topic_path(topic.slug)), class: 'site-search__title' %>
-      <span class="site-search__line"><%= topic.summary %></span>
+      <% route = lookup&.matching_route(topic) %>
+      <% question, place = route ? nil : lookup&.matching_question(topic) %>
+      <% nation = place || chosen || 'england' %>
+      <%= link_to topic.title_for(nation), topic_page_path(topic, nation), class: 'site-search__title' %>
+      <% if route %>
+        <span class="site-search__line">
+          <%= topic_link_to route.route, route.to %>
+          <%= MetaLine::GAP %><%= _(Topics::Topic::NATIONS.fetch(nation)) %>
+        </span>
+        <% if route.note.present? %><span class="site-search__from"><%= route.note %></span><% end %>
+      <% elsif question %>
+        <span class="site-search__line">
+          <%= link_to question.text, topic_question_page_path(topic, question, nation) %>
+          <%= MetaLine::GAP %><%= _(Topics::Topic::NATIONS.fetch(nation)) %>
+        </span>
+      <% elsif (holder = lookup&.matching_holder(topic, nation)) %>
+        <span class="site-search__line"><%= holder.what %></span>
+        <span class="site-search__line">
+          <%= link_to _('Who holds it'), topic_holders_page_path(topic, nation) %>
+          <%= MetaLine::GAP %><%= _(Topics::Topic::NATIONS.fetch(nation)) %>
+        </span>
+      <% else %>
+        <span class="site-search__line"><%= topic.summary %></span>
+      <% end %>
     </li>
   <% end %>
 </ul>
 <% if group.more? %>
-  <p class="site-search__all"><%= link_to _('See all topics'), request_journey_destination('topics') %></p>
+  <p class="site-search__all"><%= link_to _('See all topics'), topic_front_path(nil, chosen) %></p>
 <% end %>

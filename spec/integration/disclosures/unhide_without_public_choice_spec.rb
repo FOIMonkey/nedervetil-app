@@ -46,7 +46,7 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
 
   before do
     sign_in(publisher)
-    submit_work publish_path
+    submit_work publish_path, params: seen_params(document)
     expect(response).to redirect_to(manage_path)
     expect(flash[:notice]).
       to eq('Published for the requester. It is now public.')
@@ -68,6 +68,17 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
     expect(flash[:error]).to eq('Prominence is not included in the list')
     expect(file.reload.prominence).to eq('public')
     expect(visitor_state).to eq(page: 200, download: 200, listed: true)
+  end
+
+  it 'does not offer restoration during a spreadsheet safety hold' do
+    file.update!(prominence: 'hidden',
+                 prominence_reason: _(FoiAttachment::SpreadsheetHold::REASON))
+    sign_in(admin)
+    document_request(:get, manage_path)
+    expect(response.body).not_to include('Make public again')
+    expect(Ability.new(admin).can?(:publish_document, document.reload)).
+      to be(false)
+    expect(visitor_state).to eq(page: 410, download: 404, listed: false)
   end
 
   it 'brings a hidden file back by publishing the document, without ' \
@@ -99,10 +110,10 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
     document_request(:get, link['href'])
     expect(response).to have_http_status(:ok)
     manage_doc = Nokogiri::HTML(response.body)
-    expect(manage_doc.at_css("form[action='#{publish_path}'] button")).
-      to be_present
+    expect(manage_doc.at_css("form[action='#{publish_path}'] button").text).
+      to eq('Make public again')
 
-    submit_work publish_path
+    submit_work publish_path, params: seen_params(document)
     expect(response).to redirect_to(manage_path)
     expect(flash[:notice]).
       to eq('Published for the requester. It is now public.')

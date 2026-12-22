@@ -313,7 +313,7 @@ RSpec.describe InfoRequestBatch do
       third_email = ActionMailer::Base.deliveries.third
       expect(third_email.to).to eq([info_request_batch.user.email])
       expect(third_email.subject).
-        to eq('Your batch request "Example title" has been sent')
+        to eq('We sent your batch request')
     end
 
     it 'should set the sent_at value of the info request batch' do
@@ -361,6 +361,173 @@ RSpec.describe InfoRequestBatch do
          [second_public_body.request_email],
          [info_request_batch.user.email]]
       )
+    end
+
+    describe 'delivery outcomes' do
+      let(:owner_email) { info_request_batch.user.email }
+
+      def deliveries_to
+        ActionMailer::Base.deliveries.map(&:to)
+      end
+
+      def receipt
+        ActionMailer::Base.deliveries.find { _1.to == [owner_email] }
+      end
+
+      def request_to(public_body)
+        info_request_batch.reload.info_requests.
+          find_by!(public_body: public_body)
+      end
+
+      def initial_message(public_body)
+        request_to(public_body).outgoing_messages.sole
+      end
+
+      it 'does not count a waiting request as successful' do
+        info_request_batch.create_request!(first_public_body)
+        expect(info_request_batch.outcomes).not_to be_complete
+      end
+
+      it 'sends a request saved before the mailer was called, once' do
+        calls = 0
+        allow_any_instance_of(described_class).
+          to receive(:send_request).and_wrap_original do |original, request|
+            calls += 1
+            raise 'Interrupted before the mailer' if calls == 1
+
+            original.call(request)
+          end
+        expect { described_class.send_batches }.to raise_error(/Interrupted/)
+        expect(initial_message(first_public_body).status).to eq('ready')
+        expect(info_request_batch.reload).not_to be_sent
+
+        described_class.send_batches
+        expect(deliveries_to).to eq(
+          [[first_public_body.request_email],
+           [second_public_body.request_email], [owner_email]]
+        )
+        expect(initial_message(first_public_body).status).to eq('sent')
+        expect(info_request_batch.reload).to be_sent
+        expect(receipt.subject).
+          to eq('We sent your batch request')
+
+        described_class.send_batches
+        expect(ActionMailer::Base.deliveries.size).to eq(3)
+      end
+
+      it 'never resends a request the mailer may have sent, and says so' do
+        calls = 0
+        allow_any_instance_of(OutgoingMessage).
+          to receive(:record_email_delivery).
+          and_wrap_original do |original, *args|
+            calls += 1
+            raise 'Interrupted after the mailer' if calls == 1
+
+            original.call(*args)
+          end
+        expect { described_class.send_batches }.to raise_error(/Interrupted/)
+        expect(deliveries_to).to eq([[first_public_body.request_email]])
+
+        described_class.send_batches
+        described_class.send_batches
+        expect(deliveries_to).to eq(
+          [[first_public_body.request_email],
+           [second_public_body.request_email], [owner_email]]
+        )
+        message = initial_message(first_public_body)
+        expect(message.status).to eq('failed')
+        expect(info_request_batch.delivery_outcome(
+                 request_to(first_public_body)
+               )).to eq(:unresolved)
+        expect(request_to(first_public_body).info_request_events.
+                 where(event_type: 'send_error').sole.params[:reason]).
+          to include('Check before sending it again')
+        expect(receipt.subject).to eq('Check your batch request')
+        expect(receipt.body.to_s.squish).to include(
+          "Sending to #{first_public_body.name} was interrupted"
+        )
+        expect(receipt.body.to_s.squish).not_to include(
+          "Sending to #{second_public_body.name}"
+        )
+      end
+
+      it 'names a council the mailer failed to reach in the receipt' do
+        allow(OutgoingMailer).to receive(:initial_request).
+          and_wrap_original do |original, request, message|
+            raise IOError, 'Connection lost' if
+              request.public_body == second_public_body
+
+            original.call(request, message)
+          end
+        described_class.send_batches
+
+        expect(initial_message(second_public_body).status).to eq('failed')
+        expect(info_request_batch.reload).to be_sent
+        outcomes = info_request_batch.outcomes
+        expect(outcomes.sent.map(&:public_body)).to eq([first_public_body])
+        expect(outcomes.failed.map(&:public_body)).to eq([second_public_body])
+        expect(receipt.subject).to eq('Check your batch request')
+        expect(receipt.body.to_s.squish).to include(
+          "We couldn’t send it to #{second_public_body.name}."
+        )
+      end
+
+      it 'checks each council again just before sending to it' do
+        allow_any_instance_of(described_class).
+          to receive(:send_request).and_wrap_original do |original, request|
+            original.call(request)
+            second_public_body.update!(tag_string: 'defunct')
+          end
+        described_class.send_batches
+
+        expect(deliveries_to).
+          to eq([[first_public_body.request_email], [owner_email]])
+        expect(info_request_batch.reload.info_requests.map(&:public_body)).
+          to eq([first_public_body])
+        expect(info_request_batch.outcomes.skipped).
+          to eq([second_public_body])
+        expect(receipt.body.to_s.squish).to include(
+          "We couldn’t include #{second_public_body.name} in this batch."
+        )
+      end
+
+      it 'uses the address a council has just before sending to it' do
+        allow_any_instance_of(described_class).
+          to receive(:send_request).and_wrap_original do |original, request|
+            if request.public_body == first_public_body
+              second_public_body.update!(request_email: 'new-foi@example.org')
+            end
+            original.call(request)
+          end
+        described_class.send_batches
+
+        expect(deliveries_to).to eq(
+          [[first_public_body.request_email], ['new-foi@example.org'],
+           [owner_email]]
+        )
+      end
+
+      it 'records a resumed request whose council has since closed as failed' do
+        request = info_request_batch.create_request!(second_public_body)
+        second_public_body.update!(tag_string: 'defunct')
+        described_class.send_batches
+
+        expect(request.outgoing_messages.sole.reload.status).to eq('failed')
+        expect(info_request_batch.reload.outcomes.failed).to eq([request])
+        expect(deliveries_to).
+          to eq([[first_public_body.request_email], [owner_email]])
+      end
+
+      it 'skips a council already closed before the run' do
+        second_public_body.update!(tag_string: 'defunct')
+        described_class.send_batches
+
+        expect(deliveries_to).
+          to eq([[first_public_body.request_email], [owner_email]])
+        expect(info_request_batch.reload).to be_sent
+        expect(info_request_batch.outcomes.skipped).
+          to eq([second_public_body])
+      end
     end
 
     context 'when the user has a non-default locale' do

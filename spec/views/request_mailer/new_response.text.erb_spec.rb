@@ -9,20 +9,16 @@ RSpec.describe "request_mailer/new_response" do
       and_return("l'Information")
   end
 
-  it "does not add HTMLEntities to the FOI law title" do
-    allow(request).to receive(:legislation).and_return(
-      FactoryBot.build(:legislation, full: "Test's Law")
-    )
+  it 'renders names and titles as plain text and links to the reply once' do
+    request.public_body.update!(name: "Apostrophe's Council")
+    request.update!(title: "Who's who & why")
     assign(:info_request, request)
     assign(:incoming_message, incoming_message)
     render
-    expect(response).to match("the Test's Law request")
-  end
-
-  it "does not add HTMLEntities to the site name" do
-    assign(:info_request, request)
-    assign(:incoming_message, incoming_message)
-    render
-    expect(response).to match("the l'Information team")
+    expect(response).to include("Apostrophe's Council", "Who's who & why",
+                                "l'Information")
+    expect(response).to include("/inbox/replies/#{incoming_message.id}")
+    expect(response.scan('update the status').size).to eq(1)
+    expect(response).not_to include('publish')
   end
 end

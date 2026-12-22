@@ -41,7 +41,7 @@ module Disclosures
       @attachment = @document.foi_attachment
       @can_redact = @attachment.present? && can?(:redact_document, @document)
       prepare_redact_editor if @can_redact
-      @title = _('Hide something')
+      @title = _('Redact information')
       AttachmentManagement::CleanupJob.enqueue_if_due
     end
 
@@ -60,13 +60,13 @@ module Disclosures
       if note.empty?
         return redirect_with(publish_reply_redact_path(**reply_args,
                                                        id: document),
-                             error: _('Tell us what needs to be hidden.'))
+                             error: _('Tell us what to redact.'))
       end
 
       document.log!('review_requested', user: current_user)
       document.log!('hide_requested', user: current_user, note: note)
       redirect_with(publish_reply_check_path(**reply_args),
-                    notice: _('An admin will hide it before it goes public.'))
+                    notice: _('An admin will redact it before it goes public.'))
     rescue Error => e
       refused(publish_reply_check_path(**reply_args), e)
     end
@@ -78,7 +78,10 @@ module Disclosures
       attachment = document.foi_attachment
       raise Error::Refused, _('This file is no longer there.') unless attachment
 
-      queue_document_work('hide_name', [document])
+      seen = Seen.check([document], params[:seen])
+      return changed_since_seen(seen) unless seen.current?
+
+      queue_document_work('hide_name', [document], seen: seen.sources)
     rescue Error => e
       refused(publish_reply_check_path(**reply_args), e)
     end
@@ -124,9 +127,9 @@ module Disclosures
 
       name_check = step.name_check
       if name_check&.active?
-        return show_document_work(name_check, work_path(name_check)) do
-          redirect_to publish_reply_check_path(**reply_args)
-        end
+        # Render the HTML receipt; only the work endpoint returns Turbo Streams.
+        prepare_document_work(name_check, work_path(name_check))
+        return render 'disclosures/work/show'
       end
 
       @name_check_failed = name_check && !name_check.succeeded?
@@ -152,7 +155,10 @@ module Disclosures
       documents.each do |document|
         RequesterPublication.check_permission!(document, current_user)
       end
-      queue_document_work('publish', documents)
+      seen = Seen.check(documents, params[:seen])
+      return changed_since_seen(seen) unless seen.current?
+
+      queue_document_work('publish', documents, seen: seen.sources)
     rescue Error => e
       refused(publish_reply_check_path(**reply_args), e)
     end

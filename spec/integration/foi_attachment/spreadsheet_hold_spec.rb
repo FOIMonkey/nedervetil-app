@@ -535,21 +535,19 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
       end
     end
 
+    def workbook_with_embedding(inner)
+      OfficeFixtures.workbook(
+        parts: { 'xl/embeddings/inner.xlsx' => [nil, inner] }
+      )
+    end
+
     it 'holds a clean .xlsx that embeds a suspect spreadsheet' do
-      zip_with_embed = Tempfile.create(['embed', '.xlsx']) do |file|
-        file.binmode
-        file.write(clean_xlsx)
-        file.flush
-        Zip::File.open(file.path) do |zip|
-          zip.get_output_stream('xl/embeddings/inner.xlsx') do |io|
-            io.write(hidden_data)
-          end
-        end
-        File.binread(file.path)
-      end
-      attachment = deliver(zip_with_embed, name: 'outer.xlsx', type: xlsx_type)
+      attachment = deliver(workbook_with_embedding(hidden_data),
+                           name: 'outer.xlsx')
       analyse(attachment)
       expect(attachment.prominence).to eq('hidden')
+      expect(attachment.file_blob.reload.metadata['excel']).
+        to include('hidden_sheets' => 1, 'hidden_columns' => 2)
     end
 
     it 'caps total legacy .xls conversions across embedded files inside a zip' do
@@ -701,20 +699,11 @@ RSpec.describe 'Holding back a suspect spreadsheet' do
       analyse(docx_att)
       expect(docx_att.prominence).to eq('hidden')
 
-      outer_wb = Tempfile.create(['outer-embed', '.xlsx']) do |file|
-        file.binmode
-        file.write(clean_xlsx)
-        file.flush
-        Zip::File.open(file.path) do |zip|
-          zip.get_output_stream('xl/embeddings/inner.xlsx') do |io|
-            io.write(inner_wb)
-          end
-        end
-        File.binread(file.path)
-      end
-      xlsx_att = deliver(outer_wb, name: 'outer.xlsx', type: xlsx_type)
+      xlsx_att = deliver(workbook_with_embedding(inner_wb), name: 'outer.xlsx')
       analyse(xlsx_att)
       expect(xlsx_att.prominence).to eq('hidden')
+      expect(xlsx_att.file_blob.reload.metadata['excel']).
+        to include('named_ranges' => 1, 'external_links' => 1)
     end
 
     it 'holds a .docx with a relationship-linked workbook outside ' \

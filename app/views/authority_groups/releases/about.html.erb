@@ -12,7 +12,14 @@
       <h2 id="about-sources"><%= _('What our search covers') %></h2>
       <p><%= _('For documents published here, we search titles, descriptions and the text we can read from each page. Scans may contain gaps or mistakes.') %></p>
       <p><%= _('We search titles and selected keywords from request descriptions that public authorities publish in their disclosure logs. A result may match even if the words are missing from its title. Follow the link to read the original on another site.') %></p>
-      <p><%= _('We cover selected logs. A search can miss information that a public body holds. Private requests and correspondence on this site stay out of public search.') %></p>
+      <p><%= _('We cover selected logs, so a search can miss information that a public body holds.') %></p>
+    </section>
+
+    <section aria-labelledby="about-private">
+      <h2 id="about-private"><%= _('Why might I see my question here?') %></h2>
+      <p><%= _('We keep your messages out of public search. You choose which documents to share here.') %></p>
+      <p><%= _('A public body may publish a version of your question and its answer in its own disclosure log. We may automatically list that entry in search.') %></p>
+      <p><%= _('Public bodies usually remove your name and contact details before they publish. Details in your question could still identify you.') %></p>
     </section>
 
     <section aria-labelledby="about-ranking">
@@ -22,26 +29,33 @@
       <p><%= _('Results are never personalised or paid for.') %></p>
     </section>
 
+    <section aria-labelledby="about-children">
+      <h2 id="about-children"><%= _('Protecting children in search') %></h2>
+      <p><%= _('We limit document search to replies people share here and entries from selected disclosure logs. These records can cover sensitive subjects, such as suicide prevention.') %></p>
+      <p><%= _('We don’t allow pornography or material that encourages or gives instructions for suicide, self-harm or eating disorders. The same rules cover bullying, abuse, hate speech and images of serious violence or graphic injuries to people or animals. We also act on content that encourages dangerous stunts or taking harmful substances.') %></p>
+      <p><%= _('Children, parents and anyone else can use our {{report_form}} without an account. If a result could put a child at risk, choose “Illegal content or content harmful to children”.', report_form: link_to(_('report form'), new_content_report_path, rel: 'nofollow')) %></p>
+    </section>
+
     <section aria-labelledby="about-reporting">
       <h2 id="about-reporting"><%= _('Reporting illegal, harmful or wrong content') %></h2>
-      <p><%= _('Anyone can report a published document or disclosure log link without creating an account. Use the “Report” button on any document page or next to any disclosure log release, or submit a report directly:') %></p>
-      <p><%= link_to _('Report content or links'), new_content_report_path, class: 'button', rel: 'nofollow' %></p>
-      <p><%= _('We alert administrators to reports and prioritise illegal or harmful content. An administrator can withdraw a document hosted on {{site_name}} or hide a disclosure log listing from public pages and search. Importing the same link for the same authority keeps that listing hidden. Please report other copies separately.', site_name: site_name) %></p>
+      <p><%= _('Choose “Report” next to a result or on a document so we know which item to check. Please don’t copy sensitive details into your report.') %></p>
+      <p><%= link_to _('Report content or links'), new_content_report_path, class: 'link_button_green', rel: 'nofollow' %></p>
+      <p><%= _('Our team reviews reports of illegal content or content harmful to children first. We can withdraw a document hosted on {{site_name}} or hide a disclosure log listing from public pages and search. Importing the same link for the same authority keeps that listing hidden. Please report other copies separately.', site_name: site_name) %></p>
       <p><%= _('For external disclosure log links, hiding removes the listing from {{site_name}} only. Contact the public body directly to ask it to remove the original.', site_name: site_name) %></p>
     </section>
 
     <section aria-labelledby="about-complaints">
       <h2 id="about-complaints"><%= _('Appealing a removal or making a complaint') %></h2>
-      <p><%= _('If you represent a public authority or have a direct interest in a document or release and believe it has been wrongly hidden or withdrawn, or if you want to complain about how we meet our safety duties, you can submit a review request or complaint using the form below or through our contact page.') %></p>
+      <p><%= _('If we withdrew a document or hid a disclosure log entry by mistake, you can ask us to review the decision. Give us the original link and tell us why you think it should be available.') %></p>
       <p>
-        <%= link_to _('Appeal a hidden listing'), new_content_report_path(reason: 'removal_appeal'), rel: 'nofollow' %><%= MetaLine::GAP %><%= link_to _('Contact us'), help_contact_path %>
+        <%= link_to _('Appeal a removal'), new_content_report_path(reason: 'removal_appeal'), rel: 'nofollow' %><%= MetaLine::GAP %><%= link_to _('Contact us'), help_contact_path %>
       </p>
-      <p><%= _('Include an email address if you would like a written response explaining the outcome.') %></p>
+      <p><%= _('Use the contact form if you don’t have the link or want to complain about how we handle safety issues. Include your email address if you’d like a written explanation of our decision.') %></p>
     </section>
 
     <section aria-labelledby="about-records">
       <h2 id="about-records"><%= _('Records and privacy') %></h2>
-      <p><%= _('We keep a record of reports, complaints, decisions and replies. You can leave the email field blank. If you give an email address, we save it with your report so we can reply. Please avoid repeating sensitive details.') %></p>
+      <p><%= _('We keep reports, appeals, decisions and replies so we can check how we handled a case. We also email reports to our team, including your email address if you give one.') %></p>
     </section>
   </div>
 </div>

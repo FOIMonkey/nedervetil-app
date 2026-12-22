@@ -234,6 +234,8 @@ EOF
                                           data_protection
                                           missing_body
                                           quickly_response] },
+                           { name: 'terms',
+                             sections: ['requests'] },
                            { name: 'unhappy',
                              sections: %w[internal_review
                                           other_means] },

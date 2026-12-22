@@ -13,12 +13,14 @@
         <% make_directly = can?(:create_document, row.attachment) %>
         <details class="documents-todo__make">
           <summary class="button"><%= make_directly ? _('Make a document') : _('Send for admin review') %></summary>
+          <% notice_id = make_directly ? nil : dom_id(row.attachment, :publish_visibility) %>
+          <%= document_sharing_notice(id: notice_id) if notice_id %>
           <%# data-turbo="false": making it ends on an admin page, which loads in full. %>
           <%= form_tag make_directly ? disclosure_documents_path : disclosure_request_document_review_path, class: 'documents-panel__make', data: { turbo: false } do %>
             <input type="hidden" name="attachment_id" value="<%= row.attachment.id %>">
             <% if row.email_text %><input type="hidden" name="source" value="email_text"><% end %>
             <% Disclosures::Document::KIND_LABELS.each_key do |kind| %>
-              <button type="submit" name="kind" value="<%= kind %>" class="button <%= kind == suggestion.suggestion ? 'documents-panel__primary' : 'documents-panel__plain' %>">
+              <button type="submit" name="kind" value="<%= kind %>"<% if notice_id %> aria-describedby="<%= notice_id %>"<% end %> class="button <%= kind == suggestion.suggestion ? 'documents-panel__primary' : 'documents-panel__plain' %>">
                 <%= _(Disclosures::Document::KIND_LABELS.fetch(kind)) %>
               </button>
             <% end %>

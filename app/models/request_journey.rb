@@ -23,6 +23,29 @@ module RequestJourney
     end
   end
 
+  # Signed review token for batch drafts, binding letter text and recipients.
+  module BatchReview
+    module_function
+
+    def fingerprint(draft)
+      # Load unique sorted recipient IDs without translation-join duplicates.
+      recipients = draft.public_bodies.map(&:id).uniq.sort
+      Digest::SHA256.hexdigest([draft.id, draft.user_id, recipients,
+                                draft.title, draft.body].to_json)
+    end
+
+    def token(draft)
+      Rails.application.message_verifier(:batch_review).
+        generate(fingerprint(draft))
+    end
+
+    def valid?(draft, token)
+      draft&.persisted? &&
+        Rails.application.message_verifier(:batch_review).
+          verified(token.to_s) == fingerprint(draft)
+    end
+  end
+
   # The topic, nation and holder a request journey carries, kept only when
   # they match the topic files.
   class Context
@@ -121,7 +144,7 @@ module RequestJourney
             where('external_releases.search_vector @@ ?::tsquery', query).
             order(Arel.sql("#{rank} DESC"), released_on: :desc, id: :desc).
             limit(LIMIT).
-            select(:title, :url, :released_on, :date_source,
+            select(:id, :title, :url, :released_on, :date_source,
                    AuthorityGroups::ExternalRelease.keyword_match_column(
                      query, parsed: true
                    )).to_a

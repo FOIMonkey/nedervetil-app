@@ -55,8 +55,14 @@ module LinkToHelper
   # Used in mailers where we want to give a link to a new response. Every
   # request is private to its requester, so the link goes through sign-in.
   def new_response_url(_info_request, incoming_message)
-    message_url = incoming_message_url(incoming_message, cachebust: true)
-    signin_url(r: message_url)
+    inbox_link_url('replies', incoming_message.id)
+  end
+
+  def notification_row_url(row)
+    return inbox_link_url('batches', row.batch.id) if row.batch
+    return new_response_url(row.request, row.message) if row.message
+
+    inbox_link_url('requests', row.request.id)
   end
 
   # Respond to request

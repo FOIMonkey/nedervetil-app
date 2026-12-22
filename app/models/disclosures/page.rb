@@ -35,6 +35,7 @@ module Disclosures
     belongs_to :document, class_name: 'Disclosures::Document',
                           inverse_of: :pages
     has_one_attached :image, service: :attachments
+    has_one_attached :preview_strip, service: :attachments
 
     validates :kind, inclusion: { in: KINDS }
 

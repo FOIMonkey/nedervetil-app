@@ -78,7 +78,7 @@ module Disclosures
         attributes = { number: number, label: label, kind: 'image',
                        width: width, height: height, text_source: source,
                        text: masked(number, text) }
-        outcome.pages << Prepared::Page.new(attributes, blob)
+        outcome.pages << Prepared::Page.new(attributes, blob, nil)
       end
 
       def add_text_page(number, label, kind, text, source, checked: text,
@@ -86,7 +86,7 @@ module Disclosures
         attributes = attributes.merge(number: number, label: label, kind: kind,
                                       text: masked(number, text, checked),
                                       text_source: source)
-        outcome.pages << Prepared::Page.new(attributes, nil)
+        outcome.pages << Prepared::Page.new(attributes, nil, nil)
       end
 
       def masked(number, text, checked = text)

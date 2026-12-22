@@ -1,16 +1,17 @@
 <meta property="og:site_name" content="<%= site_name %>" />
 
-<% if @title %>
-  <meta property="og:title" content="<%= @title %>" />
-  <meta property="og:type" content="article" />
-<% else %>
-  <meta property="og:title" content="<%= _('Make and browse Freedom of Information (FOI) requests') %>" />
-  <meta property="og:type" content="website" />
+<% home = controller_name == 'general' && action_name == 'frontpage' %>
+<meta property="og:title" content="<%= @title.presence || _('Find public information') %>" />
+<meta property="og:type" content="<%= home || @title.blank? ? 'website' : 'article' %>" />
+<% if home && !content_for?(:open_graph_tags) %>
+  <% description = _('Search information released by public bodies, browse common questions and get help with a Freedom of Information request.') %>
+  <meta name="description" content="<%= description %>" />
+  <meta property="og:description" content="<%= description %>" />
 <% end %>
 
 <%= content_for :open_graph_tags %>
 
 <meta property="og:image" content="<%= "#{request.protocol}#{request.host_with_port}#{asset_path('logo-opengraph.png')}" %>" />
-<meta property="og:url" content="<%= request.original_url.force_encoding('utf-8') %>" />
+<meta property="og:url" content="<%= home ? frontpage_url : request.original_url.force_encoding('utf-8') %>" />
 <meta property="og:image:width" content="256" />
 <meta property="og:image:height" content="256" />

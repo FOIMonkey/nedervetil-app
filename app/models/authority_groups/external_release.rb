@@ -83,6 +83,8 @@ module AuthorityGroups
 
       uri = URI.parse(text)
       return nil unless uri.is_a?(URI::HTTP) && uri.host.present?
+      # Reject URLs with userinfo before host normalisation.
+      return nil if uri.userinfo
 
       uri.scheme = uri.scheme.downcase
       uri.host = uri.host.downcase

@@ -77,6 +77,14 @@
   }
 }
 
+// System colours replace backgrounds but can leave the gradient in place.
+@media (forced-colors: active) {
+  .page-band {
+    margin-top: 0;
+    border-image-source: none;
+  }
+}
+
 // A notice sits directly under the band, in the page's flow, as a strip the
 // same width as the band (drawn the same way) with its words on the column.
 .band-flash {
@@ -114,20 +122,10 @@
   // A problem asks something of you, so it is: yellow to the window's edges with
   // a black edge below, and its words say what happened and what's next.
   #error {
-    position: relative;
-    border-image-source: linear-gradient(var(--color-highlight), var(--color-highlight));
+    // Draw bottom rule inside border-image to avoid horizontal overflow.
+    border-image-source: linear-gradient(to top, var(--ink) var(--border), var(--color-highlight) var(--border));
     background-color: var(--color-highlight);
     color: var(--color-on-highlight);
-
-    &::after {
-      content: "";
-      position: absolute;
-      right: -100vmax;
-      bottom: 0;
-      left: -100vmax;
-      height: var(--border);
-      background: var(--ink);
-    }
 
     a,
     a:link,
@@ -152,8 +150,7 @@
   color: var(--color-on-highlight);
 }
 
-// The site's own header and footer: the same words in the same place, with a
-// 44px target.
+// Preserve 44px touch target height in header and footer.
 #topnav .navigation li a {
   box-sizing: border-box;
   min-height: 2.75rem;
@@ -172,15 +169,18 @@
   padding-block: 0.5rem;
 }
 
+// Avoid negative margins that overlap hit targets on wrapped rows.
 .footer a {
-  display: inline-block;
-  margin-block: -0.8rem;
-  padding-block: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 2.75rem;
 }
 
 // A link in the band: its words stay put and its target reaches 44px.
 .page-band .request-band__crumb a,
-.request-band__facts a {
+.request-band__facts a,
+.dashboard-shortcuts a {
   display: inline-block;
   margin-block: -0.75rem;
   padding-block: 0.75rem;
@@ -192,6 +192,7 @@
 }
 
 .page-band__title {
+  overflow-wrap: anywhere;
   margin: 0 0 var(--space-3);
   font-size: 2.25rem;
   font-weight: var(--weight-bold);
@@ -263,6 +264,19 @@
   button {
     @include button-size-large;
     margin: 0;
+  }
+}
+
+// Keep search input legible at high text zoom.
+@media (max-width: 19em) {
+  .band-search {
+    flex-direction: column;
+
+    input[type=search] {
+      width: 100%;
+      flex: auto;
+      border-right: var(--border) solid var(--ink);
+    }
   }
 }
 

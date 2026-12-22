@@ -125,16 +125,40 @@ RSpec.describe 'Sign-in pages', type: :request do
     end
   end
 
-  it 'has no page for an email link whose address another account took' do
+  it 'helps someone whose session ended while confirming a new address' do
+    token = PendingEmailChange.issue(user, 'new@example.test')
+    post confirm_email_change_path(email_token: token),
+         params: { signchangeemail: { password: password } }, headers: origin
+    expect(response).to redirect_to(signin_path)
+    follow_redirect!
+    expect(page.text).to include('open the link in your email again')
+    expect(response.body).not_to include(token)
+  end
+
+  it 'offers a fresh start when the new address is no longer available' do
     login
     token = PendingEmailChange.issue(user, 'moved@example.test')
     FactoryBot.create(:user, email: 'moved@example.test')
     get confirm_email_change_path(email_token: token)
     expect(response).to have_http_status(:not_found)
+    expect(page.at_css("a[href='#{signchangeemail_path}']")).to be_present
+    expect(response.body).not_to include('moved@example.test')
+    expect(response.body).not_to include(token)
     post confirm_email_change_path(email_token: token),
       params: { signchangeemail: { password: password } }, headers: origin
     expect(response).to have_http_status(:not_found)
+    expect(page.text).to include('use the latest link')
+    expect(response.body).not_to include(token)
     expect(user.reload.email).not_to eq('moved@example.test')
+  end
+
+  it 'keeps the reset link out of sharing metadata, print and navigation' do
+    token = user.send_reset_password_instructions
+    get edit_password_change_path(reset_password_token: token)
+    expect(page.css('form').pluck('action')).
+      to include(password_change_path(reset_password_token: token))
+    expect(page.css('head, .print-information, a[href]').to_html).
+      not_to include(token)
   end
 
   it 'asks for an authenticator code on password reset only when enabled' do
@@ -160,7 +184,11 @@ RSpec.describe 'Sign-in pages', type: :request do
 
     travel 61.minutes do
       get edit_password_change_path(reset_password_token: totp_token)
+      expect(response).to have_http_status(:not_found)
       expect(page.at_css('#password_change_user_otp_attempt')).to be_nil
+      expect(page.at_css('#password_change_user_password')).to be_nil
+      expect(response.body).not_to include(totp_token)
+      expect(page.at_css("a[href='#{new_password_change_path}']")).to be_present
     end
   end
 

@@ -4,7 +4,9 @@ module AuthorityGroups
   # rate limiting.
   class ReleaseReportsController < ::ApplicationController
     include TurnstileCheck
+    include FormDelivery
 
+    before_action :keep_no_turbo_copy!
     before_action :catch_spam, only: :create
     before_action :set_turnstile_required
     before_action :set_no_crawl_headers
@@ -48,7 +50,9 @@ module AuthorityGroups
         set_title
         render :new, status: :unprocessable_content
       elsif save_report
-        @report.notify_admins
+        deliver_form_mail(:report, record_id: @report.id) do
+          @report.notify_admins
+        end
         redirect_to after_report_path, notice: thanks_notice(@report)
       else
         set_title
@@ -74,9 +78,10 @@ module AuthorityGroups
     end
 
     def report_params
-      params.require(:external_release_report).
-        permit(:external_release_id, :document_id, :reason, :details,
-               :reporter_email, :reported_url)
+      @report_params ||= params.expect(
+        external_release_report: %i[external_release_id document_id reason
+                                    details reporter_email reported_url]
+      )
     end
 
     def build_report
@@ -133,8 +138,9 @@ module AuthorityGroups
     end
 
     def catch_spam
-      honeypot = params.dig(:external_release_report, :website)
-      return if honeypot.blank?
+      fields = params[:external_release_report]
+      return unless fields.is_a?(ActionController::Parameters)
+      return if fields[:website].blank?
 
       redirect_to external_releases_path
     end
@@ -149,7 +155,7 @@ module AuthorityGroups
                elsif @release
                  _('Report a disclosure log link')
                elsif @report.reason == 'removal_appeal'
-                 _('Ask to restore a hidden listing')
+                 _('Appeal a removal')
                else
                  _('Report content or a search issue')
                end
@@ -157,8 +163,7 @@ module AuthorityGroups
 
     def thanks_notice(report)
       if report.reason == 'removal_appeal'
-        _('Thank you. Your request to review a hidden listing has been ' \
-          'recorded.')
+        _('We’ve received your appeal. An administrator will review it.')
       else
         _('Thank you. Your report has been recorded and will be reviewed.')
       end

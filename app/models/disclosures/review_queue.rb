@@ -19,7 +19,8 @@ module Disclosures
 
     def drafts
       @drafts ||= begin
-        documents = Document.where(state: %w[draft published]).
+        documents = Document.requester_visible.
+          where(state: %w[draft published]).
           where(id: ReviewSubmission.pending_document_ids).
           includes(
             :events, :owner, :foi_attachment,
@@ -39,6 +40,7 @@ module Disclosures
     end
 
     def source_changed
+      # A masking failure still needs attention even when it hid the file.
       @source_changed ||= Document.
         where(withdrawal_kind: 'source_changed').
         includes(
@@ -46,7 +48,7 @@ module Disclosures
           info_request: [{ public_body: :translations }]
         ).
         order(:updated_at, :id).
-        select { |document| ability.can?(:publish_document, document) }
+        select { |document| ability.can?(:admin, document) }
     end
 
     def erasing

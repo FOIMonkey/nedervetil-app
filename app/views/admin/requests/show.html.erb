@@ -95,6 +95,7 @@
                   <% files.each do |attachment| %>
                     <% document = by_attachment[attachment.id] %>
                     <% suggestion = suggestions[attachment.id] %>
+                    <% set_aside = suggestion&.set_aside? && suggestion.fresh?(attachment) %>
                     <% attribution = AttachmentManagement::Attribution.new(attachment).text.presence %>
                     <li>
                       <span><%= attachment.display_filename %></span>
@@ -102,7 +103,7 @@
                         <% if document %>
                           <span class="label<%= ' label-warning' if document.stage_in?(:held, :in_review, :not_ready, :ready) %>"><%= document_state(document) %></span>
                           <%= link_to document.title, disclosure_manage_document_path(document) %>
-                        <% elsif suggestion&.set_aside? %>
+                        <% elsif set_aside %>
                           <span class="muted">Set aside</span>
                         <% else %>
                           <span class="muted">Stays in the thread</span>

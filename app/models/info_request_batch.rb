@@ -31,6 +31,19 @@ class InfoRequestBatch < ApplicationRecord
     end
   }, inverse_of: :info_request_batches
 
+  INTERRUPTED = N_('Sending was interrupted, so it may or may not have ' \
+                   'reached the authority. Check before sending it ' \
+                   'again.').freeze
+  NOT_REQUESTABLE = N_('Not sent: the authority no longer takes requests ' \
+                       'here.').freeze
+
+  # Per-authority delivery outcome summary for a batch.
+  Outcomes = Data.define(:sent, :failed, :unresolved, :waiting, :skipped) do
+    def complete?
+      failed.empty? && unresolved.empty? && waiting.empty? && skipped.empty?
+    end
+  end
+
   attr_accessor :ignore_existing_batch
 
   validates_presence_of :body
@@ -45,16 +58,14 @@ class InfoRequestBatch < ApplicationRecord
 
       AlaveteliLocalization.with_locale(info_request_batch.user.locale) do
         info_request_batch.create_batch!
-        next unless info_request_batch.all_requests_created?
+        next unless info_request_batch.finished?
 
+        info_request_batch.update!(sent_at: Time.zone.now)
         InfoRequestBatchMailer.batch_sent(
           info_request_batch,
-          info_request_batch.unrequestable_public_bodies,
+          info_request_batch.outcomes,
           info_request_batch.user
         ).deliver_now
-
-        info_request_batch.sent_at = Time.zone.now
-        info_request_batch.save!
       end
     end
   end
@@ -106,22 +117,64 @@ class InfoRequestBatch < ApplicationRecord
   end
 
   # Creates and sends requests until done or user_may_send? becomes false.
+  # Resumes requests saved by an interrupted run before creating new ones.
   def create_batch!
+    resume_unsent_requests!
     requestable_public_bodies.each do |public_body|
       break unless user_may_send?
 
+      # Skipped if it stopped taking requests since the batch was queued.
+      public_body = current_requestable(public_body) or next
       info_request = transaction do
         create_request!(public_body)
       end
 
       send_request(info_request)
-
-      # Sleep between requests in production, in case we're sending a huge
-      # batch which may result in a torrent of auto-replies coming back to
-      # us and overloading the server.
-      sleep 60 if Rails.env.production?
+      pause_between_requests
     end
     reload
+  end
+
+  # Send requests never handed to the mailer; mark interrupted sends
+  # (send_started_at set) as unresolved rather than risking duplicate delivery.
+  def resume_unsent_requests!
+    unsent_initial_messages.each do |message|
+      break unless user_may_send?
+
+      if message.send_started_at
+        message.record_email_failure(_(INTERRUPTED))
+      else
+        send_request(message.info_request)
+        pause_between_requests
+      end
+    end
+  end
+
+  def finished?
+    all_requests_created? && unsent_initial_messages.empty?
+  end
+
+  def outcomes(requests = info_requests)
+    groups = requests.includes(:outgoing_messages, :public_body).
+      group_by { |request| delivery_outcome(request) }
+    Outcomes.new(sent: groups.fetch(:sent, []),
+                 failed: groups.fetch(:failed, []),
+                 unresolved: groups.fetch(:unresolved, []),
+                 waiting: groups.fetch(:waiting, []),
+                 skipped: unrequestable_public_bodies)
+  end
+
+  # Returns :sent, :failed, :unresolved (interrupted mid-send), or :waiting.
+  def delivery_outcome(info_request)
+    message = info_request.outgoing_messages.
+      select { |outgoing| outgoing.message_type == 'initial_request' }.
+      min_by(&:id)
+    interrupted = message&.send_started_at.present?
+    case message&.status
+    when 'sent' then :sent
+    when 'failed' then interrupted ? :unresolved : :failed
+    else interrupted ? :unresolved : :waiting
+    end
   end
 
   # Reloads user so suspension, closure or untrust takes effect mid-batch.
@@ -143,21 +196,33 @@ class InfoRequestBatch < ApplicationRecord
     info_request
   end
 
-  # Send a FOI request to a public body
+  # Send a FOI request to a public body, at its current address, if it
+  # still takes requests.
   def send_request(info_request)
     outgoing_message = info_request.outgoing_messages.first
+    return unless outgoing_message.sendable?
 
-    mail_message = OutgoingMailer.initial_request(
-      outgoing_message.info_request,
-      outgoing_message
-    ).deliver_now if outgoing_message.sendable?
+    public_body = current_requestable(info_request.public_body)
+    unless public_body
+      outgoing_message.record_email_failure(_(NOT_REQUESTABLE))
+      return
+    end
+    outgoing_message.info_request.public_body = public_body
 
-  rescue *OutgoingMessage.expected_send_errors => e
-    outgoing_message.record_email_failure(
-      e.message
-    )
+    # Persisted before mailer delivery so retries never double-send.
+    outgoing_message.update_columns(send_started_at: Time.zone.now)
+    begin
+      mail_message = OutgoingMailer.initial_request(
+        outgoing_message.info_request,
+        outgoing_message
+      ).deliver_now
+    rescue *OutgoingMessage.expected_send_errors => e
+      outgoing_message.send_started_at = nil
+      outgoing_message.record_email_failure(e.message)
+      return
+    end
 
-  else
+    outgoing_message.send_started_at = nil
     outgoing_message.record_email_delivery(
       mail_message.to_addrs.join(', '),
       mail_message.message_id
@@ -268,6 +333,10 @@ class InfoRequestBatch < ApplicationRecord
   #
   # Returns an array of PublicBody objects
   def unrequestable_public_bodies
+    # Once sent, derive skipped bodies from recorded requests (including hidden
+    # ones) rather than current requestability.
+    return public_bodies - sent_public_bodies if sent?
+
     allowed = public_bodies.visible.is_requestable.
               without_tag(PublicBody.batch_excluded_tags)
     public_bodies - allowed - sent_public_bodies
@@ -304,6 +373,23 @@ class InfoRequestBatch < ApplicationRecord
 
   def body_length
     RequestLetter::Length.validate(self, body, RequestLetter::Length::REQUEST)
+  end
+
+  def unsent_initial_messages
+    OutgoingMessage.where(info_request_id: info_requests.select(:id),
+                          message_type: 'initial_request', status: 'ready').
+      includes(info_request: :public_body).order(:id).to_a
+  end
+
+  def current_requestable(public_body)
+    PublicBody.is_requestable.without_tag(PublicBody.batch_excluded_tags).
+      find_by(id: public_body.id)
+  end
+
+  # Spaces requests out in production, in case a huge batch brings a torrent
+  # of auto-replies back and overloads the server.
+  def pause_between_requests
+    sleep 60 if Rails.env.production?
   end
 
   def request_limits_check

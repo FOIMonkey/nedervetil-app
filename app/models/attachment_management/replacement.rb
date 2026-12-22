@@ -334,6 +334,9 @@ module AttachmentManagement
                        applied_at: Time.current,
                        reason: reason.presence,
                        info_request_event: event)
+      if revision.kind == 'upload'
+        Disclosures::SuggestJob.after_upload(attachment)
+      end
       event
     end
 

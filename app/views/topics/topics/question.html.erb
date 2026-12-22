@@ -1,7 +1,14 @@
 <% content_for :body_class, 'band-view' %>
 <% entry = @entry %>
 <% question = entry.question %>
-<% related = @guide.entries.reject { |other| other.slug == entry.slug }.first(3) %>
+<% if entry.dataset&.answers.present? %>
+  <%# Populate OpenGraph tags from public topic fields only. %>
+  <% content_for :open_graph_tags do %>
+    <% description = [entry.dataset.answers, entry.dataset.publisher, _(Topics::Topic::NATIONS.fetch(@nation))].join(' · ') %>
+    <meta name="description" content="<%= description %>">
+    <meta property="og:description" content="<%= description %>">
+  <% end %>
+<% end %>
 <%# One question: what's published, how to find it, then who to ask. The address names the question, so it stays the same in every nation. %>
 <div class="topic-page topic-question triage">
   <header class="page-band">
@@ -23,18 +30,20 @@
   <div class="topic-question__layout">
     <div class="topic-question__main">
       <% if entry.url %>
-        <h2 class="topic-question__lead"><%= question.heading || (question.partial ? _('Some of this is already published') : _('It’s already published')) %></h2>
-        <% unless question.partial %><p class="topic-question__body"><%= _('You can look this up now.') %></p><% end %>
+        <% if question.heading.present? %>
+          <h2 class="topic-question__lead"><%= question.heading %></h2>
+        <% elsif question.partial %>
+          <h2 class="topic-question__lead"><%= _('Partial answer') %></h2>
+        <% end %>
         <div class="triage-card"><%= render 'topics/topics/published', entry: entry %></div>
       <% else %>
-        <h2 class="topic-question__lead"><%= _('Someone may have asked already') %></h2>
-        <p class="topic-question__body"><%= _('We don’t know of anywhere that publishes this. Check past answers first.') %></p>
+        <h2 class="topic-question__lead"><%= _('Past replies') %></h2>
         <div class="triage-card"><%= render 'topics/topics/search', guide: @guide, words: entry.search_words %></div>
       <% end %>
       <%= render 'topics/topics/guides', guides: TopicGuide.for(@topic, entry, drafts: can?(:access, :admin)) %>
 
-      <h2 class="topic-question__then"><%= entry.url ? _('Need more than this?') : _('Still looking?') %></h2>
       <% if entry.ask? %>
+        <h2 class="topic-question__then"><%= _('Who to ask') %></h2>
         <div class="triage-card">
           <%= render 'topics/topics/who', entry: entry %>
           <% if question.warning_title %>
@@ -43,19 +52,9 @@
             <p class="triage-warning"><strong><%= _('Usually refused:') %></strong> <%= question.warning %></p>
           <% end %>
           <div class="triage-actions"><%= render 'topics/topics/ask', to: entry.ask_to, question: question %></div>
-          <p class="topic-page__note"><%= _('They usually have 20 working days to reply.') %></p>
         </div>
       <% else %>
-        <div class="triage-replies"><%= topic_row _('See who holds it'), topic_holders_page_path(@topic, @nation) %></div>
-      <% end %>
-
-      <% if related.any? %>
-        <h2 class="topic-question__then"><%= _('Related questions') %></h2>
-        <div class="triage-replies topic-rows topic-rows--small">
-          <% related.each do |other| %>
-            <%= topic_row other.question.text, topic_question_page_path(@topic, other.question, @nation) %>
-          <% end %>
-        </div>
+        <p class="topic-question__then"><%= link_to _('Who holds it'), topic_holders_page_path(@topic, @nation) %></p>
       <% end %>
     </div>
 
@@ -69,7 +68,9 @@
             <li><%= link_to other.question.text, topic_question_page_path(@topic, other.question, @nation) %></li>
           <% end %>
         <% end %>
-        <li><%= link_to _('Something not listed'), topic_holders_page_path(@topic, @nation) %></li>
+        <% if entry.ask? %>
+          <li><%= link_to _('Something not listed'), topic_holders_page_path(@topic, @nation) %></li>
+        <% end %>
       </ul>
     </nav>
   </div>

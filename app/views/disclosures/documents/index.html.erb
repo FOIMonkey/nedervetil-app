@@ -42,7 +42,7 @@
   <%= band_notice %>
 
   <% if active_search.query? && active_search.page == 1 %>
-    <%= render partial: 'disclosures/documents/answers', locals: { query: active_search.query } %>
+    <%= render partial: 'disclosures/documents/answers', locals: { search: active_search } %>
   <% end %>
 
   <% if kinds.any? || has_releases || releases_only %>
@@ -117,7 +117,7 @@
           <details class="documents-filters-toggle">
             <summary><%= _('Filter') %> <span><%= shown.map { |key, _| releases_search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
             <div class="documents-filters-toggle__inner">
-              <%= render partial: 'authority_groups/releases/facets', locals: { search: releases_search, facets: shown, path: disclosure_documents_path, extra: { kind: 'disclosure_log' } } %>
+              <%= render partial: 'authority_groups/releases/facets', locals: { compact: true, search: releases_search, facets: shown, path: disclosure_documents_path, extra: { kind: 'disclosure_log' } } %>
             </div>
           </details>
         <% end %>
@@ -147,7 +147,7 @@
         <% end %>
 
         <p class="releases__safety">
-          <%= _('These links go to public authorities’ own websites; we do not re-host the files.') %>
+          <%= _('These links open on other sites. We list the records here without hosting the files.') %>
           <%= link_to _('How this search works'), external_releases_about_path %><%= MetaLine::GAP %><%= link_to _('Report or appeal'), new_content_report_path, rel: 'nofollow' %>
         </p>
       </section>
@@ -167,13 +167,21 @@
     <% show_inline_releases = false if logs_incomplete %>
     <div class="documents__layout">
       <section class="documents__results" aria-labelledby="documents-count">
-        <h2 id="documents-count" class="documents__count<%= ' visually-hidden' unless search.filtered? || search.too_broad? %>">
+        <h2 id="documents-count" class="documents__count<%= ' visually-hidden' unless search.filtered? || search.too_broad? || show_inline_releases %>">
           <% if search.timed_out? && search.results.any? %>
             <%= _('Matching documents') %>
           <% elsif search.too_broad? %>
             <%= _('This search is too broad to finish. Try adding another word.') %>
           <% elsif search.total_capped? %>
             <%= _('{{count}}+ documents matching “{{query}}”', count: number_with_delimiter(search.total), query: search.query) %>
+          <% elsif show_inline_releases %>
+            <% release_count = n_('{{count}} disclosure log release', '{{count}} disclosure log releases', releases_search.total, count: number_with_delimiter(releases_search.total)) %>
+            <% if search.total.positive? %>
+              <%= n_('{{count}} document shared here', '{{count}} documents shared here', search.total, count: number_with_delimiter(search.total)) %><%= MetaLine::GAP %><%= link_to release_count, '#documents-releases' %>
+            <% else %>
+              <%= release_count %>
+            <% end %>
+            <% if search.query? %><%= _('matching “{{query}}”', query: search.query) %><% end %>
           <% else %>
             <%= n_('{{count}} document', '{{count}} documents', search.total, count: search.total) %><% if search.query? %> <%= _('matching “{{query}}”', query: search.query) %><% end %>
           <% end %>
@@ -200,14 +208,14 @@
           <details class="documents-filters-toggle">
             <summary><%= _('Filter') %> <span><%= shown.map { |key, _| search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
             <div class="documents-filters-toggle__inner">
-              <%= render partial: 'disclosures/documents/facets', locals: { search: search, facets: shown } %>
+              <%= render partial: 'disclosures/documents/facets', locals: { compact: true, search: search, facets: shown } %>
             </div>
           </details>
         <% elsif release_facets.any? %>
           <details class="documents-filters-toggle">
             <summary><%= _('Filter') %> <span><%= release_facets.map { |key, _| releases_search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
             <div class="documents-filters-toggle__inner">
-              <%= render partial: 'authority_groups/releases/facets', locals: { search: releases_search, facets: release_facets, path: disclosure_documents_path, extra: {} } %>
+              <%= render partial: 'authority_groups/releases/facets', locals: { compact: true, search: releases_search, facets: release_facets, path: disclosure_documents_path, extra: {} } %>
             </div>
           </details>
         <% end %>
@@ -257,10 +265,10 @@
 
         <% if show_inline_releases %>
           <section class="documents__releases" id="documents-releases" aria-labelledby="documents-releases-title">
-            <h2 id="documents-releases-title" class="documents__releases-heading">
+            <h2 id="documents-releases-title" class="documents__releases-heading<%= ' visually-hidden' if search.results.empty? %>">
               <%= _('From authorities’ disclosure logs') %>
-              <span class="site-search__count">(<%= number_with_delimiter(releases_search.total) %>)</span>
             </h2>
+            <p class="group-page__source"><%= _('These links open on public bodies’ own websites.') %></p>
             <%= render 'authority_groups/shared/release_results', releases: releases_search.results, search: releases_search %>
             <% if releases_search.total > releases_search.results.size %>
               <p class="site-search__all">
@@ -268,7 +276,6 @@
               </p>
             <% end %>
             <p class="group-page__source">
-              <%= _('These links open on other sites.') %>
               <%= link_to _('Search and reporting'), external_releases_about_path %>
             </p>
           </section>

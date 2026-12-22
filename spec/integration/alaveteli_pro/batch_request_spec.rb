@@ -128,7 +128,7 @@ RSpec.describe "creating batch requests in alaveteli_pro", :search_index do
       expect(page).to have_content("Your draft has been saved!")
       expect(page).to have_css(".request-privacy",
                                text: "Every request in this batch stays " \
-                                     "private.")
+                                     "private here.")
 
       # The page should pre-fill the form with data from the draft
       expect(page).to have_field("Subject",
@@ -156,7 +156,7 @@ RSpec.describe "creating batch requests in alaveteli_pro", :search_index do
 
       expect(page).to have_css(".request-privacy",
                                text: "Every request in this batch stays " \
-                                     "private.")
+                                     "private here.")
     end
   end
 
@@ -218,7 +218,7 @@ RSpec.describe "creating batch requests in alaveteli_pro", :search_index do
                         "<b>batch</b> request.")
       expect(page).to have_css(".advice-panel",
                                text: "Every request in this batch stays " \
-                                     "private.")
+                                     "private here.")
     end
   end
 
@@ -279,7 +279,7 @@ RSpec.describe "creating batch requests in alaveteli_pro", :search_index do
       expect(page).to have_no_select("Privacy")
       expect(page).to have_css(".request-privacy",
                                text: "Every request in this batch stays " \
-                                     "private.")
+                                     "private here.")
     end
   end
 
@@ -336,7 +336,7 @@ RSpec.describe "managing private batch requests" do
 
         expect(page).to have_css(".request-privacy",
                                  text: "Every request in this batch stays " \
-                                       "private.")
+                                       "private here.")
         expect(page).to have_no_button("Publish requests")
       end
     end

@@ -35,7 +35,12 @@
       </p>
     <% else %>
       <p class="refusal-actions refusal-copy">
-        <button type="button" class="help-button" data-controller="clipboard" data-action="clipboard#copy" data-clipboard-text-value="<%= wording %>" data-clipboard-success-value="<%= _('Copied') %>"><%= _('Copy wording') %></button>
+        <button type="button" class="help-button" data-controller="clipboard"
+                data-action="clipboard#copy" data-clipboard-text-value="<%= wording %>"
+                data-clipboard-status-value="refusal-copy-status"
+                data-clipboard-success-value="<%= _('Copied') %>"
+                data-clipboard-failure-value="<%= _('Couldn’t copy automatically. Select and copy the wording above.') %>"><%= _('Copy wording') %></button>
+        <span id="refusal-copy-status" role="status"></span>
       </p>
     <% end %>
   <% end %>

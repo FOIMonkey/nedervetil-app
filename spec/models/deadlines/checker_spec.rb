@@ -23,6 +23,24 @@ RSpec.describe Deadlines::Checker do
     expect(scottish.due).to be < described_class.new('2026-03-20', 'uk').due
   end
 
+  it 'explains the UK and Scottish counts across St Patrick’s Day and Easter' do
+    uk = described_class.new('2026-03-09', 'uk')
+    scotland = described_class.new('2026-03-09', 'scotland')
+    expect(uk.due).to eq(Date.new(2026, 4, 9))
+    expect(uk.skipped_holidays.map(&:iso8601)).
+      to eq(%w[2026-03-17 2026-04-03 2026-04-06])
+    expect(scotland.due).to eq(Date.new(2026, 4, 7))
+    expect(scotland.skipped_holidays.map(&:iso8601)).to eq(%w[2026-04-03])
+  end
+
+  it 'excludes Scotland-only bank holidays from both clocks' do
+    %w[uk scotland].each do |where|
+      checker = described_class.new('2026-11-02', where)
+      expect(checker.due).to eq(Date.new(2026, 12, 1))
+      expect(checker.skipped_holidays).to eq([Date.new(2026, 11, 30)])
+    end
+  end
+
   it 'has no answer until a date is given, or for one that isn’t a date' do
     expect(described_class.new(nil)).not_to be_asked
     expect(described_class.new(nil).due).to be_nil

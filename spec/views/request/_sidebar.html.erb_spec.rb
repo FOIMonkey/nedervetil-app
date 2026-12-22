@@ -32,7 +32,7 @@ RSpec.describe 'request/sidebar' do
   it 'shows the request stays private, with no form to change that' do
     render_view
     expect(rendered).
-      to have_css('.request-privacy', text: 'This request stays private.')
+      to have_css('.request-privacy', text: 'This request stays private here.')
     expect(rendered).to have_no_css('.request-privacy form')
   end
 

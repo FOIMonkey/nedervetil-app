@@ -17,7 +17,7 @@ RSpec.describe "notification_mailer/daily_summary" do
     assign(:summary,
            IncomingAttention::Summary.new(info_request.user, notifications))
     render
-    expect(response).to include("l'Information replied.")
+    expect(response.scan("l'Information").size).to eq(1)
     expect(response).to include("Who's who & why")
     expect(response).to include("l'Information · 2 replies")
   end

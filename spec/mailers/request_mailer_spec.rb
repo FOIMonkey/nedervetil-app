@@ -94,13 +94,13 @@ RSpec.describe RequestMailer do
       }.not_to raise_error
     end
 
-    it 'should not create HTML entities in the subject line' do
+    it 'keeps the title in the message and out of the subject line' do
       mail = RequestMailer.new_response(
         FactoryBot.create(:info_request, title: "Here's a request"),
         FactoryBot.create(:incoming_message)
       )
-      expect(mail.subject).
-        to eq "New response to your FOI request - Here's a request"
+      expect(mail.subject).to eq('New response to your request')
+      expect(mail.body.decoded).to include("Here's a request")
     end
 
     context "when the user does not use default locale" do
@@ -115,7 +115,7 @@ RSpec.describe RequestMailer do
           FactoryBot.create(:incoming_message)
         )
         expect(mail.subject).to eq(
-          "Nueva respuesta a tu solicitud de información - A request"
+          "Nueva respuesta a tu solicitud"
         )
       end
     end
@@ -128,8 +128,7 @@ RSpec.describe RequestMailer do
       mail = RequestMailer.new_response(info_request, incoming_message)
       mail_url = mail.body.to_s[/(http:\/\/.*)/, 1]
 
-      message_url = incoming_message_url(incoming_message, cachebust: true)
-      expected_url = signin_url(r: message_url)
+      expected_url = inbox_link_url('replies', incoming_message.id)
       expect(mail_url).to eq expected_url
     end
 
@@ -137,8 +136,7 @@ RSpec.describe RequestMailer do
     it 'should send requesters without the Pro role a signin link too' do
       mail = RequestMailer.new_response(info_request, incoming_message)
       mail_url = mail.body.to_s[/(http:\/\/\S*)/, 1]
-      message_url = incoming_message_url(incoming_message, cachebust: true)
-      expect(mail_url).to eq signin_url(r: message_url)
+      expect(mail_url).to eq inbox_link_url('replies', incoming_message.id)
     end
   end
 

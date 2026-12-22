@@ -295,6 +295,26 @@ RSpec.describe RequestMailbox do
       end
     end
 
+    it 'delivers to the open request when a closed request notice fails' do
+      closed = FactoryBot.create(:info_request)
+      closed.update!(allow_new_responses_from: 'nobody',
+                     handle_rejected_responses: 'bounce')
+      open_request = FactoryBot.create(:info_request)
+      delivery = instance_double(ActionMailer::MessageDelivery)
+      allow(RequestMailer).to receive(:stopped_responses).and_return(delivery)
+      allow(delivery).to receive(:deliver_now).and_raise(IOError, 'offline')
+      receive_incoming_mail(<<~MAIL)
+        From: officer@example.org
+        To: #{closed.incoming_email}, #{open_request.incoming_email}
+        Subject: Two requests
+
+        Reply for both requests.
+      MAIL
+      expect(delivery).to have_received(:deliver_now).once
+      expect(closed.incoming_messages.count).to eq(0)
+      expect(open_request.incoming_messages.count).to eq(1)
+    end
+
     it "should send a notice to sender when a request is stopped
         fully for spam" do
       # mark request as anti-spam
@@ -306,6 +326,7 @@ RSpec.describe RequestMailbox do
       # test what happens if something arrives
       expect(ir.incoming_messages.count).to eq(1) # in the fixture
       receive_incoming_mail('incoming-request-plain.eml',
+                            from: 'officer@example.org',
                             to: ir.incoming_email)
       expect(ir.incoming_messages.count).to eq(1) # nothing should arrive
 
@@ -313,9 +334,10 @@ RSpec.describe RequestMailbox do
       deliveries = ActionMailer::Base.deliveries
       expect(deliveries.size).to eq(1)
       mail = deliveries[0]
-      expect(mail.to).to eq(['geraldinequango@localhost'])
+      expect(mail.to).to eq(['officer@example.org'])
       expect(mail.multipart?).to eq(false)
-      expect(mail.body).to include("marked to no longer receive responses")
+      expect(mail.body.decoded).to include('no longer accepting replies')
+      expect(mail.body.decoded).not_to include(ir.incoming_email)
       deliveries.clear
     end
 
@@ -819,6 +841,6 @@ RSpec.describe RequestMailbox do
     perform_enqueued_jobs
 
     expect(ActionMailer::Base.deliveries.last.body.to_s).
-      to include('To view the response, click on the link below.')
+      to include('Read the reply on')
   end
 end

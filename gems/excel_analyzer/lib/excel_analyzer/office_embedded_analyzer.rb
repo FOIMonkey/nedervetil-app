@@ -25,7 +25,6 @@ module ExcelAnalyzer
       'application/vnd.ms-powerpoint.presentation.macroenabled.12'
     ].freeze
     OLE2_MAGIC = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1".b.freeze
-    OLE2_CONTENT_TYPE = 'application/x-ole-storage'
     OLE2_EXTENSIONS = %w[.docx .docm .pptx .pptm].freeze
 
     def self.accept?(blob)
@@ -87,16 +86,7 @@ module ExcelAnalyzer
           nil
         end
       end
-      embedded = OfficePackage::ExcelMetadata.embedded(bytes) do |_part, xls|
-        results << XlsAnalyzer.probe_bytes(xls)
-      end
-      collect_embedded(embedded, results)
-    end
-
-    def collect_embedded(embedded, results)
-      embedded[:spreadsheets].each { |item| results << item[:counts] }
-      embedded[:errors].each { |item| results << { error: item[:error] } }
-      results
+      results.concat(Metadata.embedded(bytes))
     end
 
     def non_package_error?(error)

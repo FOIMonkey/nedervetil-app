@@ -118,6 +118,17 @@ RSpec.describe Search::Adapters::Postgresql::Adapter, :search_index do
     expect(results.total_estimate).to eq(1)
   end
 
+  it 'omits fixtures from both exact and fuzzy counts without losing genuine names' do
+    body('Test Valley Borough Council')
+    body('Test Valleys', tag_string: 'test')
+    body('Fixtureton Council', tag_string: 'test')
+    body('Fixtureton Nursery', tag_string: 'defunct')
+    expect(typeahead('Test', exclude_tags: [])).
+      to eq(['Test Valley Borough Council'])
+    expect(typeahead('Fixturton')).to be_empty
+    expect(typeahead('Fixtureton')).to be_empty
+  end
+
   it 'excludes internal_admin_authority without calling internal_admin_body' do
     internal = body('Internal Admin Body',
                     url_name: 'internal_admin_authority')

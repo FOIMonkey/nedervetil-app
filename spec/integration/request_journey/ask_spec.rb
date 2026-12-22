@@ -38,6 +38,39 @@ RSpec.describe 'Asking, with choices carried', feature: :alaveteli_pro do
     }
   end
 
+  describe 'an authority with no request email' do
+    before do
+      allow(AlaveteliConfiguration).to receive(:other_foi_site_name).
+        and_return('Example')
+      allow(AlaveteliConfiguration).to receive(:other_foi_site_url).
+        and_return('https://example.invalid/select_authority')
+      council.update!(request_email: '')
+    end
+
+    it 'offers the public alternative before and after registration opens' do
+      [['signups'], []].each do |closed|
+        allow(AlaveteliConfiguration).to receive(:read_only_features).
+          and_return(closed)
+        get "/body/#{council.url_name}"
+        options = page.at_css('.page-band .ask-elsewhere')
+        expect(options.text).
+          to include('We don’t have a request email',
+                     'normally public on Example')
+        expect(options.text).not_to include('invite-only')
+        expect(options.at_css('.public-request__link')['href']).
+          to eq('https://example.invalid/select_authority?query=Northmoor+County+Council')
+      end
+    end
+
+    it 'does not suggest writing to a defunct or out-of-scope authority' do
+      %w[defunct not_apply].each do |tag|
+        council.update!(tag_string: tag)
+        get "/body/#{council.url_name}"
+        expect(page.at_css('.page-band .ask-elsewhere')).to be_nil
+      end
+    end
+  end
+
   describe RequestLetter do
     it 'makes a first subject from the question' do
       expect(described_class.subject('how many potholes were reported in ' \
@@ -133,7 +166,8 @@ RSpec.describe 'Asking, with choices carried', feature: :alaveteli_pro do
       to eq(['Review request', 'Save draft'])
     expect(page.at_css('.flow-facts').text).to include(
       'Private on this site',
-      "#{council.name} gets your name, subject and message."
+      "#{council.name} gets your name, subject and message.",
+      'We may automatically list that entry in search.'
     )
     expect(page.css('#write_form button[name="journey_step"]').map { |button|
                       button['value']
@@ -165,6 +199,9 @@ RSpec.describe 'Asking, with choices carried', feature: :alaveteli_pro do
                    'for our records.')
     follow_redirect!
     expect(page.at_css('#content h1').text).to eq('Check and send')
+    expect(page.at_css('.flow-facts').text).
+      to include('its own disclosure log',
+                 'We may automatically list that entry in search.')
     expect(page.at_css('.request-check__nudge').text.squish).
       to eq('Name the records Limit it to the people, dates and records ' \
             'you need. Edit request')

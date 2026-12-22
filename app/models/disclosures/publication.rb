@@ -164,6 +164,11 @@ module Disclosures
       end
 
       refuse_unless_file_ready!(attachment)
+      if Ability::RequesterVisible.own(attachment) != :requester &&
+         !(document.restoring_hidden_file? && admin_publisher?)
+        raise Error::Refused, _('This file is hidden. It can’t be published.')
+      end
+
       ensure_source_visible!(attachment) unless document.request_deleted?
     end
 

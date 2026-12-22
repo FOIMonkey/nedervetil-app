@@ -9,10 +9,15 @@ class InfoRequestBatchController < ApplicationController
     @per_page = 25
     @page = page_from_params
     if @info_request_batch.sent_at
-      @info_requests = load_info_requests.
+      readable = load_info_requests
+      @outcomes = @info_request_batch.outcomes(readable)
+      @info_requests = readable.
         preload(:user, :outgoing_messages, :deadline_adjustments,
                 :deadline_closures, public_body: %i[translations tags]).
         paginate(page: @page, per_page: @per_page)
+      @deliveries = @info_requests.to_h do |request|
+        [request.id, @info_request_batch.delivery_outcome(request)]
+      end
       @sending_events = sending_events(@info_requests)
     else
       @public_bodies = load_public_bodies.paginate(page: @page,
@@ -44,9 +49,11 @@ class InfoRequestBatchController < ApplicationController
       where(id: requests.map(&:last_event_forming_initial_request_id)).
       index_by(&:id)
     requests.to_h do |request|
-      event = events[request.last_event_forming_initial_request_id] ||
-              request.last_event_forming_initial_request
-      event.association(:info_request).target = request
+      event = events[request.last_event_forming_initial_request_id]
+      if event.nil? && @deliveries[request.id] == :sent
+        event = request.calculate_last_event_forming_initial_request
+      end
+      event&.association(:info_request)&.target = request
       [request.id, event]
     end
   end

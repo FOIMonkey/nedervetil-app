@@ -32,7 +32,7 @@
         <% if related.items.any? %>
           <h2><%= _('No exact results for “{{query}}”', query: search.query) %></h2>
           <h3 class="site-search__heading"><%= _('Related topics') %></h3>
-          <%= render 'site_search/topics', group: related %>
+          <%= render 'site_search/topics', group: related, nation: search.topic_nation %>
         <% else %>
           <h2><%= _('Nothing matches “{{query}}”', query: search.query) %></h2>
           <p><%= _('Try fewer words or check the spelling.') %></p>

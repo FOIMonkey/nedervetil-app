@@ -8,5 +8,5 @@
 Rails.application.config.filter_parameters += [
   :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp,
   :ssn, :cvv, :cvc, :draft_claim, :text, :body, :subject, :question, :letter,
-  'info_request.title', :external_release_report
+  'info_request.title', :external_release_report, :resolution_note, :contact
 ]

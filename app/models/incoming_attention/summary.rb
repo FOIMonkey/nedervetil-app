@@ -25,17 +25,19 @@ module IncomingAttention
 
     def subject
       replies = responses.size
-      late = late_names
+      late = reminders
       if late.empty? && replies == 1
         one = PlainTextTranslation._(
           '{{public_body_name}} replied',
-          public_body_name: replied_names.first
+          public_body_name: responses.first.info_request_event.
+            info_request.public_body.name
         )
         return one if one.length <= SUBJECT_LIMIT
       elsif replies.zero? && late.one?
         one = PlainTextTranslation._(
-          '{{public_body_name}} is late',
-          public_body_name: late.first
+          'Reminder about {{public_body_name}}',
+          public_body_name: late.first.info_request_event.
+            info_request.public_body.name
         )
         return one if one.length <= SUBJECT_LIMIT
       end
@@ -43,27 +45,8 @@ module IncomingAttention
       [
         (n_('{{count}} reply', '{{count}} replies', replies,
             count: replies) if replies.positive?),
-        (_('{{count}} late', count: late.size) if late.any?)
+        (reminder_count(late.size) if late.any?)
       ].compact.join(' · ').presence || PlainTextTranslation._('Your requests')
-    end
-
-    def preview
-      parts = []
-      if replied_names.any?
-        parts << PlainTextTranslation._(
-          '{{public_body_names}} replied.',
-          public_body_names: names(replied_names)
-        )
-      end
-      if late_names.any?
-        parts << PlainTextTranslation.n_(
-          '{{public_body_names}} is late.',
-          '{{public_body_names}} are late.',
-          late_names.size,
-          public_body_names: names(late_names)
-        )
-      end
-      parts.join(' ')
     end
 
     private
@@ -122,17 +105,15 @@ module IncomingAttention
       if replies.any?
         if keys.include?(:routine_updates) &&
            replies.all? { |row| routine?(row) }
-          return _('Got it')
+          return _('Acknowledgement')
         end
 
         reply_phrase(replies)
       elsif notifications.
               any? { |row| LATE.include?(row.info_request_event.event_type) } &&
             request.date_response_required_by
-        [_('Late'),
-         _('due {{date}}',
-           date: request.date_response_required_by.strftime('%-d %b'))].
-          join(' · ')
+        _('Reply expected by {{date}}',
+          date: request.date_response_required_by.strftime('%-d %b'))
       else
         _('Update')
       end
@@ -168,34 +149,19 @@ module IncomingAttention
       replies = notifications.count do |row|
         row.info_request_event.event_type == 'response'
       end
-      late = notifications.count do |row|
-        LATE.include?(row.info_request_event.event_type)
-      end
+      late = reminders(notifications).size
       line = [
         (n_('{{count}} reply', '{{count}} replies', replies,
             count: replies) if replies.positive?),
-        (_('{{count}} late', count: late) if late.positive?)
+        (reminder_count(late) if late.positive?)
       ].compact.join(' · ')
+      # Only name authorities in the authorised snapshot, never the full batch.
+      bodies = notifications.map do |row|
+        row.info_request_event.info_request.public_body.name
+      end.uniq
       Row.new(title: batch.title,
               batch: batch,
-              line: line.presence || _('Update'))
-    end
-
-    def responses
-      @responses ||= @notifications.select do |row|
-        row.info_request_event.event_type == 'response'
-      end
-    end
-
-    def replied_names
-      @replied_names ||= responses.
-        map { |row| row.info_request_event.info_request.public_body.name }.uniq
-    end
-
-    def late_names
-      @late_names ||= @notifications.
-        select { |row| LATE.include?(row.info_request_event.event_type) }.
-        map { |row| row.info_request_event.info_request.public_body.name }.uniq
+              line: [names(bodies), line.presence || _('Update')].join(' · '))
     end
 
     def names(list)
@@ -218,6 +184,22 @@ module IncomingAttention
         other_public_body_name: list[1],
         count: list.size - 2
       )
+    end
+
+    def responses
+      @responses ||= @notifications.select do |row|
+        row.info_request_event.event_type == 'response'
+      end
+    end
+
+    # Count distinct requests rather than deadlines or authorities.
+    def reminders(rows = @notifications)
+      rows.select { |row| LATE.include?(row.info_request_event.event_type) }.
+        uniq { |row| row.info_request_event.info_request_id }
+    end
+
+    def reminder_count(count)
+      n_('{{count}} reminder', '{{count}} reminders', count, count: count)
     end
   end
 end

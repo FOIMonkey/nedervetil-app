@@ -2,18 +2,9 @@ require 'spec_helper'
 
 RSpec.describe 'Pro pages', type: :request do
   describe 'GET show' do
-    context 'when asked for an existing template' do
-      before { get pro_page_path('legal') }
-
-      it 'shows the page' do
-        expect(response).to have_http_status(:ok)
-        expect(response.body).to include('Terms and conditions')
-      end
-
-      it 'is shown in the inbox area' do
-        body = Nokogiri::HTML(response.body).at_css('body')
-        expect(body['class']).to include('alaveteli-pro')
-      end
+    it 'redirects the former legal page to the public terms of use' do
+      get pro_page_path('legal')
+      expect(response).to redirect_to('/help/terms')
     end
 
     context 'when asked for a template that does not exist' do

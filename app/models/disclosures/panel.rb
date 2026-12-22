@@ -30,9 +30,11 @@ module Disclosures
     end
 
     def reply_for(message)
-      suggestions = suggestions_for(message)
-      pending = stale?(message, suggestions)
-      enqueue(message) if pending
+      suggestions = suggestions_for(message).select do |row|
+        row.foi_attachment && row.fresh?(row.foi_attachment)
+      end
+      pending = missing?(message, suggestions)
+      SuggestJob.enqueue_missing(message.id) if pending
       rows = rows_for(suggestions)
       main, folded = fold(rows, message)
       Reply.new(message: message,
@@ -89,23 +91,20 @@ module Disclosures
       info_request.incoming_messages.flat_map(&:foi_attachments).index_by(&:id)
     end
 
-    def stale?(message, suggestions)
-      parts = message.foi_attachments.
-        select { |part| Suggester.eligible?(part) }
-      # Erased or masking-failed parts keep stale rows and shouldn't re-trigger.
-      current = suggestions.reject do |row|
-        row.foi_attachment && !Suggester.eligible?(row.foi_attachment)
+    def missing?(message, suggestions)
+      known = suggestions.map(&:foi_attachment_id).to_set
+      message.last_parsed.nil? || message.foi_attachments.any? do |part|
+        !known.include?(part.id) && Suggester.eligible?(part) &&
+          Ability::RequesterVisible.requester?(part)
       end
-      message.last_parsed.nil? ||
-        current.any? { |row|
-          row.foi_attachment.nil? || !row.fresh?(row.foi_attachment)
-        } ||
-        (parts.map(&:id) - current.map(&:foi_attachment_id)).any?
     end
 
     def rows_for(suggestions)
+      # Restrict shareable suggestions to requester-visible files (even for
+      # admins).
       readable = suggestions.select do |row|
-        row.foi_attachment && ability.can?(:read, row.foi_attachment)
+        Ability::RequesterVisible.requester?(row.foi_attachment) &&
+          ability.can?(:read, row.foi_attachment)
       end
       rows = readable.map do |row|
         Row.new(suggestion: row,
@@ -150,17 +149,6 @@ module Disclosures
       attachment_documents.for(row.foi_attachment_id)&.then do |document|
         ability.can?(:view_document_pages, document) ? document : nil
       end
-    end
-
-    def enqueue(message)
-      key = "disclosures/suggest-enqueued/#{message.id}"
-      return if Rails.cache.read(key)
-
-      Rails.cache.write(key, true, expires_in: 5.minutes)
-      SuggestJob.perform_later(message.id)
-    rescue StandardError => e
-      Rails.logger.error("Disclosures::Panel enqueue failed: " \
-                         "#{e.class}: #{e.message}")
     end
   end
 end

@@ -134,6 +134,67 @@ RSpec.describe 'Batch request page', type: :request do
       end
     end
 
+    context 'when some councils were not reached' do
+      let(:third_public_body) { FactoryBot.create(:public_body) }
+      let(:closed_body) do
+        FactoryBot.create(:public_body, tag_string: 'defunct')
+      end
+      let(:bodies) do
+        [first_public_body, second_public_body, third_public_body,
+         closed_body]
+      end
+
+      def listing(title)
+        page.css('.request_listing').
+          find { _1.at_css('.head a').text.strip == title }.text.squish
+      end
+
+      before do
+        batch = info_request_batch
+        waiting = batch.create_request!(first_public_body)
+        waiting.update!(title: 'Never sent')
+        interrupted = batch.create_request!(second_public_body)
+        interrupted.update!(title: 'Interrupted')
+        message = interrupted.outgoing_messages.sole
+        message.update_columns(send_started_at: Time.zone.now)
+        message.record_email_failure(_(InfoRequestBatch::INTERRUPTED))
+        failed = batch.create_request!(third_public_body)
+        failed.update!(title: 'Failed')
+        failed.outgoing_messages.sole.record_email_failure('Connection lost')
+        batch.update!(sent_at: Time.zone.now)
+        sign_in batch.user
+        get show_alaveteli_pro_batch_request_path(batch)
+      end
+
+      it 'keeps a skipped authority in the summary when it reopens' do
+        closed_body.update!(tag_string: '')
+        get show_alaveteli_pro_batch_request_path(info_request_batch)
+        expect(page.at_css('.info_request_batch__skipped').text).
+          to include(closed_body.name)
+      end
+
+      it 'shows a successful send even when its event was never written' do
+        request = info_request_batch.info_requests.find_by!(title: 'Never sent')
+        request.outgoing_messages.sole.update_columns(status: 'sent')
+        get show_alaveteli_pro_batch_request_path(info_request_batch)
+        expect(response.body).to include('Sent to one authority')
+        expect(listing('Never sent')).
+          to include("Sent to #{first_public_body.name}")
+      end
+
+      it 'shows each council’s outcome without error' do
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('Sent to 0 authorities')
+        expect(listing('Never sent')).to include('Waiting to be sent to')
+        expect(listing('Interrupted')).
+          to include('was interrupted, so it may or may not have arrived')
+        expect(listing('Failed')).
+          to include("Couldn’t be sent to #{third_public_body.name}")
+        expect(page.at_css('.info_request_batch__skipped').text).
+          to include(closed_body.name)
+      end
+    end
+
     describe 'when params[:pro] is true' do
       it 'is shown in the inbox area' do
         sign_in info_request_batch.user

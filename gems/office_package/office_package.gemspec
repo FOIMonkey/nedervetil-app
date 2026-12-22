@@ -12,5 +12,5 @@ Gem::Specification.new do |spec|
   end
   spec.add_dependency 'bigdecimal'
   spec.add_dependency 'nokogiri'
-  spec.add_dependency 'rubyzip', '~> 3.7.0'
+  spec.add_dependency 'rubyzip', '~> 3.9.0'
 end

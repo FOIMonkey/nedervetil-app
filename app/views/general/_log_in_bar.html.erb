@@ -21,6 +21,6 @@
     </ul>
     </div>
 <% else %>
-  <%= link_to _("Sign in or sign up"), signin_path(:r => request.fullpath), :class => "sign_in_link", data: { turbo: false } %>
+  <%= link_to _("Sign in or sign up"), signin_path(r: (request.fullpath unless private_url?)), :class => "sign_in_link", data: { turbo: false } %>
 <% end %>
 </div>

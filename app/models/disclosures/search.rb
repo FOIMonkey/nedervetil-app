@@ -70,8 +70,7 @@ module Disclosures
       @per_page = per_page
       params = params.to_h.with_indifferent_access
       @query = params[:q].to_s.strip.first(200)
-      @filters = FILTERS.
-        index_with { |key| params[key].to_s.strip.presence }.compact
+      @filters = filters_from(params)
       @filters.delete(:kind) unless KINDS.include?(@filters[:kind])
       unless Document::FORMATS.include?(@filters[:file_type])
         @filters.delete(:file_type)
@@ -133,10 +132,12 @@ module Disclosures
     def groups
       @groups ||= begin
         documents = documents_for_page do |relation|
-          relation.preload({ public_body: :translations },
-                           { thumbnail_attachment: :blob },
-                           :foi_attachment)
+          relation.preload(:thumbnail_attachment, :foi_attachment)
         end
+        ActiveRecord::Associations::Preloader.new(
+          records: documents, associations: { public_body: :translations },
+          available_records: Array(@body)
+        ).call
         release_sets(documents).flat_map do |same|
           if same.map(&:public_body_id).uniq.size > 1
             [Group.new(nil, same)]
@@ -157,7 +158,10 @@ module Disclosures
     end
 
     def self.sheet_previews(documents)
-      ids = documents.reject { |doc| doc.thumbnail.attached? }.map(&:id)
+      ids = documents.filter_map do |doc|
+        doc.id if %w[csv spreadsheet].include?(doc.format) &&
+                  !doc.thumbnail.attached?
+      end
       return {} if ids.empty?
 
       Page.where(document_id: ids, number: 1, kind: 'sheet').
@@ -270,6 +274,8 @@ module Disclosures
       return topic.title if key == :topic && topic
       return group_titles[value] if key == :group && group_titles[value]
       return _(Topics::Topic::NATIONS[value]) if key == :group && nation?(value)
+      # A disclosure log can match even when no hosted file has this body.
+      return PublicBody.listed_name(value) if key == :body
 
       value
     end
@@ -288,6 +294,15 @@ module Disclosures
     end
 
     private
+
+    def filters_from(params)
+      # Accept a preloaded PublicBody while keeping the filter value a url_name.
+      if params[:body].is_a?(PublicBody)
+        @body = params[:body]
+        params[:body] = @body.url_name
+      end
+      FILTERS.index_with { |key| params[key].to_s.strip.presence }.compact
+    end
 
     def entries
       @entries ||= page_ids.map { |id| [[id, nil]] }
@@ -363,8 +378,8 @@ module Disclosures
             when :year then ["EXTRACT(YEAR FROM #{column[:date_sort]}) = ?",
                              value.to_i]
             when :body
-              body = PublicBody.find_by_url_name(value)
-              ["#{column[:public_body_id]} = ?", body&.id || 0]
+              @body ||= PublicBody.find_by_url_name(value)
+              ["#{column[:public_body_id]} = ?", @body&.id || 0]
             when :topic
               ["#{column[:document_id]} IN (SELECT document_id " \
                'FROM disclosure_topic_matches WHERE topic = ?)', topic.slug]

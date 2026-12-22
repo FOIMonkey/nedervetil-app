@@ -7,7 +7,7 @@
    when :needs
      if row.unread.any?
        files = row.unread_files
-       meta_join([row.unread.one? ? _('Replied') : n_('{{count}} reply', '{{count}} replies', row.unread.size, count: row.unread.size), (n_('{{count}} file', '{{count}} files', files, count: files) if files.positive?)])
+       meta_join([row.unread.one? ? _('New reply') : n_('{{count}} new reply', '{{count}} new replies', row.unread.size, count: row.unread.size), (n_('{{count}} file', '{{count}} files', files, count: files) if files.positive?)])
      elsif %i[ask_review regulator clarify].include?(action.kind) && (event = latest_reply.call)
        "#{Deadlines::History.reply_title(request, event)}.#{drafts}"
      else
@@ -37,7 +37,7 @@
     <% if reason.present? %><span class="pile__reason<%= ' pile__reason--quiet' if quiet %>"><%= reason %></span><% end %>
     <% if row.pile == :overdue && action.remindable? && request.is_actual_owning_user?(@user) %>
       <%= form_tag request_deadline_remind_path(request_id: request.id), class: 'pile__remind' do %>
-        <%= hidden_field_tag :return_to, 'home', id: nil %>
+        <%= hidden_field_tag :return_to, local_assigns.fetch(:return_to, 'home'), id: nil %>
         <button type="submit" class="button"><%= _('Remind them') %><span class="visually-hidden"> <%= _('about {{request_title}}', request_title: request.title) %></span></button>
       <% end %>
     <% end %>

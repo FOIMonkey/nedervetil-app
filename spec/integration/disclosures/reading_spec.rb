@@ -107,6 +107,17 @@ RSpec.describe 'Reading a document' do
                      title: 'Decision letter: pothole repairs'), by: admin)
     end
 
+    it 'allows printing, sharing and signing in without caching the reader' do
+      path = disclosure_document_path(document)
+      get path
+      expect(html.at_css('meta[name="turbo-cache-control"]')['content']).
+        to eq('no-cache')
+      expect(html.at_css('meta[property="og:url"]')['content']).
+        to end_with(path)
+      expect(html.at_css('.print-information').text).to include(path)
+      expect(html.at_css('a.sign_in_link')['href']).to eq(signin_path(r: path))
+    end
+
     it 'puts the answer first, then its facts and pages, with the script that switches the views' do
       get "/documents/#{document.public_id}"
       expect(response).to have_http_status(:ok)
@@ -122,6 +133,11 @@ RSpec.describe 'Reading a document' do
       expect(html.at_css('#document-text-view')['hidden']).not_to be_nil
       expect(html.css('.document-thumbs a').map { |link| link['href'] }).
         to eq(%w[#page-1 #page-2])
+      expect(html.css('.document-thumbs img')).to be_empty
+      expect(html.at_css('meta[name="turbo-cache-control"]')['content']).
+        to eq('no-cache')
+      expect(html.css('.document-page img').map { |img| img['loading'] }).
+        to eq(%w[eager eager])
       expect(html.css('.document-page img').map { |img| img['fetchpriority'] }).
         to eq(['high', nil])
       expect(html.at_css('.document-download').text.squish).
@@ -163,6 +179,8 @@ RSpec.describe 'Reading a document' do
       get "/documents/#{document.public_id}", params: { view: 'text' }
       expect(html.at_css('#document-pages-view')['hidden']).not_to be_nil
       expect(html.at_css('#page-1 img')['fetchpriority']).to be_nil
+      expect(html.css('.document-page img').map { |img| img['loading'] }).
+        to eq(%w[lazy lazy])
       expect(html.at_css('.document-views__link[aria-current]').text).
         to eq('Text')
       expect(html.at_css('#text-2').text).to include('Zebracorn depot capacity')
@@ -174,7 +192,16 @@ RSpec.describe 'Reading a document' do
       expect(html.css('#document-text-view mark').map(&:text)).
         to eq(%w[Contractors Zebracorn])
       expect(html.at_css('.document-find__count').text.strip).
-        to eq("2 matches#{MetaLine::GAP}p. 1, 2")
+        to eq('2 matches')
+      expect(html.at_css('.document-find__count')['href']).
+        to eq('#document-match-pages')
+      pages = html.css('#document-match-pages a')
+      expect(pages.map(&:text)).to eq(%w[1 2])
+      expect(pages.last['aria-label']).to eq('Page 2')
+      expect(pages.last['href']).to end_with('#text-2')
+      expect(pages.last['href']).
+        to include('view=text', 'find=zebracorn+contractors')
+      expect(html.at_css('#text-2')['tabindex']).to eq('-1')
       expect(html.at_css('#text-1 #document-find-first')).to be_present
 
       get "/documents/#{document.public_id}",
@@ -182,6 +209,7 @@ RSpec.describe 'Reading a document' do
       expect(html.at_css('#document-pages-view')['hidden']).to be_nil
       expect(html.at_css('.document-find__count').text.squish).
         to eq('No matches')
+      expect(html.at_css('#document-match-pages')).to be_nil
     end
 
     it 'keeps the draft return link on related documents and their list',

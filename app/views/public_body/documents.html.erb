@@ -6,7 +6,7 @@
   <%= render 'authority_feeds/spotlights', body: body, tiles: page.spotlights %>
 <% end %>
 <div class="group-page__layout body-hub">
-  <div class="group-page__main">
+  <% overview = capture do %>
     <%= render 'authority_feeds/holds', body: body, page: page %>
     <%= render 'authority_feeds/cards', page: page %>
     <% if @search.results.any? %>
@@ -28,8 +28,8 @@
     <% if page.decision_feeds.any? %>
       <%= render 'authority_feeds/decisions', body: body, page: page, decisions: page.decisions(limit: 3), more: true %>
     <% end %>
-  </div>
-  <aside class="group-page__side">
+  <% end %>
+  <% sidebar = capture do %>
     <% if page.foi_record && !page.record_at_top? %>
       <%= render 'authority_feeds/foi_record', body: body, record: page.foi_record %>
     <% end %>
@@ -45,5 +45,24 @@
       </section>
     <% end %>
     <%= render 'authority_feeds/links', body: body, page: page %>
-  </aside>
+  <% end %>
+  <% if overview.blank? %>
+    <% alternatives = capture do %>
+      <section aria-labelledby="body-look">
+        <h2 id="body-look"><%= _('Where to look') %></h2>
+        <% nation = Topics::Holds.nation(body) %>
+        <p><%= link_to _('Browse topics'), request_journey_link_path(topics_path(nation: (nation unless nation == 'england'))) %></p>
+        <p><%= link_to _('Search all documents'), request_journey_destination('documents') %></p>
+      </section>
+    <% end %>
+    <% if body.disclosure_log_link || body.publication_scheme_link || page.links.any? %>
+      <% overview, sidebar = sidebar, alternatives %>
+    <% else %>
+      <% overview = alternatives %>
+    <% end %>
+  <% end %>
+  <div class="group-page__main"><%= overview %></div>
+  <% if sidebar.present? %>
+    <aside class="group-page__side"><%= sidebar %></aside>
+  <% end %>
 </div>

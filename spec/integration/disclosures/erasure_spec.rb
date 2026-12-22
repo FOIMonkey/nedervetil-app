@@ -14,10 +14,11 @@ RSpec.describe 'Disclosures erasure' do
                       title: 'Synthetic ward figures')
   end
 
-  def make_document
-    bytes = AttachmentFixtures.pdf(
-      pages: [AttachmentFixtures.letter_page(secret: 'North: 12')]
-    )
+  def make_document(page_count = 1)
+    pages = Array.new(page_count) do
+      AttachmentFixtures.letter_page(secret: 'North: 12')
+    end
+    bytes = AttachmentFixtures.pdf(pages: pages)
     document = delivered_document(
       info_request, 'figures.pdf', 'application/pdf', bytes, by: owner
     )
@@ -34,8 +35,9 @@ RSpec.describe 'Disclosures erasure' do
   end
 
   it 'tells its requester an erased document is erased and purges public pages' do
-    document = make_document
+    document = make_document(3)
     page_blobs = document.pages.filter_map { |page| page.image.blob }
+    page_blobs << document.pages.first.preview_strip.blob
     thumb_blob = document.thumbnail.blob
     expect(page_blobs).to be_present
     expect(thumb_blob).to be_present
@@ -144,9 +146,10 @@ RSpec.describe 'Disclosures erasure' do
   end
 
   it 'keeps page and thumbnail blobs when raw-email erasure rolls back' do
-    document = make_document
+    document = make_document(3)
     part = document.foi_attachment
     page_blobs = document.pages.filter_map { |page| page.image.blob }
+    page_blobs << document.pages.first.preview_strip.blob
     thumb_blob = document.thumbnail.blob
     allow(part.raw_email).to receive(:log_event).and_return(false)
 

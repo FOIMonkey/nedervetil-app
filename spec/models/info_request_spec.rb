@@ -705,16 +705,24 @@ RSpec.describe InfoRequest do
     end
 
     context 'handling rejected responses' do
-      it 'bounces rejected responses if the mail has a from address' do
+      it 'sends a rejection notice to a person who tried to reply' do
         attrs = { allow_new_responses_from: 'nobody',
                   handle_rejected_responses: 'bounce' }
         info_request = FactoryBot.create(:info_request, attrs)
         receive_incoming_mail(
-          info_request: info_request, from: 'bounce@example.com'
+          info_request: info_request, from: 'officer@example.com'
         )
         bounce = ActionMailer::Base.deliveries.first
-        expect(bounce.to).to include('bounce@example.com')
+        expect(bounce.to).to include('officer@example.com')
         ActionMailer::Base.deliveries.clear
+      end
+
+      it 'does not send a rejection notice to a bounce address' do
+        request = FactoryBot.create(:info_request,
+                                    allow_new_responses_from: 'nobody',
+                                    handle_rejected_responses: 'bounce')
+        receive_incoming_mail(info_request: request, from: 'bounce@example.com')
+        expect(ActionMailer::Base.deliveries).to be_empty
       end
 
       it 'discards rejected responses if the mail has no from address' do

@@ -4,29 +4,31 @@
 # Shows private InfoRequests, details, event links and zip downloads, and lets
 # signed-out visitors draft a request before signing in.
 class RequestController < ApplicationController
+  include RequestDraftChecks
+
   read_only :requests, only: [:new]
 
   # Bound anonymous draft cache writes independently of cookies or edge limits.
   rate_limit to: 10, within: 10.minutes, only: :new,
              if: -> { request.post? && !current_user },
              name: 'anonymous-draft-ip'
-  rate_limit to: 100, within: 1.hour, only: :new,
-             if: -> { request.post? && !current_user },
-             name: 'anonymous-draft-site', by: -> { 'site' }
-
-  # Only these fields carry over sign-in to become an owned draft.
-  DRAFT_FIELDS = {
-    info_request: %i[title public_body_id],
-    outgoing_message: %i[body]
-  }.freeze
 
   # Full load preserves typed text on Back (see doc/FORK.md).
   turbo_drive false, only: :new
 
   before_action :set_info_request, only: [:show]
+  before_action :check_draft_fields, only: :new
   before_action :redirect_accounts_to_inbox_form,
                 only: [:select_authority, :new]
   before_action :set_no_crawl_headers, only: [:new, :details]
+
+  # Apply site-wide limit only to valid sign-in handoffs; per-IP check above
+  # covers all POSTs.
+  before_action :prepare_draft, only: :new
+  rate_limit to: 100, within: 1.hour, only: :new,
+             if: -> { request.post? && !current_user },
+             name: 'anonymous-draft-site', by: -> { 'site' }
+
   # The page applies the request's censor rules hundreds of times.
   around_action :memoise_page, only: :show
 
@@ -104,66 +106,10 @@ class RequestController < ApplicationController
     render_hidden if cannot?(:read, @info_request)
   end
 
-  # Page new form posts to
+  # Hand off a valid signed-out draft to sign-in via PendingRequestDraft.
   def new
-    # All new requests are of normal_sort
-    unless params[:outgoing_message].nil?
-      params[:outgoing_message][:what_doing] = 'normal_sort'
-    end
-
-    # Signed-in accounts are redirected to the inbox form; signed-out visitors
-    # compose here and convert the draft via PendingRequestDraft on sign-in.
-
-    # First time we get to the page, just display it
-    if !request.post? || params[:submitted_new_request].nil? || params[:reedit]
-      return render_new_compose
-    end
-
-    # CREATE ACTION
-
-    # Check we have :public_body_id - spammers seem to be using :public_body
-    # erroneously instead
-    if params[:info_request][:public_body_id].blank?
-      redirect_to frontpage_path and return
-    end
-
-    # Create both FOI request and the first request message
-    @info_request = InfoRequest.build_from_attributes(info_request_params,
-                                                      outgoing_message_params)
-    @outgoing_message = @info_request.outgoing_messages.first
-
-    # Maybe we lost the address while they're writing it
-    unless @info_request.public_body.is_requestable?
-      reason = @info_request.public_body.not_requestable_reason
-      render action: "new_#{reason}", status: :unprocessable_content
-      return
-    end
-
-    # The browser draft stores the submitted bytes, before normalisation.
-    # Keep the original form available to edit before preview or sign-in.
-    oversized = oversized_draft_field
-    if oversized || !@info_request.valid?
-      add_draft_size_errors(oversized) if oversized
-      # We don't want the error "Outgoing messages is invalid", as in this
-      # case the list of errors will also contain a more specific error
-      # describing the reason it is invalid.
-      @info_request.errors.delete(:outgoing_messages)
-
-      return render action: 'new', status: :unprocessable_content
-    end
-
-    # Show preview page, if it is a preview
-    return render_new_preview if params[:preview].to_i == 1
-
-    ask_to_login(
-      keep: DRAFT_FIELDS,
-      web: _('To send your FOI request').to_str,
-      email: _('Then you can check your FOI request to {{public_body_name}} ' \
-               'and send it.',
-               public_body_name: @info_request.public_body.name),
-      email_subject: _('Confirm your FOI request to {{public_body_name}}',
-                       public_body_name: @info_request.public_body.name)
-    )
+    # SigningIn captures just the title, body and authority for this form.
+    ask_to_login
   end
 
   # Used for links from polymorphic URLs e.g. in Atom feeds - just redirect to
@@ -288,6 +234,51 @@ class RequestController < ApplicationController
       transitions[:other].empty?
   end
 
+  def prepare_draft
+    # All new requests are of normal_sort
+    unless params[:outgoing_message].nil?
+      params[:outgoing_message][:what_doing] = 'normal_sort'
+    end
+
+    # First time we get to the page, just display it
+    if !request.post? || params[:submitted_new_request].nil? || params[:reedit]
+      return render_new_compose
+    end
+
+    if params.dig(:info_request, :public_body_id).blank?
+      return redirect_to frontpage_path
+    end
+    return render_form_refused(:unprocessable_content) unless
+      params[:outgoing_message]
+
+    @info_request = InfoRequest.build_from_attributes(info_request_params,
+                                                      outgoing_message_params)
+    @outgoing_message = @info_request.outgoing_messages.first
+    require_listed_body!(@info_request.public_body)
+
+    # Maybe we lost the address while they're writing it
+    unless @info_request.public_body.is_requestable?
+      reason = @info_request.public_body.not_requestable_reason
+      render action: "new_#{reason}", status: :unprocessable_content
+      return
+    end
+
+    # Check raw submitted byte length before normalisation so oversized drafts
+    # remain editable.
+    oversized = oversized_draft_field
+    if oversized || !@info_request.valid?
+      add_draft_size_errors(oversized) if oversized
+      # We don't want the error "Outgoing messages is invalid", as in this
+      # case the list of errors will also contain a more specific error
+      # describing the reason it is invalid.
+      @info_request.errors.delete(:outgoing_messages)
+
+      return render action: 'new', status: :unprocessable_content
+    end
+
+    render_new_preview if params[:preview].to_s == '1'
+  end
+
   def render_new_compose
     params[:info_request] = {} unless params[:info_request]
 
@@ -322,17 +313,13 @@ class RequestController < ApplicationController
     params[:info_request][:tag_string] = params[:tags] if params[:tags]
 
     @info_request = InfoRequest.new(info_request_params)
+    require_listed_body!(@info_request.public_body)
 
     params[:info_request_id] = @info_request.id
 
     # Manually permit params because strong params was too difficult given the
     # non-standard arrangement.
-    message_params =
-      if params[:outgoing_message]
-        { outgoing_message: params[:outgoing_message] }
-      else
-        { outgoing_message: {} }
-      end
+    message_params = { outgoing_message: params[:outgoing_message] || {} }
 
     message_params[:outgoing_message][:body] ||= params[:body] if params[:body]
     if params[:default_letter]
@@ -382,31 +369,6 @@ class RequestController < ApplicationController
       }
     end
     render action: 'preview'
-  end
-
-  def oversized_draft_field
-    PendingRequestDraft.oversized_field(
-      title: params.dig(:info_request, :title),
-      body: params.dig(:outgoing_message, :body)
-    )
-  end
-
-  def add_draft_size_errors(field)
-    # Show the usual character excess without running every validation on
-    # a large paste. Only outer whitespace can exceed storage on its own.
-    RequestLetter::Length.validate(
-      @outgoing_message, @outgoing_message.raw_body, RequestLetter::Length::REQUEST
-    )
-    if field == :title
-      @info_request.errors.add(:title,
-        _('This draft has not been saved. Shorten the summary to ' \
-          '{{count}} characters or fewer.',
-          count: InfoRequest::MAX_TITLE_LENGTH))
-    elsif @outgoing_message.errors[:body].empty?
-      @outgoing_message.errors.add(:body,
-        _('Draft not saved. Remove extra spaces or blank lines at the ' \
-          'start or end of your request and try again.'))
-    end
   end
 
   # Signed-in accounts compose in the inbox form (which runs NewRequestChecks).

@@ -14,7 +14,7 @@ class GeneralController < ApplicationController
     latest = Disclosures::Search.new({}, Topics::TopicsController::LATEST)
     @latest = latest.results
     @latest_sheets = latest.sheet_previews
-    @title = site_name
+    @title = _('Find public information')
     render template: 'topics/topics/home'
   end
 

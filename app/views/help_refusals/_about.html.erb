@@ -12,6 +12,6 @@
     <% else %>
       <%= @where == 'scotland' ? _('For a Scottish public authority.') : _('For a UK-wide body or an authority in England, Wales or Northern Ireland.') %>
     <% end %>
-    <%= link_to _('Change'), help_refusals_path, data: { turbo_frame: '_top' } %>
+    <%= link_to _('Change'), help_refusals_path, aria: { label: _('Change the type of public body or reason') }, data: { turbo_frame: '_top' } %>
   <% end %>
 </p>

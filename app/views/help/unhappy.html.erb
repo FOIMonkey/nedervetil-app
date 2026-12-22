@@ -22,8 +22,7 @@
   <% end %>
 <% end %>
 
-<%= page_band %>
-<%= render partial: 'sidebar' %>
+<%= page_band @title, back: (link_to(_('Help'), help_home_path) if HelpSite.pack?) %>
 <div id="left_column_flip" class="left_column_flip">
   <% if @info_request %>
     <p><%= _('About your request {{request}}.', request: request_link(@info_request)) %></p>
@@ -48,7 +47,7 @@
       <%= case_file %>
       <p><%= link_to 'https://ico.org.uk/make-a-complaint/foi-and-eir-complaints/foi-and-eir-complaints/' do %><%= _('Complain on their website') %><%= external %><% end %>. <%= _('Decisions take months.') %></p>
     <% else %>
-      <p><%= link_to 'https://ico.org.uk/make-a-complaint/foi-and-eir-complaints/foi-and-eir-complaints/' do %><%= _('Complain on their website') %><%= external %><% end %>. <%= _('Include your request and their replies: Download all on your request page has them.') %></p>
+      <p><%= link_to 'https://ico.org.uk/make-a-complaint/foi-and-eir-complaints/foi-and-eir-complaints/' do %><%= _('Complain on their website') %><%= external %><% end %>. <%= _('Include your request, any replies and a copy of your reminder or request for a review.') %></p>
     <% end %>
   <% end %>
 
@@ -78,3 +77,4 @@
     <li><%= _('Ask your MP, MSP or councillor for help: {{link}}.', link: link_to(safe_join(['WriteToThem', external]), 'https://www.writetothem.com')) %></li>
   </ul>
 </div>
+<%= render partial: 'sidebar' %>

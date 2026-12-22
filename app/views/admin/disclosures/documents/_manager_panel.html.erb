@@ -1,13 +1,21 @@
 <% stage = document.stage %>
+<% hidden = !stage.in?(%i[erased erasing]) && document.hidden_file? %>
 <section class="document-manage" aria-labelledby="document-manage-title">
   <h2 id="document-manage-title">
-    <span class="document-state document-state--<%= document.state %>"><%= document_state(document) %></span>
+    <span class="document-state document-state--<%= document.state %>"><%= hidden ? _('Hidden') : document_state(document) %></span>
   </h2>
-  <p class="document-manage__who"><%= document_audience(document) %></p>
+  <p class="document-manage__who"><%= hidden ? _('Only admins can see this file.') : document_audience(document) %></p>
 
   <% if stage == :erased %>
     <div class="document-manage__alert document-manage__alert--danger">
       <p><%= _('<strong>Erased {{date}}.</strong> Its files are gone; this record and its history stay.', date: document_date(document.erased_at)) %></p>
+    </div>
+  <% elsif hidden %>
+    <div class="document-manage__alert">
+      <p>
+        <%= document.restoring_hidden_file? && document.servable? ? _('Publishing again will let anyone read this file.') : _('You can’t publish this file while it’s hidden.') %>
+        <%= link_to _('Check why it was hidden'), edit_admin_foi_attachment_path(document.foi_attachment) %>.
+      </p>
     </div>
   <% elsif stage == :taken_down %>
     <div class="document-manage__alert">
@@ -22,8 +30,8 @@
   <% facts = [] %>
   <% facts << _('Its request was deleted {{date}}.', date: document_date(document.request_deleted_at)) if document.request_deleted? %>
   <% if stage.in?(%i[listed unlisted]) %>
-    <% pub_line = _('Public since {{date}}', date: document_date(document.first_published_at)) %>
-    <% pub_line = "#{pub_line}, #{_('published by {{name}}', name: document.published_by.name)}" if document.published_by %>
+    <% pub_line = _('Published {{date}}', date: document_date(document.published_at)) %>
+    <% pub_line = "#{pub_line} #{_('by {{name}}', name: document.published_by.name)}" if document.published_by %>
     <% facts << "#{pub_line}." %>
   <% elsif stage.in?(%i[erased erasing withdrawn taken_down]) %>
     <% wd_line = _('Not public: withdrawn {{date}}', date: document_date(document.withdrawn_at)) %>
@@ -65,7 +73,8 @@
 
   <% if can?(:publish_document, document) && !stage.in?(%i[listed erasing erased]) && document.servable? %>
     <%= form_tag disclosure_publish_document_path(document), class: 'document-manage__form', data: { turbo: false } do %>
-      <button type="submit" class="button document-manage__primary"><%= _('Publish') %></button>
+      <%= hidden_field_tag "seen[#{document.public_id}]", Disclosures::Seen.token(document), id: nil %>
+      <button type="submit" class="button document-manage__primary"><%= hidden ? _('Make public again') : _('Publish') %></button>
     <% end %>
   <% end %>
 
@@ -79,7 +88,7 @@
     <% if stage == :listed %>
       <li><%= link_to _('View public document'), disclosure_document_path(document), class: 'btn document-manage__action-btn' %></li>
     <% end %>
-    <% if document.foi_attachment %>
+    <% if document.foi_attachment && !hidden %>
       <li><%= link_to _('Manage attachment'), edit_admin_foi_attachment_path(document.foi_attachment), class: 'document-manage__action-link' %></li>
     <% end %>
     <% if document.info_request %>

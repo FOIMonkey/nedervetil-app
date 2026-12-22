@@ -99,6 +99,10 @@ module PrivateArchive
     raise ActiveRecord::RecordNotFound
   end
 
+  def require_listed_body!(body)
+    raise ActiveRecord::RecordNotFound unless body&.publicly_listed?
+  end
+
   def private_archive_body_page
     simple = MySociety::Format.simplify_url_part(params[:url_name], 'body')
     if simple != params[:url_name]
@@ -106,13 +110,14 @@ module PrivateArchive
     end
 
     body = PublicBody.find_by_url_name_with_historic(params[:url_name])
-    raise ActiveRecord::RecordNotFound if !body || body.internal_admin_body?
+    require_listed_body!(body)
 
     if body.url_name && body.url_name != params[:url_name]
       return redirect_to(url_name: body.url_name)
     end
 
-    unless request.format.html?
+    # Treat "Accept: */*" (curl, crawlers) as HTML.
+    unless request.format.html? || request.format.ref == '*/*'
       return redirect_to(
         disclosure_documents_path(body: body.url_name, format: params[:format])
       )

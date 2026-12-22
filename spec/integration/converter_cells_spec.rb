@@ -171,6 +171,16 @@ RSpec.describe 'Conversion steps in converter cells' do
       expect(text).to include('thisisthebody')
     end
 
+    it 'builds a full reader preview strip within the PDF cell limits' do
+      AlaveteliSandbox.job(input: pdf, input_name: 'input.pdf') do |job|
+        path = job.scratch('page.png')
+        Disclosures.engine(job: job).render_pdf_page(job.input, 1, path)
+        strip = Disclosures::Renderer::PreviewStrip
+        png = strip.render(job, 1, Array.new(strip::PAGES, path))
+        expect(png).to start_with(Disclosures::Renderer::Kind::PNG_START)
+      end
+    end
+
     it 'unpacks a winmail.dat inside the mail worker in the mail cell' do
       raw = File.binread(
         file_fixture_name('incoming-request-tnef-attachments.eml')

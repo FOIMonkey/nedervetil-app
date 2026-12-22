@@ -23,12 +23,10 @@ module Disclosures
       found = Hash.new { |hash, page| hash[page] = [] }
       attachment = document.foi_attachment or return found
 
-      revisions = AttachmentManagement::Revision.
-        where(foi_attachment_id: attachment.id,
-              status: 'applied',
-              kind: 'pdf_redaction').
-        order(:applied_at, :id)
-      revisions.each do |revision|
+      # Apply redaction boxes oldest-first (revisions load newest-first).
+      attachment.applied_revisions.to_a.reverse_each do |revision|
+        next unless revision.kind == 'pdf_redaction'
+
         party = revision.instructions.to_h['by_requester'] ? :requester : :site
         who = AttachmentManagement::Attribution.sentence(
           [AttachmentManagement::Attribution::Change.new(

@@ -6,6 +6,13 @@ require 'languages'
 # Global view helpers mixed into all templates (page bands, flashes, Turnstile,
 # validation errors, locale names and shared helper modules).
 module ApplicationHelper
+  # Exclude pages with private or one-time URLs from sharing metadata and
+  # locale links.
+  def private_url?
+    controller.is_a?(AuthenticationPages) || params.key?(:token) ||
+      params.key?(:email_token) || params.key?(:reset_password_token)
+  end
+
   # Renders Turnstile and forces a full load so Turbo Drive does not re-run its
   # script (doc/FORK.md). action matches TurnstileCheck#turnstile_refusal.
   def turnstile_box(action)
@@ -129,6 +136,18 @@ module ApplicationHelper
                   end
     { autofocus: autofocus, 'aria-invalid': 'true',
       'aria-describedby': description }
+  end
+
+  # Keep any hint when linking an invalid field to the error summary.
+  def field_errors(record, field, hint = nil)
+    if record&.errors&.include?(field)
+      { 'aria-invalid': 'true',
+        'aria-describedby': ['errorExplanation', hint].compact.join(' ') }
+    elsif hint
+      { 'aria-describedby': hint }
+    else
+      {}
+    end
   end
 
   def error_box_attributes(options)

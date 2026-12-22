@@ -1,23 +1,18 @@
 <% @title = _('Check the link in your email') %>
 <%= page_band %>
 
-<p>
-<%= _('Please check the URL (i.e. the long code of letters and numbers) is ' \
-      'copied correctly from your email.') %>
-</p>
-
-<p>
-<%= _("If you can't click on it in the email, you'll have to <strong>select " \
-      "and copy it</strong> from the email.  Then <strong>paste it into your " \
-      "browser</strong>, into the place you would type the address of any " \
-      "other webpage.") %>
-</p>
-
-<p>
-<%= _("A link works <strong>once</strong>, for <strong>a day</strong> " \
-      "(an hour for a password reset), and stops working if you " \
-      "<strong>change your email address or password</strong>. If it has " \
-      "stopped, please start again from the beginning.") %>
-</p>
-
-
+<div class="sign-page">
+  <% if controller_name == 'passwords' %>
+    <p><%= _('This password reset link no longer works. Use the most recent email. The link expires after an hour.') %></p>
+    <p><%= link_to _('Get a new link'), new_password_change_path %></p>
+  <% elsif controller_name == 'email_changes' %>
+    <p><%= _('This link can’t change the email address on this account. Check you’re signed in to the right account and use the latest link. It expires after 24 hours.') %></p>
+    <p><%= link_to _('Change email address'), signchangeemail_path %></p>
+  <% else %>
+    <p><%= _('This confirmation link no longer works. You can use each link once, within 24 hours.') %></p>
+    <p><%= link_to _('Resend confirmation email'), new_user_confirmation_path %></p>
+  <% end %>
+  <% unless current_user %>
+    <p><%= link_to _('Sign in'), signin_path %></p>
+  <% end %>
+</div>

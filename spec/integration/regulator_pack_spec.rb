@@ -55,6 +55,13 @@ RSpec.describe 'Background regulator pack with 48-hour signed link',
       )
     end
 
+    it 'uses the secure site URL for the request in the correspondence' do
+      allow(AlaveteliConfiguration).to receive(:force_ssl).and_return(true)
+      text = zip_entries_from_token(pack.build!).fetch('correspondence.txt')
+      path = show_request_path(info_request.url_title)
+      expect(text).to include("https://#{AlaveteliConfiguration.domain}#{path}")
+    end
+
     it 'rebuilds a purged partial after another builder recreates the directory' do
       admin = FactoryBot.create(:admin_user)
       second = nil
@@ -279,6 +286,8 @@ RSpec.describe 'Background regulator pack with 48-hour signed link',
     mail = ActionMailer::Base.deliveries.last
     expect(mail).to be_present
     expect(mail.to).to eq([requester.email])
+    expect(mail.subject).to eq('Your download is ready')
+    expect(mail.body.decoded).to include(signin_path, '48 hours')
     token = last_emailed_token
     expect(token).to be_present
 
@@ -558,16 +567,24 @@ RSpec.describe 'Background regulator pack with 48-hour signed link',
     expect(File.exist?(zip_path)).to be(true)
 
     get download_regulator_pack_path(token: token)
-    expect(response).to be_redirect
+    expect(response).to redirect_to(signin_path)
+    expect(response.headers['X-Robots-Tag']).to include('noindex')
+    follow_redirect!
+    expect(response.body).to include('open the download link')
+    expect(response.body).not_to include(token)
 
     sign_in(other_user)
     get download_regulator_pack_path(token: token)
     expect(response).to have_http_status(:gone)
+    expect(response.body).not_to include(info_request.title)
+    expect(response.body).not_to include(token)
 
     travel 49.hours do
       sign_in(requester)
       get download_regulator_pack_path(token: token)
       expect(response).to have_http_status(:gone)
+      expect(response.body).to include('48 hours', 'Download all')
+      expect(response.body).to include(alaveteli_pro_info_requests_path)
 
       removed = RegulatorPack.purge_expired!
       expect(removed).to eq(1)

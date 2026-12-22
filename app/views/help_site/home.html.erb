@@ -1,7 +1,11 @@
 <% @title = _('Help') %>
+<% deadline = help_content.answers.values.find { |answer| answer.extra == 'date-tool' } %>
+<% refusal = HelpSite.refusal_result %>
 <%= tag.div class: 'help-site', data: {
       controller: 'help-find',
       help_find_index_value: help_search_path,
+      help_find_refusal_value: refusal,
+      help_find_citation_value: HelpSite::REFUSAL_QUERY.source,
       help_find_contact_value: help_contact_path,
       help_find_none_value: _('No matching answers for'),
       help_find_try_value: _('Try different words or'),
@@ -23,6 +27,13 @@
     <%= help_after_band %>
     <div id="help-found" aria-live="polite" data-help-find-target="found"></div>
     <div id="help-browse" data-help-find-target="browse">
+      <% if refusal || deadline || help_content.glossary.any? %>
+        <nav class="help-tools" aria-label="<%= _('Help tools') %>">
+          <%= link_to refusal[:question], refusal[:url] if refusal %>
+          <%= link_to _('Reply deadlines'), deadline.path if deadline %>
+          <%= link_to _('FOI glossary'), '/help/words' if help_content.glossary.any? %>
+        </nav>
+      <% end %>
       <% help_content.groups.each do |group| %>
         <section class="help-group">
           <h2><%= group[:title] %></h2>

@@ -1,0 +1,6 @@
+<p class="public-request">
+  <%= topic_public_notice %>
+  <%= link_to url, class: 'public-request__link topic-out', data: { ask: true } do %>
+    <%= _('Ask on {{other_site_name}}', other_site_name: Topics::OtherSite.name) %><span class="visually-hidden"> <%= _('(another site)') %><% if about %>: <%= about %><% end %></span>
+  <% end %>
+</p>

@@ -2,22 +2,20 @@
 
 <%= foi_error_messages_for :change_request %>
 
-<%= form_for(@change_request, :url => change_request_path)  do |f| %>
-  <% if not @user %>
+<%= form_for(@change_request, url: change_request_path) do |f| %>
+  <% unless @user %>
     <p>
-      <label class="form_label" for="user_name">
-        <%= _("Your name:") %>
-      </label>
-      <%= f.text_field :user_name %>
-      <%= _('(or <a href="{{url}}">sign in</a>)',
-            :url => signin_path(:r => request.fullpath)) %>
+      <span class="name-with-signin">
+        <%= f.label :user_name, _('Your name'), class: 'form_label' %>
+        <% body = @change_request.public_body %>
+        <% back = body ? new_change_request_body_path(body.url_name) : new_change_request_path %>
+        <%= link_to _('Sign in'), signin_path(r: back) %>
+      </span>
+      <%= f.text_field :user_name, autocomplete: 'name', **field_errors(@change_request, :user_name) %>
     </p>
-
     <p>
-      <label class="form_label" for="user_email">
-        <%= _("Your email:") %>
-      </label>
-      <%= f.text_field :user_email %>
+      <%= f.label :user_email, _('Your email'), class: 'form_label' %>
+      <%= f.email_field :user_email, autocomplete: 'email', **field_errors(@change_request, :user_email) %>
     </p>
   <% end %>
 
@@ -25,54 +23,38 @@
     <%= f.hidden_field :public_body_id %>
   <% else %>
     <p>
-      <label class="form_label" for="public_body_name">
-        <%= _("Authority:") %>
-      </label>
-      <%= f.text_field :public_body_name %>
+      <%= f.label :public_body_name, _('Authority name'), class: 'form_label' %>
+      <%= f.text_field :public_body_name, **field_errors(@change_request, :public_body_name) %>
     </p>
   <% end %>
 
   <p>
-    <label class="form_label" for="public_body_email">
-      <%= _("Authority email:") %>
-    </label>
-    <%= f.text_field :public_body_email %>
-    <div class="form_item_note">
-      <%= _("The contact email address for FOI requests to the authority.") %>
-    </div>
+    <%= f.label :public_body_email, _('FOI email address (optional)'), class: 'form_label' %>
+    <span class="form_item_note" id="authority-email-hint"><%= _('The address the authority uses for information requests.') %></span>
+    <%= f.email_field :public_body_email, **field_errors(@change_request, :public_body_email, 'authority-email-hint') %>
   </p>
 
   <p>
-    <label class="form_label" for="source_url">
-      <%= _("Source URL:") %>
-    </label>
-    <%= f.text_field :source_url %>
-    <div class="form_item_note">
-      <%= _("The URL where you found the email address. This field is " \
-            "optional, but it would help us a lot if you can provide a link " \
-            "to a specific page on the authority's website that gives this " \
-            "address, as it will make it much easier for us to check.") %>
-    </div>
+    <%= f.label :source_url, _('Where did you find this address? (optional)'), class: 'form_label' %>
+    <span class="form_item_note" id="source-url-hint"><%= _('A link to the page on the authority’s website helps us check the address.') %></span>
+    <%= f.text_field :source_url, inputmode: 'url', **field_errors(@change_request, :source_url, 'source-url-hint') %>
   </p>
 
   <p>
-    <label class="form_label" for="notes">
-      <%= _("Notes:") %>
-    </label>
-    <%= f.text_area :notes, :rows => 10, :cols => 60 %>
+    <%= f.label :notes, _('Notes (optional)'), class: 'form_label' %>
+    <%= f.text_area :notes, rows: 6, cols: 60 %>
   </p>
 
   <% if @turnstile_required %>
     <%= turnstile_box('change_request') %>
   <% end %>
 
-  <p style="display:none;">
-    <%= label_tag 'public_body_change_request[comment]', _('Do not fill in this field') %>
-    <%= text_field_tag 'public_body_change_request[comment]' %>
+  <p hidden>
+    <%= f.label :comment, _('Do not fill in this field') %>
+    <%= text_field_tag 'public_body_change_request[comment]', nil, tabindex: -1, autocomplete: 'off' %>
   </p>
 
   <div class="form_button">
-    <%= submit_tag _("Submit request") %>
+    <%= submit_tag _('Send suggestion') %>
   </div>
-
 <% end %>

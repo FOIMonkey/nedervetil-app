@@ -29,6 +29,11 @@ RSpec.describe 'Maintenance tasks' do
       to output("{\"ico_decisions\":3}\n").to_stdout
   end
 
+  it 'writes the sitemap file' do
+    expect(PublicSitemap).to receive(:write!)
+    run('sitemap:generate')
+  end
+
   it 'logs overdue events before very overdue events' do
     expect(InfoRequest).to receive(:log_overdue_events).ordered
     expect(InfoRequest).to receive(:log_very_overdue_events).ordered

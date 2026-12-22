@@ -11,18 +11,21 @@
   </span>
   <div class="document-result__body">
     <h3 class="document-result__title"><%= link_to document_display_title(first), request_journey_link_path(disclosure_document_path(first), public_body: first.authority) %></h3>
-    <p class="document-result__meta">
+    <div class="document-result__meta release-meta">
       <% if first.released_on %><span><%= _('Released {{date}}', date: document_short_date(first.released_on)) %></span><% end %>
       <% if extents.size == 1 && extents.first && extents.first != 'Table' %><span><%= _('{{extent}} each', extent: extents.first) %></span><% end %>
       <% if result_kind_shown?(first, released: first.released_on) %><span class="document-result__kind"><%= first.kind_label %></span><% end %>
       <span><%= _('{{count}} authorities', count: documents.size) %></span>
-    </p>
+    </div>
     <% if first.description.present? && documents.map(&:description).uniq.size == 1 %>
       <p class="document-result__description"><%= first.description.truncate(220) %></p>
     <% end %>
     <ul class="document-result__bodies" aria-label="<%= _('From each authority') %>">
       <% documents.each do |document| %>
-        <li><%= link_to document.authority&.name || document.title, request_journey_link_path(disclosure_document_path(document), public_body: document.authority) %></li>
+        <li>
+          <%= link_to document.authority&.name || document.title, request_journey_link_path(disclosure_document_path(document), public_body: document.authority) %>
+          <%= render 'authority_groups/shared/report_button', document: document %>
+        </li>
       <% end %>
     </ul>
   </div>

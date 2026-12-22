@@ -98,7 +98,7 @@ class PendingRequestDraft < ApplicationRecord
 
       data = JSON.parse(record.payload).slice('title', 'body', 'public_body_id')
       data['public_body_id'] =
-        nil unless PublicBody.exists?(id: data['public_body_id'])
+        nil unless PublicBody.visible.exists?(id: data['public_body_id'])
       draft = user.draft_info_requests.new(data)
       # Retain an incomplete letter for editing; sending performs validation.
       draft.save!(validate: false)

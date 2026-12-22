@@ -3,15 +3,19 @@
 # after their Info Requests are marked as refused/rejected.
 #
 class RefusalAdviceController < ApplicationController
+  rate_limit to: 30, within: 10.minutes, only: :create, name: 'refusal-advice'
   before_action :authenticate
 
   def create
-    log_event
-
-    internal_redirect_to ||
-      help_page_redirect ||
-      external_redirect  ||
-      redirection_error
+    # Guard against stale submissions referencing removed options.
+    if action && valid_suggestions? &&
+       (internal_redirect_to || help_page_redirect || external_redirect)
+      log_event
+    else
+      show_advice_link
+    end
+  rescue ActionController::ParameterMissing
+    show_advice_link
   end
 
   private
@@ -58,21 +62,20 @@ class RefusalAdviceController < ApplicationController
     redirect_to(external, allow_other_host: true) if external
   end
 
-  def redirection_error
-    type, url = *action.target.first
-    raise(
-      RefusalAdvice::Action::RedirectionError,
-      "Can't redirect to {:#{type}=>#{url.inspect}}"
-    )
+  def show_advice_link
+    render :invalid_choice, status: :unprocessable_content
   end
 
   def action
-    @action ||= (
-      id = refusal_advice_params.fetch(:id)
-      RefusalAdvice.default(info_request).actions.
-        find { |action| action.id == id } ||
-        raise(RefusalAdvice::UnknownAction, "Can't find action #{id}")
-    )
+    @action ||= begin
+      id = refusal_advice_params.require(:id)
+      RefusalAdvice.default(info_request).actions.find { |item| item.id == id }
+    end
+  end
+
+  def valid_suggestions?
+    groups = refusal_advice_params.fetch(:actions, {})
+    groups.values.all?(ActionController::Parameters)
   end
 
   def info_request
@@ -86,12 +89,14 @@ class RefusalAdviceController < ApplicationController
   end
 
   def refusal_advice_params
-    params.require('refusal_advice').permit(:id, questions: {}, actions: {})
+    @refusal_advice_params ||= params.expect(
+      refusal_advice: [:id, { questions: {}, actions: {} }]
+    )
   end
 
   def parsed_refusal_advice_params
     refusal_advice_params.merge(
-      actions: refusal_advice_params.fetch(:actions).
+      actions: refusal_advice_params.fetch(:actions, {}).
         each_pair do |_, suggestions|
           suggestions.transform_values! { |v| v == 'true' }
         end

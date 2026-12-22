@@ -85,7 +85,7 @@
       <section class="request-section pile-section" id="pile-<%= name %>" aria-labelledby="pile-<%= name %>-title" data-pile="<%= name %>">
         <h2 id="pile-<%= name %>-title"><%= _(Deadlines::Piles::NAMES.fetch(name)) %></h2>
         <ul class="pile">
-          <%= render partial: 'deadlines/pile_row', collection: rows, as: :row, locals: { fmt: fmt } %>
+          <%= render partial: 'deadlines/pile_row', collection: rows, as: :row, locals: { fmt: fmt, return_to: (pile == :overdue ? 'late' : 'home') } %>
         </ul>
       </section>
     <% end %>

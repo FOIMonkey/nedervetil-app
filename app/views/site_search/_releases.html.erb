@@ -1,11 +1,11 @@
+<p class="group-page__source"><%= _('These links open on public bodies’ own websites.') %></p>
 <ul class="site-search__list">
   <% group.items.each do |release| %>
     <li class="site-search__item">
-      <%= link_to release.url, rel: 'nofollow noopener noreferrer', class: 'site-search__title' do %><%= search.releases_search.highlighted_title(release) %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
-      <span class="site-search__from">
-        <%= release.public_body.name %><%= MetaLine::GAP %><%= disclosure_log_date(release) %><%= MetaLine::GAP %>
-        <% if search.releases_search.keyword_match?(release) %><%= _('Keyword match') %><%= MetaLine::GAP %><% end %><%= render 'authority_groups/shared/report_button', release: release %>
-      </span>
+      <%= link_to release.url, rel: 'nofollow noopener noreferrer', class: 'site-search__title topic-out' do %><%= search.releases_search.highlighted_title(release) %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
+      <%= render 'authority_groups/shared/release_meta', release: release,
+                 wrapper: 'site-search__from', show_authority: true,
+                 keyword_match: search.releases_search.keyword_match?(release) %>
     </li>
   <% end %>
 </ul>
@@ -13,6 +13,5 @@
   <p class="site-search__all"><%= link_to _('See all {{count}} releases', count: number_with_delimiter(group.total)), release_list_path(q: search.query) %></p>
 <% end %>
 <p class="group-page__source">
-  <%= _('From public authorities’ own disclosure logs.') %>
   <%= link_to _('Search and reporting'), external_releases_about_path %>
 </p>

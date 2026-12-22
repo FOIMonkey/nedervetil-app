@@ -144,6 +144,34 @@ RSpec.describe 'Disclosures visibility' do
     expect(response.body).to include(info_request.url_title)
   end
 
+  it 'closes saved links to a requester’s draft when its file is hidden' do
+    document = make_document
+    args = { url_title: info_request.url_title, message_id: message.id,
+             id: document }
+    urls = [disclosure_manage_document_path(document),
+            disclosure_edit_document_path(document),
+            publish_reply_read_path(**args),
+            publish_reply_redact_path(**args),
+            manage_attachment_current_path(attachment),
+            manage_attachment_page_path(attachment, page: 1)]
+    sign_in(owner)
+    urls.each do |url|
+      get url
+      expect(response).to have_http_status(:ok), url
+    end
+    attachment.update!(prominence: 'hidden', prominence_reason: 'Admin only')
+    urls.each do |url|
+      get url
+      expect(response).to have_http_status(:not_found), url
+    end
+    patch disclosure_manage_document_path(document),
+          params: { document: { title: 'Changed after hiding' } }
+    expect(response).to have_http_status(:not_found)
+    delete disclosure_manage_document_path(document), params: { confirm: '1' }
+    expect(response).to have_http_status(:not_found)
+    expect(document.reload.title).not_to eq('Changed after hiding')
+  end
+
   it 'keeps a document made by an admin from a hidden attachment out of ' \
      'the requester’s sight' do
     attachment.update!(prominence: 'hidden', prominence_reason: 'Admin only')

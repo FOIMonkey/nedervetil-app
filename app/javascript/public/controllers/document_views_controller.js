@@ -8,7 +8,10 @@ export default class extends Controller {
     const target = link.hash ? document.getElementById(link.hash.slice(1)) : null
     event.preventDefault()
     this.show(link.getAttribute("data-document-view"))
-    if (target) { target.scrollIntoView() }
+    if (target) {
+      target.focus({ preventScroll: true })
+      target.scrollIntoView()
+    }
   }
 
   show(view) {

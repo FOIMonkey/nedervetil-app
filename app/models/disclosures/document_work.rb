@@ -13,8 +13,12 @@ module Disclosures
     belongs_to :user
     encrypts :payload, :outcome
 
-    def self.enqueue!(kind, documents, user:, input: {})
-      sources = documents.to_h { |doc| [doc.id, SourceRevision.key(doc)] }
+    # seen: signed source keys from the review page (falls back to current
+    # state at enqueue).
+    def self.enqueue!(kind, documents, user:, input: {}, seen: nil)
+      sources = documents.to_h do |doc|
+        [doc.id, seen ? seen.fetch(doc.id) : SourceRevision.key(doc)]
+      end
       payload = JSON.generate(input)
       name_inputs = [Checks.names_of(user), user.email] if kind == 'name_check'
       key = Digest::SHA256.hexdigest(

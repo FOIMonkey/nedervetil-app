@@ -1,3 +1,17 @@
+# Public crawler discovery endpoints (exact well-known paths only).
+get 'robots.txt', to: 'crawlers#robots', format: false
+get 'sitemap.xml', to: 'crawlers#sitemap', format: false
+get 'sitemap-:number.xml', to: 'crawlers#sitemap', format: false,
+                           constraints: { number: /[1-9]\d*/ },
+                           as: :numbered_sitemap
+
+get 'inbox/:kind/:id', to: 'inbox_links#show', as: :inbox_link,
+                       format: false,
+                       constraints: {
+                         kind: /replies|requests|batches|followups/,
+                         id: /[1-9]\d{0,18}/
+                       }
+
 get 'profile/ai_reading', to: 'incoming_attention/ai_reading#edit',
                           as: :profile_ai_reading
 post 'profile/ai_reading', to: 'incoming_attention/ai_reading#update'
@@ -76,6 +90,7 @@ scope 'admin', module: 'admin/authority_groups', as: 'admin' do
     member do
       post 'hide_release'
       post 'restore_release'
+      post 'record_restoration'
       post 'dismiss'
       post 'reply'
     end
@@ -193,6 +208,9 @@ scope 'documents', module: 'disclosures', as: 'disclosure' do
                        as: 'document_page',
                        constraints: { page: /\d+/ }
     get 'thumbnail', to: 'documents#thumbnail', as: 'document_thumbnail'
+    get 'previews/:page', to: 'documents#preview_strip',
+                          as: 'document_preview_strip',
+                          constraints: { page: /\d+/ }
     post 'publish', to: '/admin/disclosures/documents#publish',
                     as: 'publish_document'
     post 'withdraw', to: 'documents#withdraw', as: 'withdraw_document'

@@ -25,19 +25,19 @@ RSpec.describe "notification_mailer/overdue_notification" do
   it "does not add HTMLEntities to the request title" do
     assign(:info_request, request)
     render
-    expect(response).to match("your FOI request Request apostrophe's data")
+    expect(response).to match("your FOI request “Request apostrophe's data”")
   end
 
   it "does not add HTMLEntities to the public body name" do
     assign(:info_request, request)
     render
-    expect(response).to match("Apostrophe's have delayed")
-    expect(response).to match("send a message to Apostrophe's")
+    expect(response).to include("Has Apostrophe's answered")
+    expect(response).to include('send a reminder')
   end
 
   it "does not add HTMLEntities to the site name" do
     assign(:info_request, request)
     render
-    expect(response).to match("the l'Information team")
+    expect(response).to match("through l'Information")
   end
 end

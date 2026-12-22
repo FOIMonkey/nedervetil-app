@@ -19,6 +19,10 @@
         </section>
       <% end %>
       <% if @items %><%= render 'authority_groups/groups/pager', items: @items %><% end %>
+      <p class="members__more">
+        <%= link_to _('Search all authorities'), request_journey_destination('authorities') %>
+        <%= link_to _('Public body missing?'), request_journey_link_path(help_requesting_path(anchor: 'missing_body')) %>
+      </p>
     </div>
     <aside class="group-page__side">
       <% if (map = AuthorityGroups::Map.for_group(group.bodies)) %>
@@ -43,8 +47,8 @@
           </section>
         <% end %>
         <section aria-labelledby="stats-table">
-          <h2 id="stats-table"><%= _('Every authority, {{year}}', year: year) %></h2>
-          <table class="foi-table">
+          <h2 id="stats-table"><%= _('Authorities with figures, {{year}}', year: year) %></h2>
+          <table class="foi-table" aria-labelledby="stats-table">
             <thead><tr><th scope="col"><%= _('Authority') %></th><th scope="col"><%= _('Requests') %></th><th scope="col"><%= _('On time') %></th><th scope="col"><%= _('Got some or all') %></th></tr></thead>
             <tbody>
               <% records.sort_by { |id, record| [-(record.on_time || -1), names[id].name] }.each do |id, record| %>

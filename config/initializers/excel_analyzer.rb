@@ -10,6 +10,14 @@ ExcelAnalyzer.on_hidden_metadata = ->(blob, metadata) do
   FoiAttachment::SpreadsheetHold.new(blob, metadata).run
 end
 
+embedded_results = ->(read) do
+  results = ExcelAnalyzer::Metadata.embedded_results(read.value('embedded_excel'))
+  read.each_embedded_xls do |_part, xls_bytes|
+    results << ExcelAnalyzer::XlsAnalyzer.probe_bytes(xls_bytes)
+  end
+  results
+end
+
 # Read where the app reads Office files (OfficePackage::Isolated).
 # ExcelMetadata streams worksheets and shared strings directly through
 # OfficePackage::Archive + SAX, enforcing Archive's zip limits (MAX_ENTRIES,
@@ -23,13 +31,7 @@ ExcelAnalyzer.metadata_reader = ->(path) do
   OfficePackage::Isolated.read(%w[excel embedded_excel],
                                path: path) do |read|
     counts = read.value('excel')
-    embedded = read.value('embedded_excel')
-    extra = embedded[:spreadsheets].map { |item| item[:counts] } +
-            embedded[:errors].map { |item| { error: item[:error] } }
-    read.each_embedded_xls do |_part, xls_bytes|
-      extra << ExcelAnalyzer::XlsAnalyzer.probe_bytes(xls_bytes)
-    end
-    ExcelAnalyzer.combine_with_base(counts, extra)
+    ExcelAnalyzer.combine_with_base(counts, embedded_results.call(read))
   end
 end
 
@@ -47,13 +49,7 @@ ExcelAnalyzer.embedded_reader = ->(path) do
         nil
       end
     end
-    embedded = read.value('embedded_excel')
-    results.concat(embedded[:spreadsheets].map { |item| item[:counts] })
-    results.concat(embedded[:errors].map { |item| { error: item[:error] } })
-    read.each_embedded_xls do |_part, xls_bytes|
-      results << ExcelAnalyzer::XlsAnalyzer.probe_bytes(xls_bytes)
-    end
-    results
+    results.concat(embedded_results.call(read))
   end
 end
 

@@ -32,6 +32,8 @@ RSpec.describe 'Topic pages' do
           expect(response).
             to have_http_status(:ok), [each.slug, nation, entry.slug].inspect
           expect(page.at('#content h1').text).to eq(entry.question.text)
+          expect(page.at('title').text.squish).
+            to start_with("#{entry.question.text} · #{Topics::Topic::NATIONS.fetch(nation)}")
         end
       end
     end
@@ -58,6 +60,26 @@ RSpec.describe 'Topic pages' do
             ["/topics/#{topic.slug}/who-holds-it"])
     expect(page.at('.topic-sorted__ask a:last-child').text).
       to eq('Something not listed')
+  end
+
+  it 'lists the other questions once and identifies this page' do
+    entry = guide.entries.first
+    get topic_question_path(topic.slug, entry.slug)
+    expect(page.at('.topic-toc [aria-current="page"]').text).
+      to eq(entry.question.text)
+    guide.entries.drop(1).each do |other|
+      href = topic_question_path(topic.slug, other.slug)
+      expect(hrefs('.topic-question a').count(href)).to eq(1)
+    end
+  end
+
+  it 'carries the chosen nation into the document search, leaving the default broad' do
+    Topics::Topic::NATIONS.each_key do |nation|
+      get topic_holders_path(topic.slug, nation: nation)
+      url = URI.parse(page.at_css('a[href^="/documents?"]')['href'])
+      params = Rack::Utils.parse_query(url.query)
+      expect(params['group']).to eq(nation == 'england' ? nil : nation)
+    end
   end
 
   it 'leaves outside links to the question pages' do
@@ -171,9 +193,15 @@ RSpec.describe 'Topic pages' do
     expect(hrefs('.triage-replies--topics ~ .triage-replies a')).
       to eq(['/topics?step=own', '/topics?step=fix'])
     get topics_path(step: 'own')
-    expect(page.css('.triage-screen h2').text).
-      to eq('For your own records, go direct')
-    expect(page.at('.triage-screen__back a')['href']).to eq('/topics')
+    expect(page.at('#content h1').text).to eq('Records about you')
+    expect(page.at('.page-band__back a')['href']).to eq('/topics')
+    expect(page.at('title').text).to include('Records about you · England')
+
+    get topics_path(step: 'fix', nation: 'wales')
+    expect(page.at('#content h1').text).to eq('Report or challenge')
+    expect(page.at('.page-band__back a')['href']).to eq('/topics?nation=wales')
+    expect(page.at('title').text).to include('Report or challenge · Wales')
+    expect(page.css('h2.triage-screen__group')).not_to be_empty
   end
 
   it 'needs no script on any of these pages' do

@@ -32,6 +32,17 @@ class AlaveteliPro::InfoRequestBatchesController < AlaveteliPro::BaseController
 
   def create
     @draft_info_request_batch = load_draft
+    unless RequestJourney::BatchReview.valid?(@draft_info_request_batch,
+                                              params[:review_token])
+      return redirect_to(
+        preview_new_alaveteli_pro_info_request_batch_path(
+          draft_id: @draft_info_request_batch.id
+        ),
+        notice: _('Your request changed after you checked it. Check it ' \
+                  'again before sending.')
+      )
+    end
+
     load_data_from_draft(@draft_info_request_batch)
     if all_models_valid?
       @info_request_batch.save!

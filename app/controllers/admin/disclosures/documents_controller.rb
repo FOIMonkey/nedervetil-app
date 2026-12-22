@@ -33,8 +33,18 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
 
   def publish
     require_ability(:publish_document)
-    work = ::Disclosures::DocumentWork.enqueue!('admin_publish', [@document],
-                                               user: current_user)
+    seen = ::Disclosures::Seen.check([@document], params[:seen])
+    unless seen.current?
+      return redirect_with(disclosure_manage_document_path(@document),
+                           error: ::Disclosures::Seen.admin_message(seen,
+                                                                    @document))
+    end
+
+    work = ::Disclosures::DocumentWork.enqueue!(
+      'admin_publish', [@document],
+      user: current_user, seen: seen.sources,
+      input: { seen_event: seen.event_id(@document) }
+    )
     redirect_to work_path(work), status: :see_other
   rescue ::Disclosures::Error => e
     redirect_with(disclosure_manage_document_path(@document), error: e.message)
@@ -78,7 +88,10 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
 
   def prepare_draft_preview
     attachment = @document.foi_attachment
+    # Reading an unmasked draft can change the stored file and its timestamp.
+    mask_on_read = !attachment.masked? && !attachment.is_public?
     bytes = attachment.body.to_s
+    attachment.reload if mask_on_read
     format = ::Disclosures::Formats.for(attachment.content_type,
                                         attachment.filename,
                                         bytes)

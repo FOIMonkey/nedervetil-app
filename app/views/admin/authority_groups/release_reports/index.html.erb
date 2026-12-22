@@ -9,8 +9,8 @@
 
 <% if @urgent_count.positive? %>
   <div class="alert alert-error">
-    <strong><%= pluralize(@urgent_count, 'open report') %></strong> flagged as illegal or harmful content.
-    <%= link_to 'Show illegal/harmful', admin_external_release_reports_path(status: 'open', reason: 'illegal') %>
+    <strong><%= pluralize(@urgent_count, 'open report') %></strong> marked as urgent.
+    <%= link_to 'Show urgent reports', admin_external_release_reports_path(status: 'open', reason: 'illegal') %>
   </div>
 <% end %>
 

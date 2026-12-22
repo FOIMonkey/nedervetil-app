@@ -4,11 +4,11 @@
 <% check_path = publish_reply_check_path(**args) %>
 <% file_format = @attachment ? Disclosures::Formats.declared(@attachment.content_type, @attachment.filename) : document.format %>
 <% admin_only_reason = if @attachment&.black_masked? || @attachment&.manual_black_mask?
-                         _('An admin has already redacted this file, so only an admin can make further changes. Tell them what else needs to be hidden.')
+                         _('An admin has already redacted this file. Only an admin can make further changes.')
                        elsif file_format.in?(%w[csv spreadsheet])
-                         _('Spreadsheets and CSV files can’t be edited here. Tell an admin what needs to be hidden.')
+                         _('Spreadsheets and CSV files can’t be edited here.')
                        else
-                         _('This type of file can’t be edited here. Tell an admin what needs to be hidden.')
+                         _('This type of file can’t be edited here.')
                        end %>
 <div class="publish-page">
   <% if @documents.size > 1 %>
@@ -41,11 +41,11 @@
                      class: 'publish-editor publish-editor--text',
                      id: 'publish-redaction',
                      data: { controller: 'text-redaction', text_redaction: 'document-text' } do %>
-          <p class="publish-lede"><%= _('Select anything that should go, then choose Hide: it becomes [redacted]. Change nothing else.') %></p>
+          <p class="publish-lede"><%= _('Choose Redact to replace the selected text with [redacted]. Leave the rest unchanged.') %></p>
           <%= hidden_field_tag :kind, 'text_edit', id: nil %>
           <div class="publish-tools" role="toolbar" aria-label="<%= _('Tools') %>">
             <button type="button" class="publish-tool" aria-pressed="true" data-redact-selection="document-text" title="<%= _('Replace the selected text with [redacted]') %>">
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M10 5v11" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><%= _('Hide') %>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5h12M10 5v11" stroke="currentColor" stroke-width="2.5" fill="none"/></svg><%= _('Redact') %>
             </button>
             <button type="button" class="publish-tool" data-undo-text="document-text">
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5L3 9l4 4M3.5 9H12a4.5 4.5 0 0 1 0 9H9" stroke="currentColor" stroke-width="2.2" fill="none"/></svg><%= _('Undo') %>
@@ -65,11 +65,7 @@
         <div class="publish-finish" id="publish-finish">
           <p class="publish-side__next" data-redaction-none><%= link_to _('Done'), check_path, class: 'publish-answer publish-answer--primary' %></p>
           <div class="publish-save" data-redaction-pending>
-            <button type="submit" form="publish-redaction" class="publish-answer publish-answer--primary publish-save__go" data-disable-with="<%= _('Saving…') %>"><%= _('Save redactions') %></button>
-            <p class="publish-note-field">
-              <label for="text-reason"><%= _('Note (optional)') %></label>
-              <input type="text" id="text-reason" name="reason" form="publish-redaction" maxlength="500">
-            </p>
+            <%= render partial: 'disclosures/publishing/save_and_share', locals: { field_id: 'text-reason' } %>
           </div>
         </div>
         <%= link_to _('Back'), check_path, class: 'publish-back-link' %>
@@ -81,7 +77,7 @@
         <section class="publish-doc" aria-labelledby="doc-<%= document.public_id %>">
           <div class="publish-doc__text">
             <h2 class="publish-doc__name" id="doc-<%= document.public_id %>"><%= publish_file_name(document) %></h2>
-            <p class="publish-doc__line"><%= _('Convert this Word document to a PDF so you can draw redaction boxes over anything to hide. Saving replaces the file with the redacted PDF.') %></p>
+            <p class="publish-doc__line"><%= _('Convert this Word document to a PDF to mark redactions. Saving replaces the file with the redacted PDF.') %></p>
             <%= form_tag publish_reply_redact_path(**args, id: document) do %>
               <%= hidden_field_tag :kind, 'office_pdf', id: nil %>
               <button type="submit" class="publish-answer publish-answer--primary" data-disable-with="<%= _('Converting…') %>"><%= _('Convert to PDF to draw boxes') %></button>
@@ -92,7 +88,7 @@
       <aside class="publish-side publish-answers">
         <% if can?(:manage_document, document) %>
           <details class="publish-ask-fold" open>
-            <summary><%= _('Ask admin instead') %></summary>
+            <summary><%= _('Ask an admin instead') %></summary>
             <%= render partial: 'disclosures/publishing/ask_admin_form', locals: { args: args, document: document, field_id: 'hide-note-word', form_class: nil } %>
           </details>
         <% end %>
@@ -112,8 +108,8 @@
                      class: 'redaction-editor publish-editor',
                      id: 'publish-redaction',
                      data: { controller: 'box-editor', redaction_editor: true, box_list: 'publish-new-boxes' } do %>
-          <p class="publish-lede"><%= _('Draw a box over anything that should go.') %></p>
-          <a href="#publish-finish" class="publish-skip" data-skip-finish data-pending="<%= _('Skip to Save redactions') %>" data-none="<%= _('Skip to Done') %>"><%= _('Skip to Done') %></a>
+          <p class="publish-lede"><%= _('Draw a box over the information you want to redact.') %></p>
+          <a href="#publish-finish" class="publish-skip" data-skip-finish data-pending="<%= _('Skip to Save and share') %>" data-none="<%= _('Skip to Done') %>"><%= _('Skip to Done') %></a>
           <details class="publish-help" id="redaction-help">
             <summary><%= _('How to draw boxes') %></summary>
             <ul>
@@ -158,19 +154,15 @@
         <div class="publish-finish" id="publish-finish">
           <p class="publish-side__next" data-redaction-none><%= link_to _('Done'), check_path, class: 'publish-answer publish-answer--primary' %></p>
           <div class="publish-save" data-redaction-pending hidden>
-            <button type="submit" form="publish-redaction" class="publish-answer publish-answer--primary publish-save__go" data-disable-with="<%= _('Saving…') %>"><%= _('Save redactions') %></button>
-            <p class="publish-note-field">
-              <label for="redaction-reason"><%= _('Note (optional)') %></label>
-              <input type="text" id="redaction-reason" name="reason" form="publish-redaction" maxlength="500">
-            </p>
+            <%= render partial: 'disclosures/publishing/save_and_share', locals: { field_id: 'redaction-reason' } %>
           </div>
         </div>
-        <h2 class="request-flow__side-title publish-side__title"><%= _('Hidden') %></h2>
+        <h2 class="request-flow__side-title publish-side__title"><%= _('Redactions') %></h2>
         <ul class="publish-list" id="publish-new-boxes"></ul>
         <p class="publish-side__none" data-redaction-none><%= _('Nothing yet.') %></p>
         <% if can?(:manage_document, document) %>
           <details class="publish-ask-fold">
-            <summary><%= _('Ask admin instead') %></summary>
+            <summary><%= _('Ask an admin instead') %></summary>
             <%= render partial: 'disclosures/publishing/ask_admin_form', locals: { args: args, document: document, field_id: 'hide-note-ask', form_class: nil } %>
           </details>
         <% end %>

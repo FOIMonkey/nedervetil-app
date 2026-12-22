@@ -14,7 +14,7 @@ RSpec.describe "notification_mailer/response_notification" do
   it "does not add HTMLEntities to the authority name" do
     info_request.public_body.update!(name: "Test's Authority")
     render_summary
-    expect(response).to include("Test's Authority replied.")
+    expect(response.scan("Test's Authority").size).to eq(1)
     expect(response).to include("Test's Authority · Replied")
   end
 

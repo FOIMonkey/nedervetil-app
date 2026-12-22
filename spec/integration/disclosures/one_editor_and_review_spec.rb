@@ -75,6 +75,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       expect(response).to have_http_status(:ok)
       expect(response.body).
         to include('An admin has already redacted this file')
+      expect(response.body).to include('search results and AI answers')
 
       post publish_reply_ask_admin_path(url_title: info_request.url_title,
                                         message_id: message.id, id: doc),
@@ -125,9 +126,10 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       pdf_doc = make_document(pdf_part)
 
       sign_in owner
-      path = publish_reply_hide_name_path(url_title: info_request.url_title,
-                                          message_id: message.id, id: text_doc)
-      submit_work path
+      args = { url_title: info_request.url_title, message_id: message.id }
+      get_check publish_reply_check_path(**args)
+      path = publish_reply_hide_name_path(**args, id: text_doc)
+      submit_work path, params: form_fields(path)
       expect(response).
         to redirect_to(publish_reply_published_path(
                          url_title: info_request.url_title,
@@ -139,9 +141,9 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       expect(text_doc.reload.state).to eq('published')
       expect(Disclosures::ReviewSubmission.pending?(text_doc)).to be(false)
 
-      path = publish_reply_hide_name_path(url_title: info_request.url_title,
-                                          message_id: message.id, id: pdf_doc)
-      submit_work path
+      get_check publish_reply_check_path(**args)
+      path = publish_reply_hide_name_path(**args, id: pdf_doc)
+      submit_work path, params: form_fields(path)
       expect(pdf_part.reload.prominence).to eq('public')
       expect(pdf_doc.reload.state).to eq('published')
       expect(Disclosures::ReviewSubmission.pending?(pdf_doc)).to be(false)
@@ -158,7 +160,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
         sign_in owner
         path = publish_reply_hide_name_path(url_title: info_request.url_title,
                                             message_id: message.id, id: doc)
-        submit_work path
+        submit_work path, params: seen_params(doc)
       end
 
       expect(response).
@@ -279,7 +281,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
         get_check(URI(response.location).path)
         expect(response).to have_http_status(:ok)
         expect(response.body).not_to include('Nothing from this reply')
-        expect(response.body).to include('Yes, hide something', 'No, share it')
+        expect(response.body).to include('Redact information', 'Share document')
 
         submit_work publish_reply_redact_path(url_title: info_request.url_title,
                                               message_id: message.id, id: doc),
@@ -308,7 +310,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
         submit_work publish_reply_check_path(url_title: info_request.url_title,
                                              message_id: message.id),
-             params: { documents: [doc.public_id] }
+             params: { documents: [doc.public_id] }.merge(seen_params(doc))
         expect(part.reload.prominence).to eq('public')
         expect(doc.reload.state).to eq('published')
       end
@@ -384,7 +386,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
         submit_work publish_reply_check_path(url_title: info_request.url_title,
                                              message_id: message.id),
-             params: { documents: [doc.public_id] }
+             params: { documents: [doc.public_id] }.merge(seen_params(doc))
         expect(part.reload.prominence).to eq('public')
         expect(doc.reload.state).to eq('published')
         expect(Disclosures::ReviewSubmission.pending?(doc)).to be(false)
@@ -410,7 +412,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
 
         submit_work publish_reply_check_path(url_title: info_request.url_title,
                                              message_id: message.id),
-             params: { documents: [doc.public_id] }
+             params: { documents: [doc.public_id] }.merge(seen_params(doc))
         expect(part.reload.prominence).to eq('requester_only')
         expect(doc.reload.state).to eq('draft')
         expect(Disclosures::ReviewSubmission.pending?(doc)).to be(true)
@@ -465,7 +467,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       end
     end
 
-    it 'shows Hide my name and share on the check screen without persisting pages' do
+    it 'offers to redact my name and share without persisting pages' do
       pdf = DocumentFixtures.text_pdf(
         title: 'Decision',
         paragraphs: ['Dear Rowan Requester, your request is granted.']
@@ -483,7 +485,24 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       get_check publish_reply_check_path(url_title: info_request.url_title,
                                          message_id: message.id)
       expect(response).to have_http_status(:ok)
-      expect(response.body).to include('Hide my name and share')
+      expect(response.body).to include('Redact my name and share')
+      html = Nokogiri::HTML(response.body)
+      notice = html.css('#publish-visibility')
+      expect(notice.size).to eq(1)
+      expect(notice.text).to eq(
+        'Shared documents are public and may appear in search results ' \
+        'and AI answers.'
+      )
+      expect(html.text).not_to include('Check for other people’s names')
+      expect(html.css('.publish-privacy summary').text).
+        to eq('What stays private?')
+      expect(html.css('#publish-visibility + .publish-check').size).to eq(1)
+      buttons = html.css('.publish-check button[type="submit"]')
+      expect(buttons.map { _1['aria-describedby'].split }).
+        to all(include('publish-visibility'))
+      expect(html.css('.publish-doc__action button').map do |button|
+        button['aria-describedby'].split.first
+      end).to match_array([text_doc, pdf_doc].map { "doc-#{_1.public_id}" })
       expect(response.body).to include(
         publish_reply_hide_name_path(url_title: info_request.url_title,
                                      message_id: message.id, id: text_doc)
@@ -615,7 +634,8 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       expect(response).
         to redirect_to(publish_reply_redact_path(**args, id: csv_doc))
 
-      submit_work publish_reply_hide_name_path(**args, id: csv_doc)
+      submit_work publish_reply_hide_name_path(**args, id: csv_doc),
+                  params: seen_params(csv_doc)
       expect(response).to redirect_to(publish_reply_check_path(**args))
       expect(csv_part.reload.body).to include('Rowan Requester')
 
@@ -727,7 +747,7 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
   end
 
   describe 'Blue rule protection on NameMask and requester email edits' do
-    it 'preserves a longer Blue phrase on Hide my name and never mutates on failure' do
+    it 'keeps a longer Blue phrase during name redaction and leaves a failed file intact' do
       FactoryBot.create(:censor_rule, :blue,
                         censorable: info_request,
                         text: 'Rowan Requester, 12 High St',
@@ -749,14 +769,16 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       args = { url_title: info_request.url_title, message_id: message.id }
 
       sign_in owner
-      submit_work publish_reply_hide_name_path(**args, id: main_doc)
+      submit_work publish_reply_hide_name_path(**args, id: main_doc),
+                  params: seen_params(main_doc)
       expect(response).to redirect_to(publish_reply_published_path(**args))
       expect(main_part.reload.prominence).to eq('public')
       expect(main_part.body).to include('[blue]')
       expect(main_part.body).not_to include('Rowan Requester')
       expect(main_part.body).not_to include('12 High St')
 
-      submit_work publish_reply_hide_name_path(**args, id: pdf_doc)
+      submit_work publish_reply_hide_name_path(**args, id: pdf_doc),
+                  params: seen_params(pdf_doc)
       expect(response).to redirect_to(publish_reply_published_path(**args))
       expect(pdf_part.reload.prominence).to eq('public')
       pdf_text = pdf_doc.reload.pages.pluck(:text).join("\n")

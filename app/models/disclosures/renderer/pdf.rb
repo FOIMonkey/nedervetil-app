@@ -35,15 +35,23 @@ module Disclosures
                     index_by(&:number)
                 end
         @flags = flags(path, total) unless raster?
-        (1..shown).each do |number|
-          render_page(path, number, dir, texts, sizes[number - 1])
-        end
+        render_pages(path, dir, shown, sizes, texts)
       rescue AttachmentManagement::Unsupported => e
         raise unless e.reason == :too_large
 
         outcome.notes['no_preview'] = 'too_large'
         outcome.findings << 'This PDF is too long to show or check here ' \
                             '(over 500 pages).'
+      end
+
+      def render_pages(path, dir, shown, sizes, texts)
+        (1..shown).each_slice(PreviewStrip::PAGES) do |numbers|
+          paths = numbers.map do |number|
+            render_page(path, number, dir, texts, sizes[number - 1])
+          end
+          # Reader eagerly loads pages 1-2; build strips for 3+ page documents.
+          add_preview_strip(numbers.first, paths) if shown > 2
+        end
       end
 
       def render_page(path, number, dir, texts, size)
@@ -53,6 +61,23 @@ module Disclosures
         text, source = page_text(texts[number], path, number, dir)
         add_image_page(number, "Page #{number}", png, text, source)
         thumbnail(png, dir) if number == 1
+        png
+      end
+
+      # Attach each strip to its group's first page so publication and purging
+      # stay atomic.
+      def add_preview_strip(first, paths)
+        return if @skip_previews
+
+        bytes = PreviewStrip.render(job, first, paths)
+        blob = outcome.staging.upload(bytes, filename: "preview-#{first}.png",
+                                             content_type: 'image/png')
+        page = outcome.pages.fetch(first - 1)
+        outcome.pages[first - 1] = page.with(preview_strip: blob)
+        (outcome.notes['preview_strips'] ||= []) << [first, paths.size]
+      rescue AttachmentManagement::Command::Failed => e
+        Rails.logger.warn("reader_preview_failed page=#{first} #{e.class}")
+        @skip_previews = true
       end
 
       def page_text(found, path, number, dir)

@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
-require 'excel_analyzer/metadata'
+require 'tempfile'
 
 module ExcelAnalyzer
   ##
   # Probe an Excel (.xlsx) IO object and return metadata with information about
   # the file.
   module Probe
+    extend self
+
     ZERO_COUNTS = {
       data_model: 0,
       external_links: 0,
@@ -46,19 +48,22 @@ module ExcelAnalyzer
       true
     end
 
-    # Combines per-spreadsheet results (from embedded workbooks or zip entries)
-    # into a single metadata hash. Only spreadsheets that themselves trip
-    # suspected_problem? contribute; any error takes precedence.
-    def combine_problems(results)
+    # Keep the outer workbook's own counts. Each embedded workbook or ZIP
+    # entry must trigger review on its own before its counts are added.
+    def combine_problems(results, base: nil)
       flagged = results.select { |item| suspected_problem?(item) }
-      return nil if flagged.empty?
+      return base if flagged.empty?
 
       errored = flagged.find { |item| item[:error] }
       return { error: errored[:error] } if errored
+      return base if base && base[:error]
 
+      flagged << base if base
       ZERO_COUNTS.each_with_object({}) do |(key, _zero), merged|
         merged[key] = flagged.sum { |item| item[key].to_i }
       end
     end
+
+    private_class_method :probe, :probe_bytes, :suspected_problem?
   end
 end

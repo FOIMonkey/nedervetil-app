@@ -21,13 +21,7 @@ module Disclosures
 
     # Withdrawn stays down for the requester, so the page doesn't offer it.
     def withdrawn
-      @withdrawn ||= Document.where(
-        incoming_message_id: documents.message.id,
-        info_request_id: documents.info_request.id
-      ).select do |document|
-        document.stage_in?(:erased, :erasing, :withdrawn, :taken_down) &&
-          documents.ability.can?(:manage_document, document)
-      end
+      documents.withdrawn
     end
 
     def title

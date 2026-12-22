@@ -154,6 +154,8 @@ module OfficePackage
       raise Refused, 'part_larger' if data.bytesize > size
 
       data
+    rescue Zip::EntrySizeError
+      raise Refused, 'part_larger'
     end
 
     def sizes!(entries)
@@ -207,6 +209,8 @@ module OfficePackage
           raise Refused, 'part_larger' if unpacked > size
         end
       end
+    rescue Zip::EntrySizeError
+      raise Refused, 'part_larger'
     end
   end
 end

@@ -1,13 +1,12 @@
 # Mailbox confirmation grants no authenticated session or request send.
 class Users::ConfirmationsController < Devise::ConfirmationsController
   include AuthenticationPages
+  include FormDelivery
   rate_limit to: 10, within: 15.minutes, only: [:create, :update],
              name: 'confirmation-ip'
   rate_limit to: 3, within: 15.minutes, only: :create,
              name: 'confirmation-email',
-             by: -> {
-               params.dig(:user, :email).to_s.strip.downcase
-             }
+             by: -> { form_email(:user) }
 
   def new
     render 'users/confirmations/resend'
@@ -56,14 +55,16 @@ class Users::ConfirmationsController < Devise::ConfirmationsController
   end
 
   def create
-    address = params.dig(:user, :email).to_s
-    account = User.not_closed.find_user_by_email(address)
+    address = form_email(:user)
+    account = User.not_closed.find_user_by_email(address) if address.present?
     if account && !account.confirmed?
       pending = PendingRequestDraft.for_browser(session)
       if pending&.intended_user_id == account.id
         account.draft_claim_for_confirmation = pending.transfer_token
       end
-      account.send_confirmation_while_pending
+      deliver_form_mail(:confirmation) do
+        account.send_confirmation_while_pending
+      end
     end
     render 'users/confirmations/check_email'
   end

@@ -11,14 +11,16 @@
   <h1 class="page-band__title"><%= body.name %></h1>
   <% if about %><p class="page-band__summary"><%= about %></p><% end %>
   <% ask = body.is_requestable? %>
-  <% if ask || body.calculated_home_page %>
+  <% no_address = !ask && body.not_requestable_reason == 'bad_contact' %>
+  <% alternative = Topics::OtherSite.url(body.name) if no_address %>
+  <% if ask || alternative || body.calculated_home_page %>
     <div class="page-band__actions">
       <% if ask && (current_user || !ReadOnly.feature?(:signups)) %>
         <%= link_to make_request_path(body), class: 'page-band__button' do %><%= _('Make request<span class="visually-hidden"> to {{public_body_name}}</span>', public_body_name: body.name) %><% end %>
-      <% elsif ask %>
+      <% elsif ask || alternative %>
         <%= render partial: 'topics/topics/ask_elsewhere',
-                   locals: { url: Topics::OtherSite.url(body.name), label: _('Make request'),
-                             about: body.name, summary_class: 'page-band__button' } %>
+                   locals: { url: alternative || Topics::OtherSite.url(body.name), about: body.name,
+                             no_address: no_address, summary_class: 'page-band__button' } %>
       <% end %>
       <% if body.calculated_home_page %><%= link_to body.calculated_home_page, class: 'page-band__button page-band__button--ghost' do %><%= _('Visit website') %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %><% end %>
     </div>

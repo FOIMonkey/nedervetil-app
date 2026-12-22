@@ -1,5 +1,6 @@
 <%= form_tag publish_reply_ask_admin_path(**args, id: document), class: ['publish-answers__form', 'publish-ask-admin', local_assigns[:form_class]].compact.join(' ') do %>
-  <label for="<%= field_id %>"><%= _('What needs to be hidden?') %></label>
+  <label for="<%= field_id %>"><%= _('What should we redact?') %></label>
   <textarea id="<%= field_id %>" name="note" rows="4" maxlength="500" required></textarea>
-  <button type="submit" class="publish-answer publish-answer--primary" data-disable-with="<%= _('Asking…') %>"><%= _('Ask admin to hide it') %></button>
+  <%= document_sharing_notice(id: "#{field_id}-visibility") %>
+  <button type="submit" class="publish-answer publish-answer--primary" aria-describedby="<%= field_id %>-visibility" data-disable-with="<%= _('Asking…') %>"><%= _('Ask an admin to redact it') %></button>
 <% end %>

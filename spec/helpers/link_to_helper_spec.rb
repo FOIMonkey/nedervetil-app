@@ -72,17 +72,17 @@ RSpec.describe LinkToHelper do
     let(:info_request) { incoming_message.info_request }
 
     def expected_url
-      signin_url(r: incoming_message_url(incoming_message, cachebust: true))
+      inbox_link_url('replies', incoming_message.id)
     end
 
-    it 'creates a sign in url to the cachebusted incoming message url' do
+    it 'links to a sign-in protected reply' do
       expect(new_response_url(info_request, incoming_message)).
         to eq(expected_url)
     end
 
-    it 'does the same for a requester without the Pro role' do
+    it 'keeps the subject out of the link' do
       expect(new_response_url(info_request, incoming_message)).
-        to eq(expected_url)
+        not_to include(info_request.url_title)
     end
   end
 

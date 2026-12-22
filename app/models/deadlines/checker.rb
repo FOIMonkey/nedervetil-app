@@ -42,6 +42,15 @@ module Deadlines
       holidays.empty? || (received >= holidays.min && due <= holidays.max)
     end
 
+    # List weekday bank holidays skipped by the deadline calculation.
+    def skipped_holidays
+      return [] unless known? && BankHolidays.uk.any?
+
+      ((received + 1)...due).select do |day|
+        day.on_weekday? && Calendar.holiday?(day, @regime)
+      end
+    end
+
     private
 
     def parse(text)

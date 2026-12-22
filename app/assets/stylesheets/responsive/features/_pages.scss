@@ -57,6 +57,16 @@
     grid-row: 3;
   }
 
+  // Add spacing above stacked About links on narrow viewports.
+  @media (max-width: 57.99em) {
+    #left_column_flip ~ #right_column_flip {
+      margin-top: var(--space-6);
+      padding-block: var(--space-3) 0;
+      border-top: var(--border-hair) solid var(--color-line);
+      border-bottom: 0;
+    }
+  }
+
   // Under the band the page's first heading starts level with the side
   // column, not a heading's margin below it.
   > .page-band ~ #left_column_flip > :first-child,
@@ -185,12 +195,9 @@
 }
 
 #help_contact,
-.contact_preamble {
+.controller_public_body_change_requests {
+  display: block;
   max-width: var(--measure);
-}
-
-#help_contact {
-  display: block; // no list of pages beside it, so none of the help grid
 
   form p {
     margin: 0 0 var(--space-4);
@@ -201,10 +208,32 @@
     margin-bottom: var(--space-1);
   }
 
+  .form_item_note {
+    display: block;
+    margin-bottom: var(--space-1);
+    line-height: var(--leading-snug);
+  }
+
+  .fieldWithErrors {
+    padding: 0;
+  }
+
   input[type="text"],
+  input[type="email"],
   textarea {
+    display: block;
     width: 100%;
+    min-height: var(--action-row);
     margin: 0;
+  }
+
+  // Align sign-in link inline with the name label when space permits.
+  .name-with-signin {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-2);
   }
 }
 

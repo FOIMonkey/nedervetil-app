@@ -1,0 +1,8 @@
+<div class="publish-save__go">
+  <%= document_sharing_notice %>
+  <button type="submit" form="publish-redaction" class="publish-answer publish-answer--primary" aria-describedby="publish-visibility" data-disable-with="<%= _('Saving…') %>"><%= _('Save and share') %></button>
+</div>
+<p class="publish-note-field">
+  <label for="<%= field_id %>"><%= _('Note (optional)') %></label>
+  <input type="text" id="<%= field_id %>" name="reason" form="publish-redaction" maxlength="500">
+</p>

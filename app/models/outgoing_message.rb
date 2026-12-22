@@ -15,6 +15,7 @@
 #  prominence                   :string           default("normal"), not null
 #  prominence_reason            :text
 #  from_name                    :text
+#  send_started_at              :datetime
 #
 
 # Copyright (c) 2007 UK Citizens Online Democracy. All rights reserved.
@@ -235,6 +236,8 @@ class OutgoingMessage < ApplicationRecord
     if MESSAGE_TYPES.include?(message_type) &&
        (status == 'sent' || status == 'failed')
       self.status = 'ready'
+      # Clear previous send_started_at on explicit admin resend.
+      self.send_started_at = nil
     else
       raise "Message id #{id} has type '#{message_type}' status " \
         "'#{status}' which prepare_message_for_resend can't handle"

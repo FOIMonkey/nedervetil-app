@@ -1,0 +1,23 @@
+<div class="request_listing">
+  <div class="request_left">
+    <span class="head">
+      <%= link_to info_request.title, request_path(info_request) %>
+    </span>
+
+    <p class="requester">
+      <% authority = info_request.public_body.name %>
+      <% case outcome %>
+      <% when :sent %>
+        <%= _('Sent to {{authority}}.', authority: authority) %>
+      <% when :failed %>
+        <%= _('Couldn’t be sent to {{authority}}.', authority: authority) %>
+      <% when :unresolved %>
+        <%= _('Sending to {{authority}} was interrupted, so it may or may ' \
+              'not have arrived. It hasn’t been sent again.',
+              authority: authority) %>
+      <% else %>
+        <%= _('Waiting to be sent to {{authority}}.', authority: authority) %>
+      <% end %>
+    </p>
+  </div>
+</div>

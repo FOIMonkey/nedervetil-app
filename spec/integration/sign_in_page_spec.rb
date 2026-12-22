@@ -85,6 +85,20 @@ RSpec.describe 'Sign in page' do
       expect(response.body).not_to include('user_signup[')
     end
 
+    it 'offers public search and explains the alternative before linking out' do
+      allow(AlaveteliConfiguration).to receive(:other_foi_site_name).
+        and_return('Example')
+      allow(AlaveteliConfiguration).to receive(:other_foi_site_url).
+        and_return('https://example.org/ask')
+      get '/profile/sign_in'
+      expect(target_of('Search published information')).to eq(['/search', {}])
+      options = page.at_css('.sign-page .public-request')
+      expect(options.text).
+        to include('Your name, request and replies are normally public ' \
+                   'on Example')
+      expect(options.at_css('a')['href']).to eq('https://example.org/ask')
+    end
+
     it 'does not create an account when the sign up form is posted anyway' do
       expect {
         post '/profile/sign_up', params: {

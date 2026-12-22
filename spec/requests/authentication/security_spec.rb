@@ -233,6 +233,8 @@ RSpec.describe 'Authentication policy regressions', type: :request do
     travel 61.minutes do
       reset_password(token)
       expect(response).to have_http_status(422)
+      expect(response.body).to include(new_password_change_path)
+      expect(response.body).not_to include('password_change_user_password')
     end
     expect(user.reload.valid_password?(password)).to be true
     reset_password(token)

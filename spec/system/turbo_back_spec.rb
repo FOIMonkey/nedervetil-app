@@ -174,8 +174,7 @@ RSpec.describe 'Back and Forward with Turbo Drive', js: true do
     it 'gives the buttons back after the form sent, and no old notice' do
       sign_in(FactoryBot.create(:user))
       visit new_change_request_path
-      # The label names another id, so the field goes by its own.
-      fill_in 'public_body_change_request_public_body_name',
+      fill_in 'Authority name',
               with: 'Department of Hats'
       button = find('input[type="submit"][data-disable-with]')
       words = button.value

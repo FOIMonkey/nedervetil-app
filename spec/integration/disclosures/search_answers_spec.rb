@@ -31,6 +31,32 @@ RSpec.describe 'Search answers' do
       to eq('/topics/streets')
   end
 
+  it 'matches the holder and topic link to the selected nation on both search pages' do
+    paths = ['/documents', '/documents?kind=disclosure_log', '/releases']
+    { 'scotland' => 'Scotland', 'wales' => 'Wales',
+      'northern_ireland' => 'Northern Ireland' }.each do |nation, label|
+      paths.each do |path|
+        get path, params: { q: 'parking', group: nation }
+        source = page.at_css('.search-answer__from')
+        expect(source.text.squish).to include("In #{label}, from")
+        expect(source.at_css('a')['href']).
+          to eq("/topics/streets?nation=#{nation}")
+      end
+    end
+  end
+
+  it 'does not substitute an English holder if the selected nation has no match' do
+    get '/documents', params: { q: 'potholes', group: 'scotland' }
+    expect(page.at_css('#answer-who')).to be_nil
+  end
+
+  it 'uses the filtered authority for advice when no nation is selected' do
+    body = FactoryBot.create(:public_body, tag_string: 'wales')
+    get '/releases', params: { q: 'parking', body: body.url_name }
+    expect(page.at_css('.search-answer__from').text.squish).
+      to include('In Wales, from')
+  end
+
   it 'lists up to three authorities whose names match, and nothing for words that name none' do
     body = FactoryBot.create(:public_body, name: 'Zorbington Borough Council')
     get '/documents', params: { q: 'zorbington' }

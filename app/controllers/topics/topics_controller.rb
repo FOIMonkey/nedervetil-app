@@ -12,8 +12,14 @@ module Topics
 
     def index
       @topics = Topic.all
-      @title = _('What do you want to know?')
       @nation = nation
+      @step = params[:step].to_s.presence_in(%w[own fix])
+      @heading = case @step
+                 when 'own' then _('Records about you')
+                 when 'fix' then _('Report or challenge')
+                 else _('What do you want to know?')
+                 end
+      @title = title_with_nation(@heading)
     end
 
     def show
@@ -21,7 +27,7 @@ module Topics
         return redirect_to target, status: :moved_permanently
       end
 
-      @title = "#{@topic.title_for(@nation)}: #{_(Topic::NATIONS[@nation])}"
+      @title = title_with_nation(@topic.title_for(@nation))
     end
 
     def question
@@ -35,14 +41,18 @@ module Topics
         return redirect_to topic_path(@topic.slug, nation: place)
       end
 
-      @title = "#{@entry.question.text}: #{_(Topic::NATIONS[@nation])}"
+      @title = title_with_nation(@entry.question.text)
     end
 
     def holders
-      @title = "#{_('Who holds it')}: #{@topic.title_for(@nation)}"
+      @title = title_with_nation(_('Who holds it'), @topic.title_for(@nation))
     end
 
     private
+
+    def title_with_nation(*parts)
+      [*parts, _(Topic::NATIONS.fetch(@nation))].join(' · ')
+    end
 
     def request_journey_page_choices
       return {} unless @topic

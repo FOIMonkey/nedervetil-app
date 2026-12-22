@@ -13,7 +13,9 @@
 <% else %>
   <p>
     <%= link_to 'Download', attachment_path(@foi_attachment), class: 'btn' %>
-    <span class="muted">Downloads the public version.</span>
+    <% if @foi_attachment.prominence == 'hidden' %>
+      <span class="muted">Only admins can see this file.</span>
+    <% end %>
   </p>
 <% end %>
 
@@ -62,8 +64,13 @@
                      include_blank: @foi_attachment.is_public? %>
         <% if !@foi_attachment.erased? && !@foi_attachment.masking_failed? && (document = @foi_attachment.disclosure_document) %>
           <span class="help-block">
-            To make this file public, publish its document:
-            <%= link_to document.title, disclosure_manage_document_path(document) %>.
+            <% if document.hidden_file? && !document.restoring_hidden_file? %>
+              You can’t publish <%= link_to document.title, disclosure_manage_document_path(document) %> while this file is hidden.
+              Changing it to <code>requester_only</code> lets the requester see the file again.
+            <% else %>
+              To make this file public, publish its document:
+              <%= link_to document.title, disclosure_manage_document_path(document) %>.
+            <% end %>
           </span>
         <% end %>
       </div>

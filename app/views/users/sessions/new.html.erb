@@ -6,10 +6,14 @@
   <p class="sign-page__other">
     <% if ReadOnly.feature?(:signups) %>
       <%= _('Sign-ups for new accounts are closed.') %>
+      <%= link_to _('Search published information'), site_search_path %>
     <% else %>
       <%= _('New here?') %>
       <%# data-turbo="false": the sign-up page can show the person check, which loads in full (doc/FORK.md). %>
       <%= link_to _('Create an account'), signup_path(sign_page_params), data: { turbo: false } %>
     <% end %>
   </p>
+  <% if ReadOnly.feature?(:signups) && (url = Topics::OtherSite.url) %>
+    <%= render 'topics/topics/public_request', url: url, about: nil %>
+  <% end %>
 </div>

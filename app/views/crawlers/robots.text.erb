@@ -1,0 +1,71 @@
+# Search crawlers share these rules, including OAI-SearchBot and Claude-SearchBot.
+User-agent: *
+# Accounts, requests and staff tools
+Disallow: /admin
+Disallow: /sidekiq
+Disallow: /health/
+Disallow: /profile
+Disallow: /user/
+Disallow: /users/
+Disallow: /c/
+Disallow: /signin
+Disallow: /tor
+Disallow: /pro/
+Disallow: /alaveteli_pro
+Disallow: /select_authority
+Disallow: /new
+Disallow: /request/
+Disallow: /request_event/
+Disallow: /info_request_batch/
+Disallow: /outgoing_messages/
+Disallow: /attachments/
+Disallow: /manage/
+Disallow: /regulator_packs/
+Disallow: /deadlines/
+Disallow: /change_request/
+Disallow: /report
+Disallow: /help/unhappy/
+Disallow: /*?*request_choice
+Disallow: /*?*update_status=1
+# Searches, filters, downloads and feeds
+Disallow: /search?
+Disallow: /search/
+Disallow: /advancedsearch
+Disallow: /feed/
+Disallow: /body?
+Disallow: /body/*?
+Disallow: /body/search_ahead
+Disallow: /body/all-authorities.csv
+Disallow: /groups?
+Disallow: /groups/*?
+Disallow: /releases?
+Disallow: /documents?
+Disallow: /documents.
+Disallow: /documents/*?
+Disallow: /documents/yours
+Disallow: /documents/review
+Disallow: /documents/*/manage
+Disallow: /documents/*/edit
+Disallow: /documents/*/download
+Disallow: /documents/*/thumbnail
+Disallow: /documents/*/pages/
+Disallow: /documents/*/previews/
+# Leave national answers and the starting page for each refusal open.
+Disallow: /topics?*step=
+Disallow: /topics/*step=
+Disallow: /topics/*view=
+Disallow: /help/search
+Disallow: /help?*q=
+Disallow: /help/*?*q=
+Disallow: /help/refusals?
+Disallow: /help/refusals/*?
+# Old locale-prefixed URLs redirect to the unprefixed routes.
+<% AlaveteliConfiguration.available_locales.split.each do |locale| -%>
+Disallow: /<%= locale %>/
+<% end -%>
+
+User-agent: GPTBot
+User-agent: ClaudeBot
+Disallow: /
+
+Sitemap: <%= PublicSitemap.origin %>/sitemap.xml

@@ -18,7 +18,7 @@ RSpec.describe 'managing recovery codes' do
     end
   end
 
-  it 'does not put submitted credentials into language links after regeneration' do
+  it 'omits language links and keeps credentials out of links after regeneration' do
     allow(AlaveteliLocalization).to receive(:available_locales).
       and_return(%w[en cy])
 
@@ -30,9 +30,12 @@ RSpec.describe 'managing recovery codes' do
       fill_in 'Authenticator code or recovery code', with: codes.first
       click_button 'Generate new recovery codes'
 
-      expect(page).to have_css('#user_locale_switcher a')
-      links = page.all('#user_locale_switcher a').map { |link| link[:href] }
-      expect(links.join).not_to include('jonespassword', codes.first)
+      expect(page).to have_content('Save these codes somewhere safe')
+      expect(page).to have_no_css('#user_locale_switcher a', visible: :all)
+      links = page.all('a[href]', visible: :all).map { |link| link[:href] }
+      expect(links).not_to be_empty
+      expect(links.join).not_to include('jonespassword')
+      expect(links.join).not_to include(codes.first)
     end
   end
 

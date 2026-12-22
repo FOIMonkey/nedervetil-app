@@ -170,10 +170,7 @@ class NotificationMailer < ApplicationMailer
 
     mail_user(
       @info_request.user,
-      subject: -> {
-        _("New response to your FOI request - {{request_title}}",
-          request_title: @info_request.title)
-      },
+      subject: -> { _('New response to your request') },
       template_name: 'response_notification'
     )
   end
@@ -182,16 +179,11 @@ class NotificationMailer < ApplicationMailer
     @info_request = notification.info_request_event.info_request
     return unless Ability.new(@info_request.user).can?(:read, @info_request)
 
-    @url = signin_url(r: respond_to_last_path(@info_request))
+    @url = inbox_link_url('followups', @info_request.id)
 
     mail_user(
       @info_request.user,
-      subject: -> {
-        _(
-          "Delayed response to your FOI request - {{request_title}}",
-          request_title: @info_request.title
-        )
-      },
+      subject: -> { _('A reminder about your request') },
       template_name: 'overdue_notification'
     )
   end
@@ -200,17 +192,11 @@ class NotificationMailer < ApplicationMailer
     @info_request = notification.info_request_event.info_request
     return unless Ability.new(@info_request.user).can?(:read, @info_request)
 
-    @url = signin_url(r: respond_to_last_path(@info_request))
+    @url = inbox_link_url('followups', @info_request.id)
 
     mail_user(
       @info_request.user,
-      subject: -> {
-        _(
-          "You're long overdue a response to your FOI request " \
-          "- {{request_title}}",
-          request_title: @info_request.title
-        )
-      },
+      subject: -> { _('Still waiting for a reply?') },
       template_name: 'very_overdue_notification'
     )
   end

@@ -12,13 +12,31 @@ require 'redcarpet'
 module HelpSite
   DEFAULTS = File.expand_path('help_site', __dir__)
 
+  # Shared by /search and the browser-only filter on /help. Keep the pattern
+  # compatible with RegExp in JavaScript. A plain day count isn't a citation.
+  REFUSAL_QUERY = Regexp.new([
+    /\b(?:refusals?|refused|exemptions?|cost limits?|vexatious)\b/,
+    /\b(?:manifestly unreasonable|public interest test)\b/,
+    /\b(?:s(?:ec(?:tion)?)?|reg(?:ulation)?)\.? ?\d{1,2}[a-z]?\b/,
+    /^\d{1,2}[a-z]?(?:\([a-z0-9]+\))+$/
+  ].map(&:source).join('|'))
+
+  def self.refusal_result
+    return unless refusals?
+
+    { url: '/help/refusals', question: _('Check a refusal'),
+      short: _('Find the section or regulation in your reply and see ' \
+               'what to do next.'),
+      section: _('Help tools') }
+  end
+
   Section = Struct.new(:slug, :title, :description, :sign, :answers, :glance,
                        :glance_title, :group, keyword_init: true) do
     def path = "/help/#{slug}"
   end
 
   Answer = Struct.new(:id, :section, :question, :short, :related, :extra,
-                      :markdown, keyword_init: true) do
+                      :searches, :markdown, keyword_init: true) do
     def path = "#{section.path}/#{id}"
   end
 
@@ -104,7 +122,8 @@ module HelpSite
     def build_search_index
       answers.values.map do |answer|
         { url: answer.path, question: answer.question, short: answer.short,
-          section: answer.section.title, text: search_text(answer.markdown) }
+          section: answer.section.title, text: search_text(answer.markdown),
+          searches: answer.searches.presence }.compact
       end
     end
 
@@ -146,7 +165,8 @@ module HelpSite
       @answers[id] = Answer.new(
         id: id, section: section, question: data['question'],
         short: data['short'], related: data['related'] || [],
-        extra: data['extra'], markdown: markdown.strip
+        extra: data['extra'], markdown: markdown.strip,
+        searches: Array(data['searches']).map(&:to_s)
       )
     end
 

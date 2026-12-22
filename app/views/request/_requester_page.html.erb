@@ -54,7 +54,8 @@
 
   <div class="request-foot">
     <% if private_request %>
-      <p><%= _('Private: only you and the site’s admins can see it.') %></p>
+      <p><%= _('Private: only you and the site’s admins can see it.') %>
+        <%= link_to _('How disclosure logs work'), external_releases_about_path(anchor: 'about-private') %></p>
     <% end %>
     <p class="request-foot__links">
       <%= link_to _('Download all'), download_entire_request_path(url_title: @info_request.url_title), data: { turbo: false } %>

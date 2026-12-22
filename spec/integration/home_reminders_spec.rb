@@ -165,7 +165,8 @@ RSpec.describe 'Home and reminders', feature: :alaveteli_pro do
     sign_in_at(user, at: Time.current)
     get alaveteli_pro_dashboard_path
     page = Nokogiri::HTML(response.body)
-    expect(page.at_css('.dashboard-filters a[href="/pro/info_requests"]').text).
+    expect(page.at_css('.page-band .dashboard-shortcuts ' \
+                       'a[href="/pro/info_requests"]').text).
       to eq('View all requests')
   end
 

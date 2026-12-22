@@ -12,6 +12,17 @@ RSpec.describe 'Authentication storage boundaries' do
                                          public_body_id: authority.id)
   end
 
+  it 'retains public reader and report targets without private form fields' do
+    %w[/documents/a1b2c3d4e5f6 /report?document_id=a1b2c3d4e5f6
+       /report?release_id=123 /report?reason=removal_appeal].each do |path|
+      expect(Authentication::ReturnPath.normalize(path)).to eq(path)
+    end
+    path = '/report?reason=other&release_id=0&document_id=x&details=test'
+    expect(Authentication::ReturnPath.normalize(path)).to eq('/report')
+    expect(Authentication::ReturnPath.normalize('/documents/a1b2c3d4e5f6/edit')).
+      to eq(Authentication::ReturnPath::DEFAULT)
+  end
+
   it 'stores only allowlisted local destinations and query fields' do
     # rubocop:disable Layout/LineLength -- a URL path kept whole
     good = '/pro/info_requests/new?draft_id=42&step=write&password=bad&email_token=bad&send=1'
