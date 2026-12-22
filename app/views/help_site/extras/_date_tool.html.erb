@@ -36,6 +36,8 @@
             <%= _('We can’t work out this deadline yet. We don’t have bank ' \
                   'holiday dates for the full period.') %>
           <% else %>
+            <%= _('For a request received on {{date}}, the usual reply deadline is',
+                  date: simple_date(checker.received, format: :text)) %>
             <strong><%= l(checker.due, format: '%A') %> <%= simple_date(checker.due, format: :text) %></strong>
             <% if !Deadlines::Checker.scotland? %>
               <%= _('{{days}} working days from then, not counting weekends ' \
@@ -45,7 +47,19 @@
                     'or Scottish bank holidays.', days: checker.days) %>
             <% else %>
               <%= _('{{days}} working days from then, not counting weekends ' \
-                    'or UK bank holidays.', days: checker.days) %>
+                    'or bank holidays in any part of the UK.', days: checker.days) %>
+            <% end %>
+            <% skipped = checker.skipped_holidays %>
+            <% if skipped.any? %>
+              <p class="help-date__skipped"><%= _('Bank holidays skipped') %></p>
+              <ul>
+                <% skipped.each do |day| %>
+                  <li>
+                    <time datetime="<%= day.iso8601 %>"><%= simple_date(day, format: :text) %></time>
+                    <% if !checker.scottish? && (area = holiday_area(day)) %>(<%= area %>)<% end %>
+                  </li>
+                <% end %>
+              </ul>
             <% end %>
           <% end %>
         </div>

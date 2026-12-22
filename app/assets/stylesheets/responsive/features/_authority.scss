@@ -57,10 +57,21 @@
   color: var(--color-on-highlight);
 }
 
-// In the band, a visitor's Make request button keeps the band's spacing,
-// without the topic pages' negative margin.
-.page-band .ask-elsewhere > summary {
-  margin: 0;
+.page-band__actions:has(.ask-elsewhere) {
+  align-items: flex-start;
+
+  // Size row to buttons so an open note spans below without shifting the website link.
+  @supports (width: 1cqi) {
+    container-type: inline-size;
+
+    .ask-elsewhere__message {
+      contain: inline-size;
+    }
+
+    .ask-elsewhere__note {
+      width: 100cqi;
+    }
+  }
 }
 
 .body-warnings {
@@ -206,9 +217,17 @@
   font-weight: var(--weight-medium);
 }
 
-.body-none {
+.body-query {
   margin: 0 0 var(--space-5);
   color: var(--color-text-soft);
+  overflow-wrap: anywhere;
+
+  a {
+    display: inline-block;
+    max-width: 100%;
+    min-height: 1.5rem;
+    margin-inline-end: var(--space-2);
+  }
 }
 
 .foi-record__more {
@@ -279,6 +298,12 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   white-space: nowrap;
+}
+
+.body-search__help {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
 }
 
 .body-search {
@@ -471,6 +496,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
     padding-bottom: var(--space-4);
+
+    // Avoid clipping tab labels at high text zoom.
+    @media (max-width: 19em) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .page-band .body-tabs a,

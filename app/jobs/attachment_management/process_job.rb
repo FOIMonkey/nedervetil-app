@@ -12,19 +12,22 @@ module AttachmentManagement
     rescue StandardError => e
       fail_revision(revision,
                     PlainTextTranslation._('Processing failed: {{message}}',
-                                           message: e.class))
+                                           message: e.class),
+                    failure: e)
       # ApplicationJob reports a job's last failed attempt, but the next
       # attempt at this revision finds it failed and stops without an error.
       report_failure(e) if revision
       raise
     end
 
-    def fail_revision(revision, error)
+    # failure: conversion exception recorded via ConversionFailure when present.
+    def fail_revision(revision, error, failure: nil)
       return unless revision
 
       revision.with_status_lock(%w[processing]) do
         revision.output.purge if revision.output.attached?
         revision.update!(status: 'failed', error: error)
+        ConversionFailure.record(revision.foi_attachment_id, failure) if failure
       end
     end
 

@@ -152,6 +152,13 @@ RSpec.describe 'Requester Document controls' do
     sign_in(owner)
     document_request :get, "/request/#{info_request.url_title}"
     expect(response.body).to include('for admin review')
+    html = Nokogiri::HTML(response.body)
+    notice = html.at_css('.documents-todo__make .publish-visibility')
+    expect(notice.text).to include('search results and AI answers')
+    expect(notice['id']).to be_present
+    buttons = notice.parent.css('button[type="submit"]')
+    expect(buttons).not_to be_empty
+    expect(buttons.map { _1['aria-describedby'] }).to all(eq(notice['id']))
     expect(response.body).
       not_to include('Make released records', 'Make decision letter')
     expect { send_for_review }.to change(Disclosures::Document, :count).by(1)

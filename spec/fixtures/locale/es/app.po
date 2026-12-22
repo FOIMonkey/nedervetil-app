@@ -3330,6 +3330,21 @@ msgid ""
 msgstr "Para ver la dirección de correo que usamos para mandar solicitudes a {{public_body_name}}, por favor introduzca estas palabras."
 
 #: app/views/request_mailer/new_response.rhtml:5
+msgid "We sent your batch request"
+msgstr "Hemos enviado tu solicitud en lote"
+
+msgid "Check your batch request"
+msgstr "Revisa tu solicitud en lote"
+
+msgid "A reminder about your request"
+msgstr "Un recordatorio sobre tu solicitud"
+
+msgid "Still waiting for a reply?"
+msgstr "¿Sigues esperando una respuesta?"
+
+msgid "Read the reply on {{site_name}} and update the status of your request."
+msgstr "Lee la respuesta en {{site_name}} y actualiza el estado de tu solicitud."
+
 msgid "To view the response, click on the link below."
 msgstr "Para ver la respuesta, usa el siguiente enlace."
 

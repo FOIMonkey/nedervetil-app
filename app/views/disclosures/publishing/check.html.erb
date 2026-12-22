@@ -1,6 +1,10 @@
 <%= render partial: 'disclosures/publishing/band' %>
 <% args = { url_title: @info_request.url_title, message_id: @message.id } %>
 <% going = @ready + @review %>
+<% seen = Disclosures::Seen.tokens(@to_publish) %>
+<%# Show the notice once, before the first action that can publish a file. %>
+<% share_from_file = @hide_name.value?(true) %>
+<%= document_sharing_notice if share_from_file %>
 <div class="publish-ask publish-check">
   <div class="publish-ask__what">
     <% if @name_check_failed %>
@@ -37,7 +41,8 @@
             </p>
             <% if @hide_name[document] %>
               <%= form_tag publish_reply_hide_name_path(**args, id: document), class: 'publish-doc__action', data: { turbo: false } do %>
-                <button type="submit" class="publish-answer"><%= _('Hide my name and share') %></button>
+                <%= hidden_field_tag "seen[#{document.public_id}]", seen[document.id], id: nil %>
+                <button type="submit" class="publish-answer" aria-describedby="doc-<%= document.public_id %> publish-visibility"><%= _('Redact my name and share') %></button>
               <% end %>
             <% end %>
           <% end %>
@@ -59,5 +64,8 @@
       </section>
     <% end %>
   </div>
-  <div class="publish-ask__answers publish-answers"><%= render partial: 'disclosures/publishing/check_answers', locals: { going: going } %></div>
+  <div class="publish-ask__answers publish-answers">
+    <%= document_sharing_notice if going.any? && !share_from_file %>
+    <%= render partial: 'disclosures/publishing/check_answers', locals: { going: going, seen: seen } %>
+  </div>
 </div>

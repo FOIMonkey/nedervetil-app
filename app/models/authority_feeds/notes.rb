@@ -27,7 +27,7 @@ module AuthorityFeeds
       value = @body.tags.find do |tag|
         tag.name == 'county' && tag.value.present?
       end&.value
-      @county = value && PublicBody.find_by_url_name(value)
+      @county = value && PublicBody.visible.find_by_url_name(value)
     end
 
     private

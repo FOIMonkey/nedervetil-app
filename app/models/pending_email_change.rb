@@ -3,7 +3,13 @@ class PendingEmailChange < ApplicationRecord
   include SingleUseToken
 
   belongs_to :user
-  validates :new_email, format: { with: Devise.email_regexp }
+  validate :check_new_email, if: :will_save_change_to_new_email?
+
+  private def check_new_email
+    return if MailHeaderValidator.address?(new_email)
+
+    errors.add(:new_email, :invalid)
+  end
 
   def self.issue(user, address)
     raw, digest = new_token
@@ -22,7 +28,7 @@ class PendingEmailChange < ApplicationRecord
   # so it stops before a password or a code is asked for.
   def usable_for?(account)
     user_id == account.id && live? &&
-      old_email == account.email &&
+      old_email == account.email && MailHeaderValidator.address?(new_email) &&
       credential_state == account.credential_state &&
       !User.where.not(id: account.id).find_user_by_email(new_email)
   end

@@ -222,8 +222,11 @@ RSpec.describe 'A reply and its next steps', feature: :alaveteli_pro do
             "sincerely,\n\nRowan Requester")
     expect(ActionMailer::Base.deliveries.last.to).
       to eq(['foi@synthetic-authority.test'])
-    expect(ActionMailer::Base.deliveries.last.body.decoded.strip).
-      to eq(followup.body.strip)
+    delivered = ActionMailer::Base.deliveries.last.body.decoded.strip
+    letter, _, footer = delivered.partition("\n\n#{'-' * 60}\n")
+    expect(letter).to eq(followup.body.strip)
+    expect(footer).to include(request.incoming_email,
+                              '/help/officers', '/help/contact')
     expect(flash[:notice]).
       to eq('Reply sent. If they asked you something, their 20 working days ' \
             'start again today.')

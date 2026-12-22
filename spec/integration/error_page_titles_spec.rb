@@ -69,6 +69,7 @@ RSpec.describe 'The titles of the error pages', type: :request do
     expect(response).to have_http_status(:not_found)
     expect_title_in_band('Check the link in your email')
     expect(page.at_css('title').text).to include('Check the link in your email')
-    expect(page.at_css('#content p').text).to include('Please check the URL')
+    expect(page.at_css('#content p').text).to include('within 24 hours')
+    expect(page.at_css("a[href='#{new_user_confirmation_path}']")).to be_present
   end
 end

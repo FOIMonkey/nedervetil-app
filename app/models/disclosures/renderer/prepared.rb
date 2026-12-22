@@ -2,7 +2,7 @@ module Disclosures
   class Renderer
     # Rendered content, ready for a database-only swap into public storage.
     class Prepared < Data.define(:attributes, :pages, :thumbnail)
-      Page = Data.define(:attributes, :image)
+      Page = Data.define(:attributes, :image, :preview_strip)
 
       def apply!(document, **changes)
         document.clear_rendered_pages!
@@ -24,12 +24,14 @@ module Disclosures
         ids = Disclosures::Page.insert_all!(rows, returning: %w[number id]).
           rows.to_h
         now = Time.current
-        images = pages.filter_map do |page|
-          next unless page.image
-
-          { record_type: 'Disclosures::Page',
-            record_id: ids.fetch(page.attributes.fetch(:number)),
-            name: 'image', blob_id: page.image.id, created_at: now }
+        images = pages.flat_map do |page|
+          files = { 'image' => page.image,
+                    'preview_strip' => page.preview_strip }
+          files.compact.map do |name, blob|
+            { record_type: 'Disclosures::Page',
+              record_id: ids.fetch(page.attributes.fetch(:number)),
+              name: name, blob_id: blob.id, created_at: now }
+          end
         end
         ActiveStorage::Attachment.insert_all!(images) if images.any?
       end

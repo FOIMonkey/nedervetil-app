@@ -4,12 +4,15 @@
 <% newest = page.releases.maximum(:released_on) %>
 <% recent = AuthorityFeeds::Freshness.recent?(newest) %>
 <section class="body-elsewhere" aria-labelledby="body-releases">
-  <h2 id="body-releases"><%= recent ? _('Recent releases') : _('Releases') %></h2>
+  <% heading = recent ? _('Recent releases') : _('Releases') %>
+  <h2 id="body-releases"><%= local_assigns[:matching] ? _('Matching releases') : heading %></h2>
   <ul class="group-page__list">
     <% releases.each do |release| %>
       <li>
-        <%= link_to release.url, rel: 'nofollow noopener noreferrer', class: 'group-page__external' do %><%= release.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
-        <span class="group-page__meta"><%= disclosure_log_date(release) %><%= MetaLine::GAP %><% if release.keyword_match? %><%= _('Keyword match') %><%= MetaLine::GAP %><% end %><%= render 'authority_groups/shared/report_button', release: release %></span>
+        <%= link_to release.url, rel: 'nofollow noopener noreferrer', class: 'group-page__external topic-out' do %><%= release.title %><span class="visually-hidden"> <%= _('(another site)') %></span><% end %>
+        <%= render 'authority_groups/shared/release_meta', release: release,
+                   wrapper: 'group-page__meta', show_authority: false,
+                   keyword_match: release.keyword_match? %>
       </li>
     <% end %>
   </ul>

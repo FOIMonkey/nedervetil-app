@@ -224,7 +224,7 @@ RSpec.describe 'Published answers under the question' do
     it 'shows published answers under the question, opening in a new tab, and nothing when none match' do
       document = published('Abandoned vehicle removal costs 2024')
       page = ask('Abandoned vehicle removal costs')
-      links = page.css('.request-suggestions a')
+      links = page.css('.request-suggestions li > a')
       expect(links.map(&:text)).
         to eq(['How many abandoned vehicles were removed?',
                'Abandoned vehicle removal costs 2024'])

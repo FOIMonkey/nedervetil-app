@@ -1281,6 +1281,30 @@ a.document-tile__title:visited {
   }
 }
 
+// Header row with inline shortcuts; row-gap keeps wrapped 44px touch targets
+// clear of the heading.
+.dashboard-band__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-5);
+  max-width: 56rem;
+
+  // Clear bottom margin inside flex row (no margin collapse with .home-spots).
+  .page-band__title {
+    margin-bottom: 0;
+  }
+}
+
+.dashboard-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-5);
+  font-size: var(--text-base);
+  font-weight: var(--weight-medium);
+}
+
 // Three-column dashboard summary strip; negative left margin aligns the first cell with the column edge.
 .home-spots {
   --home-spots-inset: var(--space-3);
@@ -1309,7 +1333,8 @@ a.document-tile__title:visited {
     text-decoration: none;
   }
 
-  a:hover .home-spots__label {
+  // Zero-count cells omit href and are non-interactive.
+  a[href]:hover .home-spots__label {
     text-decoration: underline;
     text-decoration-thickness: 2px;
   }
@@ -1414,20 +1439,6 @@ a.document-tile__title:visited {
   gap: var(--space-2);
   align-items: center;
   margin: var(--space-6) 0 0;
-}
-
-a.dashboard-chip,
-a.dashboard-chip:link,
-a.dashboard-chip:visited {
-  @include button-size-standard;
-  border: var(--border) solid var(--color-text);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-
-  // Subtle hover tint matching .button--secondary.
-  &:hover {
-    background: color-mix(in srgb, currentColor 8%, transparent);
-  }
 }
 
 .dashboard-search {
@@ -2081,6 +2092,10 @@ textarea.request-sheet__text {
 
 .flow-facts__note {
   display: block;
+
+  + .flow-facts__note {
+    margin-top: var(--space-2);
+  }
 }
 
 .request-flow__check {

@@ -54,7 +54,8 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
 
     sign_in owner
     submit_work publish_reply_check_path(**reply_args(message)),
-         params: { documents: [clean.public_id, refused.public_id] }
+         params: { documents: [clean.public_id, refused.public_id] }.
+           merge(seen_params(clean, refused))
 
     expect(response).
       to redirect_to(publish_reply_published_path(**reply_args(message)))
@@ -82,18 +83,20 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
     )
     sign_in owner
     submit_work publish_reply_check_path(**reply_args(message)),
-         params: { documents: [refused.public_id] }
+         params: { documents: [refused.public_id] }.
+           merge(seen_params(refused))
 
     sign_in admin
     document_request(:get, disclosure_manage_document_path(refused))
     expect(response.body).to include('sign-in link')
 
-    submit_work(disclosure_publish_document_path(refused))
+    submit_work(disclosure_publish_document_path(refused),
+                params: seen_params(refused))
     expect(refused.reload.state).to eq('published')
     expect(Disclosures::ReviewSubmission.pending?(refused)).to be(false)
   end
 
-  it 'queues the file when hiding the name leaves a refusal' do
+  it 'queues the file if it still needs review after name redaction' do
     pdf = DocumentFixtures.text_pdf(
       title: 'Letter',
       paragraphs: ['Dear Rowan Requester, this page has more than forty ' \
@@ -110,12 +113,15 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
         and_return('Screenshot showing private.person@example.org')
       sign_in owner
       path = publish_reply_hide_name_path(**reply_args(message), id: document)
-      submit_work path
+      submit_work path, params: seen_params(document)
     end
 
     expect(response).
       to redirect_to(publish_reply_published_path(**reply_args(message)))
-    expect(flash[:notice]).to include('An admin will check it')
+    expect(flash[:notice]).to eq(
+      'We’ve redacted your name. An admin will check the document ' \
+      'before it goes public.'
+    )
     expect(document.reload.state).to eq('draft')
     expect(Disclosures::ReviewSubmission.pending?(document)).to be(true)
     expect(queued(document).why).to match(/personal details/)

@@ -20,7 +20,6 @@ class ReleaseReportMailer < ApplicationMailer
 
   def report_subject(report)
     prefix = report.priority? ? '[URGENT] Content report' : 'Content report'
-    title = report.display_title.to_s.squish.truncate(80)
-    "#{prefix} (#{report.reason_label}): #{title}"
+    "#{prefix} ##{report.id} (#{report.reason_label})"
   end
 end

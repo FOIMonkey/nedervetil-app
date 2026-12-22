@@ -170,14 +170,21 @@ RSpec.describe 'Topics' do
       holder = row('topic-who', 'Family Allowance')
       link = holder.at('a')
       expect(link['href']).to eq('https://www.whatdotheyknow.com/select_authority?query=Revenue+and+Benefits+Agency')
-      expect(link['class']).to eq('topic-out')
+      expect(link['class'].split).
+        to include('topic-out', 'public-request__link')
+      expect(holder.css('a').length).to eq(1)
       expect(holder.at('.topic-holders__who').text).
-        to include(", on\u00a0WhatDoTheyKnow")
+        to eq('Revenue and Benefits Agency')
+      expect(link.parent.text).
+        to include('Your name, request and replies are normally public')
       sign_in_someone
       question_page('tax', 'tax fraud')
       ask = ask_link
       expect(ask['href']).to eq('https://www.whatdotheyknow.com/select_authority?query=Revenue+and+Benefits+Agency')
-      expect(ask.text).to start_with('Ask on WhatDoTheyKnow')
+      expect(ask.text.squish).to start_with('Ask on WhatDoTheyKnow')
+      expect(ask.parent.text).
+        to include('Your name, request and replies are normally public')
+      expect(page.at('.triage-who a')).to be_nil
       expect(ask['class']).to include('topic-out')
     end
 
@@ -196,11 +203,12 @@ RSpec.describe 'Topics' do
       FactoryBot.create(:public_body, tag_string: 'police')
       question_page('policing', 'facial recognition')
       note = page.at('.topic-question__main details.ask-elsewhere')
-      expect(note.at('summary').text).to start_with('Make request')
+      expect(note.at('summary').text).to start_with('How to ask')
       expect(note.at('.ask-elsewhere__note').text.squish).
-        to eq('Accounts here are invite-only. You can ask on WhatDoTheyKnow ' \
-              '(another site) instead. Your request and any replies there ' \
-              'will be public.')
+        to include('Accounts here are invite-only.',
+                   'Your name, request and replies are normally public ' \
+                   'on WhatDoTheyKnow.',
+                   'Ask on WhatDoTheyKnow (another site)')
       expect(note.at('a')['href']).to eq('https://www.whatdotheyknow.com/select_authority?query=police')
       expect(page.css('a.triage-btn[data-ask]')).to be_empty
       expect(response.body).not_to include('/profile/sign_in?r=/new')
@@ -211,7 +219,7 @@ RSpec.describe 'Topics' do
       get "/body/#{body.url_name}"
       band = page.at('.page-band details.ask-elsewhere')
       expect(band.at('summary').text).
-        to eq('Make request: Northmoor Fire Service')
+        to eq('How to ask: Northmoor Fire Service')
       expect(band.at('a')['href']).to eq('https://www.whatdotheyknow.com/select_authority?query=Northmoor+Fire+Service')
 
       sign_in_someone
@@ -243,6 +251,49 @@ RSpec.describe 'Topics' do
       expect(page.text).not_to include('are published.')
     end
 
+    it 'keeps the public option for missing bodies when sign-ups open' do
+      with_whatdotheyknow
+      question_page('tax', 'tax fraud')
+      expect(ask_link['href']).to end_with('?query=Revenue+and+Benefits+Agency')
+      expect(ask_link.parent.text).
+        to include('Your name, request and replies are normally public')
+      expect(page.text).not_to include('invite-only')
+    end
+
+    it 'offers the public directory even on a category page with no authorities' do
+      with_whatdotheyknow
+      category = FactoryBot.create(:category, :public_body,
+                                   category_tag: 'courts')
+      get list_public_bodies_by_tag_path(category.category_tag)
+      expect(page.text).to include('Search all authorities', 'normally public')
+      expect(page.at('a.public-request__link')['href']).
+        to eq('https://www.whatdotheyknow.com/select_authority')
+      expect(page.text).not_to include('None found.', 'Try a shorter name')
+    end
+
+    it 'offers another directory on a miss without sharing the search text' do
+      with_whatdotheyknow
+      [[], ['signups']].each do |features|
+        allow(AlaveteliConfiguration).to receive(:read_only_features).
+          and_return(features)
+        get list_public_bodies_default_path,
+          params: { public_body_query: 'Unlistedhall' }
+        expect(page.at('a.public-request__link')['href']).
+          to eq('https://www.whatdotheyknow.com/select_authority')
+        expect(page.text).
+          to include('Try a shorter name', 'normally public on WhatDoTheyKnow')
+        expect(page.text).not_to include('None found.')
+      end
+    end
+
+    it 'offers a direct route without another directory configured' do
+      without_other_site
+      get list_public_bodies_default_path,
+        params: { public_body_query: 'Unlistedhall' }
+      expect(page.text).to include('ask the body directly')
+      expect(page.at('.public-request')).to be_nil
+    end
+
     it 'gives a visitor Make request while sign-ups are open' do
       FactoryBot.create(:public_body, tag_string: 'police')
       body = FactoryBot.create(:public_body, name: 'Northmoor Fire Service')
@@ -262,7 +313,8 @@ RSpec.describe 'Topics' do
       question_page('policing', 'facial recognition')
       note = page.at('.topic-question__main details.ask-elsewhere')
       expect(note.at('.ask-elsewhere__note').text.squish).
-        to eq('Accounts here are invite-only.')
+        to eq('Accounts here are invite-only. You can contact ' \
+              'the public body directly.')
       expect(note.at('a')).to be_nil
     end
 
@@ -279,10 +331,12 @@ RSpec.describe 'Topics' do
       expect(wdtk['href']).to eq('https://www.whatdotheyknow.com/select_authority?query=water+company')
       expect(wdtk['class']).to eq('topic-out')
       expect(wdtk.text).to include('(another site)')
-      expect(page.text).to include('Requests on WhatDoTheyKnow are published.')
+      expect(page.text).
+        to include('Your name, request and replies are normally public ' \
+                   'on WhatDoTheyKnow.')
     end
 
-    it 'shows a source once: on its question’s page, or in Already published, and a holder never also as another route' do
+    it 'shows a source once: on its question’s page, or in Other sources, and a holder never also as another route' do
       question_page('policing', 'burglaries')
       expect(page.css('a.topic-out').map { _1['href'] }).
         to include(Topics::Dataset.find('northmoor-recorded-crime').url)
@@ -291,7 +345,7 @@ RSpec.describe 'Topics' do
       get '/topics/policing/who-holds-it'
       expect(page.css('.topic-published a').map { _1['href'] } & linked).
         to be_empty
-      expect(page.at('#topic-published').text).to eq('Already published')
+      expect(page.at('#topic-published').text).to eq('Other sources')
       holders = page.css('.topic-holders a').map { _1['href'] }
       expect(page.css('.topic-elsewhere a').map { _1['href'] } & holders).
         to be_empty
@@ -312,13 +366,30 @@ RSpec.describe 'Topics' do
       expect(page.at('.nation-tabs [aria-current]').text).
         to eq('Northern Ireland')
       expect(page.css('.topic-holders__who').map(&:text)).
-        to include('Roads Department, not the council (another site), ' \
-                   "on\u00a0WhatDoTheyKnow")
+        to include('Roads Department, not the council')
       expect(page.css('.topic-holders__who').map(&:text)).
         not_to include('Your county or unitary council')
 
       get '/topics/streets/who-holds-it', params: { nation: 'atlantis' }
       expect(page.at('.nation-tabs [aria-current]').text).to eq('England')
+    end
+
+    it 'follows the named holder when only some nations use a council' do
+      with_whatdotheyknow
+      question = TopicPage.find_by!(slug: 'streets').questions.
+                   find_by!(slug: 'how-many-potholes-did-the-council-fix')
+      Current.set(topic_write: true) do
+        holder = { 'northern_ireland' => 'Roads Department, not the council' }
+        question.update!(nations: [], holder: holder)
+      end
+
+      question_page('streets', 'potholes', nation: 'northern_ireland')
+      expect(page.at('.triage-who').text).to include('Roads Department')
+      expect(page.text).not_to include('Find your council')
+      expect(ask_link['href']).to include('query=Roads+Department')
+
+      question_page('streets', 'potholes')
+      expect(page.text).to include('Find your council')
     end
 
     it 'links an authority type to its group, only when the group exists' do

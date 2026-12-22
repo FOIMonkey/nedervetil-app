@@ -1,6 +1,7 @@
 ---
 question: How long can I keep a book?
 short: Three weeks, unless someone else has asked for it.
+searches: [due date, when is it due]
 related:
 - renewing
 ---

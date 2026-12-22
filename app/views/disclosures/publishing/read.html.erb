@@ -36,7 +36,7 @@
   </div>
   <div class="publish-ask__answers publish-answers">
     <% if can?(:redact_document, @document) %>
-      <%= link_to _('Hide something'), publish_reply_redact_path(**args, id: @document), class: 'publish-answer' %>
+      <%= link_to _('Redact information'), publish_reply_redact_path(**args, id: @document), class: 'publish-answer' %>
     <% end %>
     <%= link_to _('Back'), publish_reply_check_path(**args), class: 'publish-back-link' %>
   </div>

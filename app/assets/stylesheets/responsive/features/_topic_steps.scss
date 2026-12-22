@@ -19,7 +19,8 @@ a.triage-btn:visited {
   list-style: none;
   text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -32,8 +33,7 @@ summary.triage-btn:hover {
 }
 
 .ask-elsewhere > summary.triage-btn {
-  margin: 0;
-  text-decoration: none;
+  white-space: normal;
 }
 
 .triage-actions {
@@ -57,17 +57,20 @@ summary.triage-btn:hover {
 }
 
 .triage-who {
-  margin: var(--space-3) 0 0;
+  margin: 0;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   line-height: var(--leading-snug);
 }
 
-.triage-who__label {
-  display: block;
-  color: var(--color-text-soft);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-regular);
+// Keep adjacent authority and place-finder links separated.
+.triage-who a,
+.triage-who ~ .topic-page__note a {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 1.75rem;
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
 }
 
 .triage-warning {
@@ -135,12 +138,6 @@ summary.triage-btn:hover {
   .triage-row__action {
     justify-content: flex-start;
   }
-
-  .ask-elsewhere__note {
-    position: static;
-    width: auto;
-    max-width: none;
-  }
 }
 
 // One question at a time, in the site's own language: a band, a heavy rule,
@@ -149,11 +146,6 @@ summary.triage-btn:hover {
 .triage-screen {
   max-width: 46rem;
   padding-bottom: var(--space-6);
-}
-
-.triage-screen__back {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-sm);
 }
 
 .triage-screen__asked {
@@ -186,6 +178,11 @@ summary.triage-btn:hover {
 .triage-screen__group {
   margin: var(--space-5) 0 0;
   font-size: var(--text-lg);
+}
+
+.triage-screen__body:first-child,
+.triage-screen__group:first-child {
+  margin-top: 0;
 }
 
 // Stacked topic rows; entire row is clickable.
@@ -417,10 +414,15 @@ a.triage-reply:focus-visible .triage-reply__topic {
   line-height: var(--leading-tight);
 }
 
-.topic-question__body {
-  margin: var(--space-2) 0 0;
-  font-size: var(--text-body);
-  line-height: var(--leading-snug);
+.topic-question__main > .triage-card:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+
+  .triage-lede {
+    font-size: var(--text-xl);
+    line-height: var(--leading-snug);
+  }
 }
 
 .topic-question__then {

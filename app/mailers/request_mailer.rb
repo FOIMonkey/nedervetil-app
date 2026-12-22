@@ -28,20 +28,18 @@ class RequestMailer < ApplicationMailer
   end
 
   # Incoming message arrived for a request, but new responses have been stopped.
-  def stopped_responses(info_request, email)
+  def stopped_responses(sender)
     headers(
       # we don't care about bounces, likely from spammers
       'Return-Path' => blackhole_email,
-      'Auto-Submitted' => 'auto-replied' # http://tools.ietf.org/html/rfc3834
+      'Auto-Submitted' => 'auto-replied',
+      'X-Auto-Response-Suppress' => 'All'
     )
 
-    @info_request = info_request
-    @contact_email = AlaveteliConfiguration.contact_email
-
-    mail(to: email.from_addrs[0].to_s,
+    mail(to: sender,
          from: contact_from_name_and_email,
          reply_to: contact_from_name_and_email,
-         subject: _("Your response to an FOI request was not delivered"))
+         subject: _('Your reply could not be delivered'))
   end
 
   # An FOI response is outside the scope of the system, and needs admin
@@ -80,10 +78,7 @@ class RequestMailer < ApplicationMailer
 
     mail_user(
       info_request.user,
-      subject: -> {
-        _("New response to your FOI request - {{request_title}}",
-          request_title: info_request.title)
-      },
+      subject: -> { _('New response to your request') },
       charset: "UTF-8"
     )
   end
@@ -94,10 +89,7 @@ class RequestMailer < ApplicationMailer
 
     mail_user(
       user,
-      subject: -> {
-        _('Your download is ready - {{request_title}}',
-          request_title: info_request.title)
-      },
+      subject: -> { _('Your download is ready') },
       charset: 'UTF-8'
     )
   end

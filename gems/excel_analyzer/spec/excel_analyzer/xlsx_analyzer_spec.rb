@@ -105,9 +105,26 @@ RSpec.describe ExcelAnalyzer::XlsxAnalyzer do
         expect(metadata[:excel][:pivot_cache]).to eq 1
       end
 
-      it "does not call on_hidden_metadata callback" do
+      it "calls the on_hidden_metadata callback" do
         expect(ExcelAnalyzer.on_hidden_metadata).to receive(:call)
         metadata
+      end
+
+      %w[xlsx xls].each do |ext|
+        it "reports an embedded suspect .#{ext} exactly once" do
+          counts = OfficePackage::ExcelMetadata.call(File.binread(blob.io.path))
+          inner = File.join(__dir__, "../fixtures/suspect.#{ext}")
+          clean = File.join(__dir__, "../fixtures/data.xlsx")
+          Tempfile.create(["outer", ".xlsx"]) do |file|
+            repack_xlsx(clean, file.path) do |entries|
+              entries["xl/embeddings/inner.#{ext}"] = File.binread(inner)
+            end
+            outer = fake_blob(io: file, content_type: blob.content_type)
+            expect(ExcelAnalyzer.on_hidden_metadata).to receive(:call).
+              with(outer, counts).once
+            expect(described_class.new(outer).metadata).to eq(excel: counts)
+          end
+        end
       end
     end
 

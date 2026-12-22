@@ -108,6 +108,12 @@ module Disclosures
       [nil, nil]
     end
 
+    def document_sharing_notice(id: 'publish-visibility')
+      text = _('Shared documents are public and may appear in search results ' \
+               'and AI answers.')
+      tag.p(text, id: id, class: 'publish-visibility')
+    end
+
     def private_note_for(requester_id, user)
       you = user && requester_id == user.id
       if you
@@ -130,11 +136,13 @@ module Disclosures
 
     def disclosure_log_date(release)
       date = document_short_date(release.released_on)
-      case release.date_source
-      when 'published' then _('Published {{date}}', date: date)
-      when 'received' then _('Request received {{date}}', date: date)
-      else _('Log date {{date}}', date: date)
-      end
+      text = case release.date_source
+             when 'published' then _('Published {{date}}', date: date)
+             when 'received' then _('Request received {{date}}', date: date)
+             else _('Log date {{date}}', date: date)
+             end
+      tag.time(text, datetime: release.released_on.iso8601,
+                     class: 'release-date')
     end
 
     def document_short_date(date)
@@ -247,6 +255,13 @@ module Disclosures
 
     # Not module functions: these need the view (can?, link_to).
     public
+
+    def document_preview_strips(document)
+      Array(document.render_notes&.[]('preview_strips')).map do |first, count|
+        url = disclosure_document_preview_strip_path(document, page: first)
+        { first: first, count: count, url: url }
+      end
+    end
 
     def disclosure_log_path(options = {})
       disclosure_documents_path(

@@ -55,6 +55,41 @@ RSpec.describe 'External release search and safety page' do
     end
   end
 
+  it 'keeps the same filter values in the compact and sidebar controls' do
+    make_release(westmoor, 'School transport', Date.new(2026, 4, 1))
+    make_release(northshire, 'School contracts', Date.new(2025, 3, 1))
+    ['/releases', '/documents', '/documents?kind=disclosure_log'].each do |path|
+      get path, params: { q: 'school', year: '2026' }
+      compact = page.at_css('.documents-filters-toggle form')
+      sidebar = page.at_css('.documents__filters form')
+      expect(compact.at_css('input[name="q"]')['value']).to eq('school')
+      expect(compact.at_css('input[type="radio"]')).to be_nil
+      expect(compact.at_css('label[for="filter-year"]').text).to eq('Year')
+      expect(compact.at_css('#filter-year option[selected]')['value']).
+        to eq('2026')
+      compact.css('select').each do |select|
+        radios = sidebar.css("input[name='#{select['name']}']")
+        expect(select.css('option').map { _1['value'] }).
+          to eq(radios.map { _1['value'] })
+      end
+    end
+  end
+
+  it 'explains the cut-off when the authority list is shortened' do
+    stub_const('AuthorityGroups::ReleaseSearch::BODY_FACET_LIMIT', 1)
+    make_release(westmoor, 'School transport', Date.new(2026, 4, 1))
+    make_release(northshire, 'School contracts', Date.new(2025, 3, 1))
+    get '/releases', params: { q: 'school' }
+    expect(page.css('.documents-facet__hint a').map { _1['href'] }).
+      to eq(['/groups', '/groups'])
+    expect(page.at_css('#filter-body')['aria-describedby']).
+      to eq('body-filter-hint-compact')
+
+    get '/releases', params: { q: 'contracts' }
+    expect(page.at_css('.documents-facet__hint')).to be_nil
+    expect(page.at_css('#filter-body')['aria-describedby']).to be_nil
+  end
+
   it 'lists visible releases newest first with report forms and stays indexable unfiltered' do
     older = make_release(westmoor, 'Cycle lanes budget', Date.new(2025, 5, 1))
     newer = make_release(northshire, 'Library opening hours',
@@ -118,6 +153,10 @@ RSpec.describe 'External release search and safety page' do
     expect(response).to have_http_status(:ok)
     expect(page.at_css('.document-result__title').text).
       to include('Parking permits decision')
+    expect(page.at_css('#documents-count').text.squish).
+      to include('1 document shared here', '2 disclosure log releases')
+    expect(page.at_css('#documents-count a')['href']).
+      to eq('#documents-releases')
     expect(page.css('#documents-releases .releases__title').
              map { _1.text.squish }).
       to eq(['Parking permits revenue (another site)',
@@ -158,6 +197,32 @@ RSpec.describe 'External release search and safety page' do
       to eq(['Harbour dredging tender (another site)'])
     expect(page.text).
       not_to include('No published documents match this search.')
+    expect(page.at_css('#documents-count').text.squish).
+      to eq('1 disclosure log release matching “dredging”')
+  end
+
+  it 'shows the scale of the disclosure logs before the list, even without a query' do
+    make_release(westmoor, 'Harbour access', Date.new(2026, 2, 1))
+    get '/documents'
+    expect(page.at_css('#documents-count')['class'].split).
+      not_to include('visually-hidden')
+    expect(page.at_css('#documents-count').text.squish).
+      to eq('1 disclosure log release')
+  end
+
+  it 'keeps the query and common filters when switching to all documents' do
+    get '/releases', params: { q: 'parking', group: 'scotland', year: '2026',
+                               body: westmoor.url_name, sort: 'newest' }
+    url = URI(page.at_css('.page-band__figures a')['href'])
+    expect(url.path).to eq('/documents')
+    expect(Rack::Utils.parse_query(url.query)).
+      to eq('q' => 'parking', 'body' => westmoor.url_name,
+            'group' => 'scotland', 'year' => '2026')
+
+    get url.to_s
+    expect(page.at_css('.documents__active').text).to include(westmoor.name)
+    expect(page.at_css('.documents__active').text).
+      not_to include(westmoor.url_name)
   end
 
   it 'shows disclosure logs when the address also carries a document filter' do
@@ -183,6 +248,22 @@ RSpec.describe 'External release search and safety page' do
     expect(page.text).to include('Appealing a removal')
   end
 
+  it 'explains how search protects children and links to the report form' do
+    get '/releases/about'
+    section = page.at_css('section[aria-labelledby="about-children"]')
+    expect(section.at_css('h2#about-children').text).
+      to eq('Protecting children in search')
+    expect(section.text).to include(
+      'selected disclosure logs', 'pornography',
+      'suicide, self-harm or eating disorders', 'bullying',
+      'Children, parents', 'without an account'
+    )
+    expect(section.at_css('a[rel="nofollow"]')['href']).
+      to eq(new_content_report_path)
+    expect(page.at_css('#about-reporting').parent.text).
+      to include('harmful to children first')
+  end
+
   it 'lets group release pages search within the group' do
     make_release(westmoor, 'Parking permits', Date.new(2026, 2, 1))
 
@@ -206,6 +287,7 @@ RSpec.describe 'External release search and safety page' do
       expect(response).to have_http_status(:ok)
       expect(response.headers['Cache-Control']).to eq('private, no-store')
       expect(response.body).not_to include('unseenmarker', hidden.url)
+      expect(page.css('time.release-date[datetime="2026-03-01"]').size).to eq(3)
       expect(page.text).to include('Request received 1 Mar 2026',
                                    'Published 1 Mar 2026',
                                    'Log date 1 Mar 2026')

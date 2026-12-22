@@ -1,20 +1,35 @@
-<%= _('Your batch request "{{title}}" has been sent',
-      :title => @info_request_batch.title.html_safe) %>
+<%= _('Your batch request “{{title}}”', title: @info_request_batch.title.html_safe) %>
 
+<% if @outcomes.sent.any? -%>
+<%= n_('We sent it to one authority.',
+       'We sent it to {{count}} authorities.',
+       @outcomes.sent.size, count: @outcomes.sent.size) %>
 
-<%= _('Follow this link to see the requests:')%>
+<% end -%>
+<% if @outcomes.failed.any? -%>
+<%= _('We couldn’t send it to {{names}}. Open the request to see why.',
+      names: @outcomes.failed.map { |request| request.public_body.name }.join(', ').html_safe) %>
 
+<% end -%>
+<% if @outcomes.unresolved.any? -%>
+<%= _('Sending to {{names}} was interrupted. We haven’t sent it again in case it arrived.',
+      names: @outcomes.unresolved.map { |request| request.public_body.name }.join(', ').html_safe) %>
+
+<% end -%>
+<% if @outcomes.waiting.any? -%>
+<%= _('We haven’t sent it to {{names}} yet.',
+      names: @outcomes.waiting.map { |request| request.public_body.name }.join(', ').html_safe) %>
+
+<% end -%>
+<% if @unrequestable.any? -%>
+<%= _('We couldn’t include {{names}} in this batch.',
+      names: @unrequestable.map(&:name).join(', ').html_safe) %>
+
+<% end -%>
+<%= _('View your requests on {{site_name}}', site_name: site_name.html_safe) %>
 <%= @url %>
+<% if @unrequestable.any? -%>
 
-<% if !@unrequestable.empty? %>
-<%= _('Unfortunately, we do not have a working address for ' \
-      '{{public_body_names}}.',
-      :public_body_names => @unrequestable.map{|body| body.name}.join(", ").
-                              html_safe) %>
-<%= _('You may be able to find one on their website, or by phoning them ' \
-      'up and asking. If you manage to find one, then please send it to us:') %>
-
+<%= _('If you think our contact details for an authority are wrong, please let us know.') %>
 <%= help_contact_url %>
-
-<% end %>
--- <%= _('the {{site_name}} team', :site_name => site_name.html_safe) %>
+<% end -%>

@@ -48,13 +48,6 @@ module Disclosures
       @request = message.info_request
     end
 
-    def self.fingerprint(part)
-      Digest::SHA1.hexdigest(
-        [RULE_VERSION,
-         FoiAttachment::Content.fingerprint(part)].to_json
-      )
-    end
-
     # The parts that get a row. The Panel waits only for these.
     def self.eligible?(part)
       !part.erased? && !part.masking_failed?
@@ -63,13 +56,42 @@ module Disclosures
     def run
       # Raises if mail is unreadable so the job retries.
       message.parse_raw_email
-      parts = message.get_attachments_for_display.
-        filter_map { |part| FoiAttachment.find_by(id: part.id) }
+      file_ids = message.get_attachments_for_display.map(&:id)
+      main = message.get_main_body_text_part
+      available = message.foi_attachments.preload(:applied_revisions).
+        select { |part| self.class.eligible?(part) }.index_by(&:id)
+      saved = saved_suggestions(available)
+      missing = available.except(*saved.keys)
+      return if missing.empty?
+
+      # Snapshot source keys before reading blobs so concurrent replacements
+      # are detected on save.
+      sources = missing.transform_values do |part|
+        Suggestion.source_key(part)
+      end
+      results = classify_files(file_ids & missing.keys)
+      if main && missing.key?(main.id)
+        results[main] = unreadable(main, email: true) do
+          email_result(main.reload, saved.values + results.values)
+        end
+      end
+      save(results, sources)
+    end
+
+    private
+
+    def saved_suggestions(parts)
+      saved = Suggestion.where(incoming_message_id: message.id).
+        index_by(&:foi_attachment_id)
+      saved.select { |id, row| parts[id] && row.fresh?(parts[id]) }
+    end
+
+    def classify_files(ids)
       results = {}
       letters = []
       @opened = 0
       @started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-      parts.each do |part|
+      message.foi_attachments.where(id: ids).preload(:file_blob).each do |part|
         next unless self.class.eligible?(part)
 
         result, text = unreadable(part) { classify(part) }
@@ -77,15 +99,8 @@ module Disclosures
         letters << [part, text] if result.suggestion == 'pending_letter'
       end
       pick_letter(letters, results)
-      main = message.get_main_body_text_part
-      if main && !main.erased?
-        results[main] =
-          unreadable(main, email: true) { email_result(results.values) }
-      end
-      save(results)
+      results
     end
-
-    private
 
     def unreadable(part, email: false)
       yield
@@ -220,8 +235,8 @@ module Disclosures
       end
     end
 
-    def email_result(file_results)
-      text = message.get_main_body_text_part&.body_as_text&.string.to_s
+    def email_result(main, file_results)
+      text = main.body_as_text&.string.to_s
       head = text[0, 3000].split.join(' ')
       if file_results.any? { |result| result.suggestion == 'decision_letter' }
         result('set_aside',
@@ -284,21 +299,31 @@ module Disclosures
                  confident: confident)
     end
 
-    # Reloaded: reading a file can have masked it since it was loaded.
-    def save(results)
+    # Lock only around persistence; recheck source keys in case a replacement
+    # or concurrent job finished first.
+    def save(results, sources)
       results.each do |part, outcome|
-        part.reload
-        row = Suggestion.find_or_initialize_by(foi_attachment_id: part.id)
-        row.update!(incoming_message_id: message.id,
-                    fingerprint: self.class.fingerprint(part),
-                    rule_version: RULE_VERSION,
-                    suggestion: outcome.suggestion,
-                    rule: outcome.rule,
-                    reason: outcome.reason,
-                    confident: outcome.confident,
-                    display_name: part.display_filename,
-                    content_type: part.content_type,
-                    byte_size: part.file_blob&.byte_size)
+        part.with_lock do
+          next unless part.incoming_message_id == message.id
+          next unless self.class.eligible?(part)
+
+          source = sources.fetch(part.id)
+          next unless Suggestion.source_key(part) == source
+
+          row = Suggestion.find_or_initialize_by(foi_attachment_id: part.id)
+          next if row.persisted? && row.fresh?(part)
+
+          row.update!(incoming_message_id: message.id,
+                      fingerprint: source,
+                      rule_version: RULE_VERSION,
+                      suggestion: outcome.suggestion,
+                      rule: outcome.rule,
+                      reason: outcome.reason,
+                      confident: outcome.confident,
+                      display_name: part.display_filename,
+                      content_type: part.content_type,
+                      byte_size: part.file_blob&.byte_size)
+        end
       end
     end
   end

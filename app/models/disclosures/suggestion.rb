@@ -26,9 +26,29 @@ module Disclosures
     belongs_to :incoming_message
     belongs_to :foi_attachment
 
+    # Key suggestions by arrival or replacement revision so redaction,
+    # conversion, or publication does not invalidate them.
+    def self.source_key(part)
+      upload = last_upload(part)
+      upload ? "upload/#{upload.id}" : "part/#{part.id}"
+    end
+
+    def self.last_upload(part)
+      part.applied_revisions.find { |revision| revision.kind == 'upload' }
+    end
+
     def fresh?(part)
-      rule_version == Suggester::RULE_VERSION &&
-        fingerprint == Suggester.fingerprint(part)
+      return false unless foi_attachment_id == part.id &&
+                          incoming_message_id == part.incoming_message_id
+
+      # Legacy rows store a 40-char SHA-1 digest; treat as current unless a
+      # replacement occurred afterwards.
+      if fingerprint.match?(/\A[0-9a-f]{40}\z/)
+        upload = self.class.last_upload(part)
+        return !upload || (upload.applied_at && upload.applied_at <= updated_at)
+      end
+
+      fingerprint == self.class.source_key(part)
     end
 
     def label

@@ -47,9 +47,9 @@
     </section>
   <% end %>
 
-  <p class="topics__other">
-    <%= link_to _('Search documents'), disclosure_documents_path %><%= MetaLine::GAP %>
-    <%= link_to _('Browse disclosure logs'), external_releases_path %><%= MetaLine::GAP %>
+  <nav class="topics__other" aria-label="<%= _('More ways to browse') %>">
+    <%= link_to _('Search documents'), disclosure_documents_path %>
+    <%= link_to _('Browse disclosure logs'), external_releases_path %>
     <%= link_to _('Browse authorities'), authority_groups_path %>
-  </p>
+  </nav>
 </div>

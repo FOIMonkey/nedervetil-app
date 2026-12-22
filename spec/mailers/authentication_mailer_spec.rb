@@ -12,6 +12,8 @@ RSpec.describe AuthenticationMailer do
     expect(message['Return-Path'].value).to be_present
     expect(message.body.decoded).
       to include('/profile/change_password/invented-reset-token')
+    expect(message.body.decoded).
+      to include('within an hour', 'ignore this email')
     expect(message.body.decoded).not_to include('jonespassword',
       user.encrypted_password)
   end
@@ -23,7 +25,9 @@ RSpec.describe AuthenticationMailer do
     expect(message.body.decoded).to include(
       '/c/invented-confirmation-token?draft_claim=invented-purpose-bound-claim'
     )
-    expect(message.body.decoded).to include('need to sign in')
+    expect(message.body.decoded).
+      to include('Choose a password', '24 hours', 'need to sign in',
+                 'won’t send a request')
     expect(message.body.decoded).not_to include('jonespassword')
   end
 end

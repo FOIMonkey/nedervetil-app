@@ -45,7 +45,10 @@ module AuthorityFeeds
              else
                kind.sub(/\A\p{Lu}(?=\p{Ll})/, &:downcase)
              end
-      phrase = if text.match?(/\A[aeiou]/i)
+      text = _('central government body') if text.casecmp?('central government')
+      vowel_sound = text.match?(/\A(?:NHS\b|[aeiou])/i) &&
+                    !text.match?(/\A(?:unitary|university)\b/i)
+      phrase = if vowel_sound
                  _('an {{kind}}', kind: text)
                else
                  _('a {{kind}}', kind: text)

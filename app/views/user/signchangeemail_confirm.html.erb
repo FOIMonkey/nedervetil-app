@@ -1,16 +1,8 @@
-<% @title = _('Now check your email!') %>
-
+<% @title = _('Check your new inbox') %>
 <%= page_band %>
 
-<p class="confirmation_message">
-  <%= _("We've sent an email to your new email address. You'll need to " \
-        "click the link in it before your email address will be changed.") %>
-</p>
-
-<p class="confirmation_message">
-  <small>
-    <%= _('If you use web-based email or have "junk mail" filters, also ' \
-          'check your bulk/spam mail folders. Sometimes, our messages are ' \
-          'marked that way.') %>
-  </small>
-</p>
+<div class="sign-page">
+  <p><%= _('If the new address is available, you’ll get a link to confirm the change. It expires in 24 hours.') %></p>
+  <p><%= _('Keep using your current address to sign in until you’ve confirmed the change.') %></p>
+  <p><%= link_to _('Try another address'), signchangeemail_path %></p>
+</div>

@@ -1,0 +1,31 @@
+<% facets.each do |key, values| %>
+  <% current = search.filters[key].to_s %>
+  <% choices = values.map { |value, label, _| [value.to_s, label] } %>
+  <% choices.unshift([current, search.label_for(key, current)]) if current.present? && choices.none? { |value, _| value == current } %>
+  <% limited = key == :body && search.facet(:body).size > choices.size %>
+  <% hint_id = "body-filter-hint-#{compact ? 'compact' : 'sidebar'}" if limited %>
+  <% choices.unshift(['', _('All')]) %>
+  <% if compact %>
+    <label class="documents-facet__title" for="filter-<%= key %>"><%= search.title_for(key) %></label>
+    <%= select_tag key, options_for_select(choices.map(&:reverse), current),
+                   id: "filter-#{key}", class: 'documents-facet__select',
+                   'aria-describedby': (hint_id if limited) %>
+  <% else %>
+    <fieldset class="documents-facet"<% if limited %> aria-describedby="<%= hint_id %>"<% end %>>
+      <legend class="documents-facet__title"><%= search.title_for(key) %></legend>
+      <ul class="documents-facet__list">
+        <% choices.each do |value, label| %>
+          <li class="documents-facet__item">
+            <label><input type="radio" name="<%= key %>" value="<%= value %>"<%= ' checked' if value == current %>> <span><%= label %></span></label>
+          </li>
+        <% end %>
+      </ul>
+    </fieldset>
+  <% end %>
+  <% if limited %>
+    <p class="documents-facet__hint" id="<%= hint_id %>">
+      <%= _('The list shows authorities with the most matches.') %>
+      <%= link_to _('Find another authority'), request_journey_destination('authorities') %>
+    </p>
+  <% end %>
+<% end %>

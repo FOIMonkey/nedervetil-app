@@ -262,7 +262,10 @@ RSpec.describe 'The box and text editors', js: true do
         expect(page).to have_css('.redaction-box', count: 2)
         expect(page).to have_css('#publish-new-boxes li', count: 2)
 
-        click_button 'Save redactions'
+        expect(page).to have_text('search results and AI answers')
+        expect(find_button('Save and share')['aria-describedby']).
+          to eq('publish-visibility')
+        click_button 'Save and share'
         expect(page).to have_text('Waiting to start')
         perform_enqueued_jobs(only: Disclosures::PublishJob)
         expect(page).to have_current_path(
@@ -297,9 +300,14 @@ RSpec.describe 'The box and text editors', js: true do
         page.execute_script(<<~JS, field)
           arguments[0].setSelectionRange(6, 19)
         JS
-        click_button 'Hide'
+        expect(page).to have_no_button('Save and share')
+        click_button 'Redact'
+        expect(page).to have_text('search results and AI answers')
+        expect(find_button('Save and share')['aria-describedby']).
+          to eq('publish-visibility')
         expect(field.value).to eq("Name: [redacted]\n")
         click_button 'Undo'
+        expect(page).to have_no_button('Save and share')
         expect(field.value).to eq("Name: Alice Example\n")
         click_button 'Redo'
         expect(field.value).to eq("Name: [redacted]\n")

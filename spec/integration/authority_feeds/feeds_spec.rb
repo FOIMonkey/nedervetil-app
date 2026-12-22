@@ -186,6 +186,40 @@ RSpec.describe 'Authority pages fed by data' do
       expect(page.at_css('.holds-caveats')).to be_nil
     end
 
+    it 'offers a way to look elsewhere without an empty sidebar or invented activity' do
+      body = FactoryBot.create(:public_body, tag_string: 'scotland')
+      get "/body/#{body.url_name}"
+      expect(response).to have_http_status(:ok)
+      expect(page.at_css('.body-hub .group-page__side')).to be_nil
+      expect(page.at_css('.useful-links')).to be_nil
+      expect(page.css('.body-hub a').map { _1['href'] }).
+        to eq(['/topics?nation=scotland', '/documents'])
+
+      release(body, 'Gritting routes', Date.current)
+      get "/body/#{body.url_name}"
+      expect(page.at_css('#body-look')).to be_nil
+      expect(page.at_css('#body-releases')).to be_present
+      expect(page.at_css('.useful-links')).to be_nil
+    end
+
+    it 'keeps the public links and the signed-in correction route when no other links apply' do
+      body = FactoryBot.create(
+        :public_body,
+        disclosure_log: 'https://example.invalid/log',
+        publication_scheme: 'https://example.invalid/scheme'
+      )
+      get "/body/#{body.url_name}"
+      expect(page.at_css('.group-page__main .useful-links')).to be_present
+      expect(page.at_css('.group-page__side #body-look')).to be_present
+      expect(page.css('.useful-links a').map { _1['href'] }).
+        to eq(['https://example.invalid/log', 'https://example.invalid/scheme'])
+
+      sign_in(FactoryBot.create(:user))
+      other = FactoryBot.create(:public_body)
+      get "/body/#{other.url_name}"
+      expect(texts('.useful-links li a')).to eq(['Report wrong email'])
+    end
+
     it 'links to their spending data from a spending: tag, as it is' do
       glenmoor.update!(tag_string: "#{glenmoor.tag_string} spending:https://glenmoor.example.invalid/spend?year=2026",
                        last_edit_editor: 'test', last_edit_comment: 'test')
@@ -241,6 +275,20 @@ RSpec.describe 'Authority pages fed by data' do
       get "/body/#{glenmoor.url_name}/documents", params: { q: 'parking' }
       expect(texts('.body-elsewhere .group-page__external')).
         to eq(['Parking fines by ward (another site)'])
+      expect(texts('#body-releases')).to eq(['Matching releases'])
+      expect(texts('.body-query')).to eq(['Results for “parking” Clear search'])
+      expect(page.at_css('.body-query a')['href']).
+        to eq("/body/#{glenmoor.url_name}/documents")
+    end
+
+    it 'offers the same search across the archive when a body has no match' do
+      release(glenmoor, 'Bin collections', Date.new(2026, 10, 2))
+      path = "/body/#{glenmoor.url_name}/documents"
+      get path, params: { q: 'roads & bridges' }
+      expect(texts('.body-query').first).
+        to start_with('Nothing matches “roads & bridges” here.')
+      expect(page.css('.body-query a').map { _1['href'] }).
+        to eq(['/documents?q=roads+%26+bridges', path])
     end
   end
 
@@ -406,6 +454,8 @@ RSpec.describe 'Authority pages fed by data' do
       statistics(kirkhaven, %w[2025-26])
       police
       get '/groups/scotland/foi_record'
+      expect(texts('#stats-table')).to eq(['Authorities with figures, 2025–26'])
+      expect(page.at_css('.foi-table')['aria-labelledby']).to eq('stats-table')
       expect(texts('.foi-table tbody th')).
         to eq(['Kirkhaven Council', 'Glenmoor Council'])
       expect(page.css('.foi-table tbody tr').first.css('th, td').
@@ -413,6 +463,8 @@ RSpec.describe 'Authority pages fed by data' do
         to eq(['Kirkhaven Council', '1,200', '92%', '70%'])
 
       get '/groups/scotland/authorities'
+      expect(texts('.members__more a')).
+        to eq(['Search all authorities', 'Public body missing?'])
       expect(texts('.members__kind h2')).to eq(['Scottish councils', 'Others'])
       expect(texts('.members__list li').first).to eq('Glenmoor Council')
       expect(page.css('svg.group-map a').map { |a| a.at_css('title').text }).

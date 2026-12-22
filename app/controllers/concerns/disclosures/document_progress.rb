@@ -3,12 +3,16 @@ module Disclosures
   module DocumentProgress
     private
 
-    def show_document_work(work, path)
+    def prepare_document_work(work, path)
       @work = work
       @work_path = path
       @title = _('Document progress')
       response.headers['Cache-Control'] = 'private, no-store'
       set_no_crawl_headers
+    end
+
+    def show_document_work(work, path)
+      prepare_document_work(work, path)
       respond_to do |format|
         format.html do
           if work.active?

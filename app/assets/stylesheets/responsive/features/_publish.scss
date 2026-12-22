@@ -88,7 +88,8 @@
   width: 100%;
   min-height: var(--action-large);
   margin: 0;
-  padding: var(--space-2) var(--space-4);
+  // Narrow horizontal padding at high text zoom.
+  padding: var(--space-2) min(var(--space-4), 5%);
   border: var(--border) solid var(--color-text);
   border-radius: 0;
   background: var(--color-panel);
@@ -234,6 +235,34 @@
   display: grid;
   gap: var(--space-2);
   margin: 0;
+}
+
+.publish-visibility {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
+  text-wrap: balance;
+
+  &:has(+ .publish-check) {
+    margin-bottom: var(--space-5);
+  }
+}
+
+.publish-privacy {
+  padding-top: var(--space-2);
+  border-top: var(--border-hair) solid var(--color-line);
+
+  > summary {
+    @include publish-disclosure;
+  }
+
+  &[open] > summary {
+    @include publish-disclosure-open;
+  }
+
+  p {
+    margin: var(--space-2) 0 0;
+  }
 }
 
 .publish-note {
@@ -383,16 +412,9 @@
   margin-top: var(--space-3);
 }
 
-// Once the ticks are open, what's being asked is the ticks.
+// Hide the bulk submit button while per-file selection is open.
 .publish-answers__form:has(.publish-which[open]) > button.publish-answer--primary {
-  border-color: var(--color-text);
-  background: var(--color-panel);
-  color: var(--color-text);
-
-  &:hover {
-    background: var(--color-text);
-    color: var(--color-page);
-  }
+  display: none;
 }
 
 // Waiting.
@@ -513,25 +535,30 @@
   }
 }
 
-// Anything to hide: one card a document.
+// Review and share.
 .publish-doc {
-  display: grid;
-  grid-template-columns: 9.5rem minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--space-4);
   align-items: start;
   padding-bottom: var(--space-4);
   border-bottom: var(--border-hair) solid var(--color-line);
 
   @media (max-width: 30em) {
-    grid-template-columns: 6.5rem minmax(0, 1fr);
     gap: var(--space-3);
   }
 }
 
 .publish-thumb {
   display: block;
+  box-sizing: border-box;
+  flex: 0 0 9.5rem;
   padding: var(--space-2);
   background: var(--color-desk);
+
+  @media (max-width: 30em) {
+    flex-basis: 6.5rem;
+  }
 }
 
 a.publish-thumb,
@@ -594,8 +621,10 @@ a.publish-thumb:visited {
   white-space: pre-wrap;
 }
 
+// Expand details full-width when no preview fits alongside.
 .publish-doc__text {
   display: grid;
+  flex: 1 1 10rem;
   gap: var(--space-1);
   min-width: 0;
 }
@@ -840,7 +869,7 @@ a.publish-thumb:visited {
   }
 }
 
-// Asking an admin to hide something.
+// Asking an admin for a redaction.
 .publish-ask-admin {
   label {
     margin: 0;
@@ -1282,29 +1311,40 @@ button.publish-tool {
   }
 }
 
-// On a phone only the button stays at the foot of the window, slim, over a page
-// that is still there to draw on; the note waits below the pages. Not when
-// zoomed in so far that the window is short.
 @media (max-width: 56em) {
   .request-flow--two.publish-work {
     row-gap: var(--space-5);
   }
 }
 
-@media (max-width: 56em) and (min-height: 30em) {
-  .publish-view button.publish-save__go {
+// Keep notice grouped with the save button (measured by box editor scroll);
+// disable sticky positioning on short or zoomed viewports.
+@media (min-width: 20em) and (max-width: 56em) and (min-height: 40em) {
+  // Unstick primary save button while the admin-redaction form is open.
+  .publish-view .publish-side:not(:has(.publish-ask-fold[open])) .publish-save__go {
     position: fixed;
     z-index: 5;
     right: 0;
     bottom: 0;
     left: 0;
-    width: 100%;
-    min-height: 3.25rem;
-    border-width: var(--border) 0 0;
+    border-top: var(--border-hair) solid var(--color-line);
+    background: var(--color-panel);
+
+    .publish-visibility {
+      margin: 0;
+      padding: var(--space-2) var(--space-4);
+      line-height: var(--leading-snug);
+      text-align: center;
+    }
+
+    button.publish-answer {
+      min-height: 3.25rem;
+      border-width: var(--border) 0 0;
+    }
   }
 
-  .publish-page:has(.publish-save:not([hidden])) {
-    padding-bottom: calc(3.25rem + var(--space-7));
+  .publish-page:has(.publish-save:not([hidden])):not(:has(.publish-ask-fold[open])) {
+    padding-bottom: calc(8rem + var(--space-7));
   }
 }
 

@@ -119,7 +119,7 @@ module AuthorityGroups
       return entry[1] if entry
       return group_titles[value] if key == :group && group_titles[value]
       return _(Topics::Topic::NATIONS[value]) if key == :group && nation?(value)
-      return PublicBody.find_by_url_name(value)&.name || value if key == :body
+      return PublicBody.listed_name(value) if key == :body
 
       value
     end

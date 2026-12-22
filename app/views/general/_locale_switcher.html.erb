@@ -1,5 +1,6 @@
 <div id="user_locale_switcher" class="locale-list">
-  <% if @locales[:available].any? %>
+  <%# Omit locale switcher on private/one-time URLs to avoid copying tokens into links. %>
+  <% if @locales[:available].any? && !private_url? %>
     <p class="locale-list-trigger <% @locales[:current] %>">
       <strong class="current-locale"><%= locale_name(@locales[:current]) %></strong>
     </p>

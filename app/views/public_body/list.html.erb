@@ -24,9 +24,21 @@
     </h2>
   <% end %>
 
-  <%= render :partial => 'body_listing', :locals => { :public_bodies => @public_bodies } %>
-  <%= will_paginate(@public_bodies) %><br/>
-  <%= link_to _("Can't find the one you want?"), help_requesting_path(:anchor => 'missing_body') %>
+  <% if @public_bodies.total_entries.zero? && (params[:public_body_query].present? || @category || @tag.to_s.size == 1) %>
+    <% if params[:public_body_query].present? %>
+      <p><%= _('Try a shorter name or check the spelling. We don’t list every public body. You can also ask the body directly through its website.') %></p>
+    <% else %>
+      <p><%= _('There are no public bodies in this list yet.') %> <%= _('{{search}} or ask the body directly through its website.', search: link_to(_('Search all authorities'), request_journey_destination('authorities'))) %></p>
+    <% end %>
+    <%# Never pass the visitor's search query to the external site URL. %>
+    <% if (url = Topics::OtherSite.url) %>
+      <%= render 'topics/topics/public_request', url: url, about: nil %>
+    <% end %>
+  <% else %>
+    <%= render partial: 'body_listing', locals: { public_bodies: @public_bodies } %>
+  <% end %>
+  <%= will_paginate(@public_bodies) %>
+  <p><%= link_to _('Help finding an authority'), help_requesting_path(anchor: 'missing_body'), class: 'body-search__help' %></p>
 </div>
 
 <div id="right_column_flip" class="right_column_flip">
@@ -40,15 +52,14 @@
     </li>
   </ul>
 
-  <% PublicBody.categories.each do |heading| %>
+  <% PublicBody.directory_filters.each do |heading, categories| %>
     <h3><%= heading.title %></h3>
     <ul>
-      <% heading.children.each do |category| %>
-        <% next unless category.category_tag.present? %>
+      <% categories.each do |category| %>
         <li>
           <%= link_to_unless (@tag == category.category_tag),
             category.title,
-            list_public_bodies_by_tag_path(category.category_tag) %>
+            request_journey_link_path(list_public_bodies_by_tag_path(category.category_tag)) %>
         </li>
       <% end %>
     </ul>

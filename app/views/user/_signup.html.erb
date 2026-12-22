@@ -14,7 +14,7 @@
 
     <p>
       <label class="form_label" for="user_signup_email"><%= _('Your e-mail:') %></label>
-      <%= text_field 'user_signup', 'email', { :size => 20, :autocomplete => 'email' } %>
+      <%= text_field 'user_signup', 'email', { :size => 20, :autocomplete => 'email', :inputmode => 'email', :autocapitalize => 'none' } %>
     </p>
 
     <div class="form_item_note">

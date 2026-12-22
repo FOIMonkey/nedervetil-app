@@ -7,7 +7,8 @@ module Search
         MAX_BYTES = 252
 
         def initialize(query_string, exclude_tags: [])
-          @exclude_tags = exclude_tags
+          # Applies to both prefix and spelling matches, before counting.
+          @exclude_tags = Array(exclude_tags) | [PublicBody::TEST_TAG]
           super(query_string, {})
         end
 

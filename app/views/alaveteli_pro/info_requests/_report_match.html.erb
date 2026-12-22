@@ -1,0 +1,4 @@
+<%# Open in a new tab with only the public identifier; never pass draft data. %>
+<%= link_to new_content_report_path(**identifier), target: '_blank', rel: 'nofollow noopener noreferrer', class: 'release-report-link' do %>
+  <%= _('Report') %><span class="visually-hidden"> <%= _('“{{title}}” (opens in a new tab)', title: title) %></span>
+<% end %>

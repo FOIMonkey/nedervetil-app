@@ -116,7 +116,7 @@ RSpec.describe 'What a request page costs' do
       statements(path)
     end
 
-    expect(response.body).to include('Anything to hide?')
+    expect(response.body).to include('Review and share')
     expect(many).to eq(few)
   end
 end

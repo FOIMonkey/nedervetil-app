@@ -40,6 +40,10 @@ RSpec.describe 'The front page and version', type: :request do
     it 'renders the front page successfully' do
       get frontpage_path
       expect(response).to be_successful
+      expect(page.at_css('main#content[tabindex="-1"]')).to be_present
+      expect(page.at_css('a.skip-to-link')['href']).to eq('#content')
+      expect(page.at_css('title').text.squish).
+        to start_with('Find public information - ')
     end
 
     it 'renders the front page with default language' do

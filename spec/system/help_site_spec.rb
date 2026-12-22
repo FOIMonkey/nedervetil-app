@@ -32,6 +32,33 @@ RSpec.describe 'Help from a help pack, in a browser', js: true do
       expect(page).to have_css('#help-browse', visible: :visible)
     end
 
+    it 'links section numbers and refusal searches to the checker without including the search term' do
+      visit '/help'
+      expect(page).to have_link('Check a refusal', href: '/help/refusals')
+      expect(page).
+        to have_link('Reply deadlines', href: '/help/visiting/opening-hours')
+      expect(page).to have_link('FOI glossary', href: '/help/words')
+      terms = ['Section 12', 's.43', 'S.22A', '40(2)', 'Reg 12(4)(b)',
+               'cost limit', 'refused']
+      terms.each do |search|
+        fill_in 'help-find', with: search
+        expect(page).to have_css('#help-found a[href="/help/refusals"]',
+                                 text: 'Check a refusal')
+        expect(page).to have_no_css('#help-found .help-none')
+      end
+      fill_in 'help-find', with: '20 working days'
+      expect(page).to have_no_css('#help-found a[href="/help/refusals"]')
+    end
+
+    it 'recognises the same exact search phrases as site search' do
+      visit '/help'
+      fill_in 'help-find', with: 'When  is it DUE?'
+      expect(page).to have_css('#help-found a[href="/help/borrowing/how-long"]',
+                               count: 1)
+      fill_in 'help-find', with: 'date'
+      expect(page).to have_css('#help-found .help-none')
+    end
+
     it 'says when nothing matches, with a way to get in touch' do
       visit '/help'
       fill_in 'help-find', with: 'zeppelin'
@@ -93,6 +120,16 @@ RSpec.describe 'Help from a help pack, in a browser', js: true do
       word.click
       expect(word['aria-expanded']).to eq('false')
       expect(page).to have_no_css('.help-word-means')
+    end
+
+    it 'opens with Space and closes with Escape without moving focus' do
+      visit '/help/borrowing/how-long'
+      word = first('.help-word')
+      word.send_keys(:space)
+      expect(page).to have_css('.help-word-means')
+      word.send_keys(:escape)
+      expect(page).to have_no_css('.help-word-means')
+      expect(page).to have_css('.help-word[aria-expanded="false"]:focus')
     end
 
     it 'is explained in place, once, after Turbo visits and Back' do

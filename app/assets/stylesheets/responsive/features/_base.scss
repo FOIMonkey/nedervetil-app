@@ -23,6 +23,13 @@ body {
   line-height: var(--leading-body);
 }
 
+// Prevent long words from overflowing narrow columns at high text zoom.
+@media (max-width: 19em) {
+  #content {
+    overflow-wrap: anywhere;
+  }
+}
+
 // Size the column to the wider of the two weights. The hidden row takes no
 // height and leaves just the real label in the link or button's accessible name.
 [data-nav-label] {
@@ -88,8 +95,14 @@ a:focus-visible {
   font-weight: var(--weight-bold);
 }
 
+#content:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}
+
 // More space above a heading than below it, so it belongs to what follows.
 h1, h2, h3, h4, h5, h6 {
+  overflow-wrap: anywhere;
   margin: var(--space-6) 0 var(--space-3);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -152,6 +165,7 @@ form input[type="text"],
 form input[type="password"],
 form input[type="email"],
 form input[type="search"],
+form input[type="url"],
 select,
 textarea {
   height: auto;
@@ -214,6 +228,8 @@ form.button_to button,
 a.link_button_green {
   @include input-button-size-standard;
   display: inline-block;
+  max-width: 100%;
+  white-space: normal;
   margin: 0;
   border: var(--border) solid var(--color-highlight-edge);
   border-radius: var(--radius);

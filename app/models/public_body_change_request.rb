@@ -39,11 +39,16 @@ class PublicBodyChangeRequest < ApplicationRecord
   validates_presence_of :user_email,
                         message: N_("Please enter your email address"),
                         unless: proc { |change_request| change_request.user }
-  validate :user_email_format,
-           unless: proc { |change_request| change_request.user_email.blank? }
-  validate :body_email_format,
-           unless:
-             proc { |change_request| change_request.public_body_email.blank? }
+  validates :user_name, mail_header: {
+    maximum: 255,
+    message: N_('Enter your name on one line, up to 255 characters')
+  }, if: :will_save_change_to_user_name?
+  validates :public_body_name, mail_header: {
+    maximum: 950,
+    message: N_('Enter the authority name on one line, up to 950 characters')
+  }, if: :will_save_change_to_public_body_name?
+  validate :user_email_format, if: :will_save_change_to_user_email?
+  validate :body_email_format, if: :will_save_change_to_public_body_email?
   # Checked only on change so legacy invalid values don't block closing.
   validates :source_url,
             http_url: { message: N_('Please enter a web address, such as ' \
@@ -127,15 +132,7 @@ class PublicBodyChangeRequest < ApplicationRecord
   end
 
   def thanks_notice
-    if add_body_request?
-      _("Your request to add an authority has been sent. Thank you for " \
-        "getting in touch! We'll get back to you soon.")
-    else
-      _("Your request to update the address for {{public_body_name}} has " \
-        "been sent. Thank you for getting in touch! We'll get back to you " \
-        "soon.",
-        public_body_name: authority_name)
-    end
+    _('We’ve received your suggestion. Thank you.')
   end
 
   def send_response(subject, response)
@@ -174,14 +171,15 @@ class PublicBodyChangeRequest < ApplicationRecord
   private
 
   def body_email_format
-    return if MySociety::Validate.is_valid_email(public_body_email)
+    return if public_body_email.blank?
+    return if MailHeaderValidator.address?(public_body_email)
 
     errors.add(:public_body_email,
                _("The authority email doesn't look like a valid address"))
   end
 
   def user_email_format
-    return if MySociety::Validate.is_valid_email(user_email)
+    return if user_email.blank? || MailHeaderValidator.address?(user_email)
 
     errors.add(:user_email, _("Your email doesn't look like a valid address"))
   end

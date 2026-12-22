@@ -88,15 +88,10 @@
 }
 
 .home-topics__summary {
+  overflow-wrap: anywhere;
   display: block;
   color: var(--color-header-soft);
   font-size: var(--text-md);
-
-  @include respond-min($main_menu-mobile_menu_cutoff) {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
 }
 
 .home-topics__row:hover .home-topics__title {
@@ -142,6 +137,7 @@
 }
 
 a.asked__question {
+  overflow-wrap: anywhere;
   font-size: var(--text-2xl);
   font-weight: 300;
   line-height: 1.25;
@@ -224,6 +220,7 @@ a.asked__question {
 }
 
 a.paper__title {
+  overflow-wrap: anywhere;
   display: block;
   margin-top: var(--space-2);
   font-weight: var(--weight-medium);
@@ -360,15 +357,6 @@ a.paper__title {
   font-size: var(--text-sm);
 }
 
-// The band on a topic page has less padding than elsewhere, so the holders start higher.
-.topic-page .page-band {
-  padding: var(--space-4) 0 var(--space-5);
-
-  @include respond-min($main_menu-mobile_menu_cutoff) {
-    padding: var(--space-5) 0 var(--space-6);
-  }
-}
-
 .topic-page__find {
   margin: var(--space-4) 0 0;
 }
@@ -438,82 +426,67 @@ a.paper__title {
   gap: var(--space-4);
 }
 
-.topic-questions__ask {
-  font-weight: var(--weight-bold);
-}
-
+// Keep disclosure details in reading order without stretching sibling controls.
 .ask-elsewhere {
-  position: relative;
+  min-width: 0;
+  max-width: 100%;
 
-  // The padding makes a 44px touch target; the negative margin keeps it out of the layout.
   > summary {
-    margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
-    padding: var(--space-3) var(--space-2);
+    max-width: 100%;
+    gap: var(--space-3);
     list-style: none;
     cursor: pointer;
-    text-decoration: underline;
-
-    &:hover {
-      text-decoration-thickness: 2px;
-    }
 
     &::-webkit-details-marker {
       display: none;
     }
+
+    &::after {
+      content: "";
+      width: 0.5em;
+      height: 0.5em;
+      border-right: 2px solid;
+      border-bottom: 2px solid;
+      transform: translateY(-0.12em) rotate(45deg);
+    }
+  }
+
+  &[open] > summary::after {
+    transform: translateY(0.12em) rotate(225deg);
   }
 }
 
 .ask-elsewhere__note {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 3;
-  width: 22rem;
-  max-width: 80vw;
-  margin: var(--space-2) 0 0;
-  padding: var(--space-3) var(--space-4);
-  border: var(--border) solid var(--color-text);
-  background: var(--color-page);
-  color: var(--color-text);
-  font-size: var(--text-md);
-  font-weight: var(--weight-regular);
-  text-align: left;
+  max-width: 38rem;
+  margin-top: var(--space-3);
+  padding-inline-start: var(--space-4);
+  border-inline-start: var(--border-rule) solid currentColor;
+  text-align: start;
 
-  .page-band & {
-    left: 0;
-    right: auto;
+  p {
+    margin: 0;
+    font-size: var(--text-base);
+    line-height: var(--leading-body);
   }
 
-  .page-band & a,
-  .page-band & a:link,
-  .page-band & a:visited {
-    color: var(--color-link);
-  }
-
-  .page-band & a:focus-visible {
-    color: var(--color-on-highlight);
+  p + p {
+    margin-top: var(--space-2);
   }
 }
 
-// On a phone the actions sit under the question, so the note opens in the page below them.
-@media (max-width: 58em) {
-  .topic-questions__actions {
-    flex-wrap: wrap;
-  }
-
-  .topic-questions__actions .ask-elsewhere[open] {
-    flex-basis: 100%;
-  }
-
-  .topic-questions__actions .ask-elsewhere__note {
-    position: static;
-    width: auto;
-    max-width: none;
-  }
+.public-request {
+  margin: 0;
+  max-width: 38rem;
+  font-size: var(--text-base);
+  line-height: var(--leading-body);
 }
 
-.topic-holders__site {
-  font-weight: var(--weight-regular);
+.public-request__link {
+  display: block;
+  width: fit-content;
+  padding-block: var(--space-2);
+  font-weight: var(--weight-bold);
+  overflow-wrap: anywhere;
 }
 
 .topic-published,
@@ -581,6 +554,18 @@ a.paper__title {
 
 .topics__other {
   color: var(--color-text-soft);
+}
+
+nav.topics__other {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+  }
 }
 
 @include topic_steps.styles;

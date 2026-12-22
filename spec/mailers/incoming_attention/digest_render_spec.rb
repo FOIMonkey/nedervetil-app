@@ -25,7 +25,7 @@ RSpec.describe 'Lean notification summaries' do
     attention = notice(nil, 'REVIEW')
     routine = notice(nil, 'SKIP')
     body = render_summary([attention, routine])
-    expect(body).to include('Needs you', 'Also')
+    expect(body).to include('To review', 'Other updates')
     [attention, routine].each do |row|
       message = row.info_request_event.incoming_message
       expect(body).
@@ -39,8 +39,8 @@ RSpec.describe 'Lean notification summaries' do
     row = notice(nil, 'REVIEW')
     row.info_request_event.update_columns(last_described_at: Time.current)
     body = render_summary([row])
-    expect(body).to include('Also', '· Replied')
-    expect(body).not_to include('Needs you', 'Other reply to review')
+    expect(body).to include('Other updates', '· Replied')
+    expect(body).not_to include('To review', 'Other reply to review')
     shown = IncomingAttention::Digest.presentation(user, [row])
     expect(shown.sections[:needs_attention]).to be_empty
     expect(shown.sections[:already_reviewed]).not_to be_empty
@@ -63,7 +63,8 @@ RSpec.describe 'Lean notification summaries' do
     overdue = FactoryBot.create(:daily_notification, user: user,
                                                      info_request_event: event)
     body = render_summary([overdue, notice(nil, 'SKIP')])
-    expect(body).to include('Needs you', 'Also', target.title, 'Late · due')
+    expect(body).to include('To review', 'Other updates', target.title,
+                            'Reply expected by')
   end
 
   [false, true].each do |enabled|

@@ -26,6 +26,33 @@ module DisclosuresHelpers
     get receipt
   end
 
+  # Build signed seen params for the given documents' current state.
+  def seen_params(*documents)
+    { seen: documents.to_h do |document|
+      document.reload
+      [document.public_id, Disclosures::Seen.token(document)]
+    end }
+  end
+
+  # Extract form inputs from the last response for the form posting to path.
+  def form_fields(path)
+    form = Nokogiri::HTML(response.body).at_css("form[action='#{path}']")
+    raise "No form posts to #{path}" unless form
+
+    form.css('input[name]').each_with_object({}) do |input, fields|
+      name = input['name']
+      next if name == 'authenticity_token'
+
+      if name.end_with?('[]')
+        (fields[name.delete_suffix('[]')] ||= []) << input['value']
+      elsif (match = name.match(/\A(\w+)\[([^\]]+)\]\z/))
+        (fields[match[1]] ||= {})[match[2]] = input['value']
+      else
+        fields[name] = input['value']
+      end
+    end
+  end
+
   def get_check(path)
     get path
     perform_enqueued_jobs(only: Disclosures::RenderJob)

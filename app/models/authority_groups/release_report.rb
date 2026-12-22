@@ -32,10 +32,10 @@ module AuthorityGroups
     DOCUMENT_REASONS = %w[illegal personal_data other].freeze
     RELEASE_REASONS = %w[illegal personal_data broken_link other].freeze
     REASON_LABELS = {
-      'illegal' => N_('Illegal or harmful content'),
+      'illegal' => N_('Illegal content or content harmful to children'),
       'personal_data' => N_('Personal details published by mistake'),
       'broken_link' => N_('Broken or wrong link'),
-      'removal_appeal' => N_('Ask to restore a hidden listing'),
+      'removal_appeal' => N_('Appeal a removal'),
       'other' => N_('Something else')
     }.freeze
     STATUSES = %w[open hidden restored dismissed].freeze
@@ -75,9 +75,11 @@ module AuthorityGroups
     validates :status, inclusion: { in: STATUSES }
     validates :details,
               presence: { message: N_('Tell us what the problem is') },
-              length: { maximum: DETAILS_MAX }
+              length: { maximum: DETAILS_MAX,
+                        too_long: N_('Keep your report to 4,000 characters ' \
+                                     'or fewer') }
     validates :resolution_note, length: { maximum: NOTE_MAX }, allow_blank: true
-    validate :reporter_email_format, if: -> { reporter_email.present? }
+    validate :reporter_email_format, if: :will_save_change_to_reporter_email?
     validate :reported_url_format
     validate :appeal_has_url
 
@@ -164,6 +166,26 @@ module AuthorityGroups
       end
     end
 
+    # Closing an appeal never publishes directly; check whether an admin
+    # restored the document via the document manager.
+    def restored_since_appeal?(document)
+      open? && reason == 'removal_appeal' &&
+        document.published_at.present? && document.published_at > created_at &&
+        document.listed?
+    end
+
+    def record_restoration!(document, by:, note: nil)
+      document.with_lock do
+        with_lock do
+          next false unless restored_since_appeal?(document)
+
+          update!(status: 'restored', disclosure_document: document,
+                  resolved_by: by, resolved_at: Time.current,
+                  resolution_note: note.to_s.strip.presence)
+        end
+      end
+    end
+
     def resolve_dismiss!(by:, note: nil)
       update!(status: 'dismissed',
               resolved_by: by,
@@ -220,7 +242,8 @@ module AuthorityGroups
     end
 
     def reporter_email_format
-      return if MySociety::Validate.is_valid_email(reporter_email)
+      return if reporter_email.blank?
+      return if MailHeaderValidator.address?(reporter_email)
 
       errors.add(:reporter_email,
                  _("Your email doesn't look like a valid address"))
@@ -231,7 +254,8 @@ module AuthorityGroups
       return if ExternalRelease.normalise_url(reported_url)
 
       errors.add(:reported_url,
-                 _('Please enter a web address starting http:// or https://'))
+                 _('Use a public link starting with http:// or https:// ' \
+                   'without a username or password'))
     end
 
     def appeal_has_url
@@ -241,7 +265,7 @@ module AuthorityGroups
                     reported_url.blank?
 
       errors.add(:reported_url,
-                 _('Include the link to the release you want restored'))
+                 _('Include the link to the document or disclosure log entry'))
     end
   end
 end

@@ -5,6 +5,7 @@
 # Email: hello@mysociety.org; WWW: http://www.mysociety.org/
 class HelpController < ApplicationController
   include TurnstileCheck
+  include FormDelivery
 
   # we don't even have a control subroutine for most help pages, just see their
   # templates
@@ -33,37 +34,17 @@ class HelpController < ApplicationController
   end
 
   def contact
-    clear_last_request_link if params[:remove]
+    keep_no_turbo_copy!
+    clear_last_request_link if request.post? && params[:remove]
+    find_linked_pages
+    return unless request.post? && params[:submitted_contact_form]
 
-    # look up link to request/body
-    last_request_id = session[:last_request_id] || cookies[:last_request_id]
-    request = InfoRequest.find_by(id: last_request_id.to_i)
-    @last_request = request if can?(:read, request)
-
-    @last_body = PublicBody.find_by(id: cookies[:last_body_id].to_i)
-
-    # submit form
-    return unless params[:submitted_contact_form]
-
-    if @user
-      params[:contact][:email] = @user.email
-      params[:contact][:name] = @user.name
+    @contact = ContactValidator.new(contact_params)
+    if !params[:remove] && contact_ready? && send_contact_message
+      redirect_to frontpage_url, notice: _('Your message has been sent.')
+    else
+      render :contact, status: :unprocessable_content
     end
-
-    if params[:remove]
-      contact_validator.errors.clear
-    elsif @turnstile_required &&
-          (refusal = turnstile_refusal('contact'))
-      flash.now[:error] = refusal
-    elsif contact_validator.valid?
-      contact_mailer.deliver_now
-      flash[:notice] = _("Your message has been sent. Thank you for getting " \
-                         "in touch! We'll get back to you soon.")
-      redirect_to frontpage_url
-      return
-    end
-
-    render :contact, status: :unprocessable_content
   end
 
   private
@@ -88,29 +69,53 @@ class HelpController < ApplicationController
     cookies.delete(:last_body_id)
   end
 
-  def contact_validator
-    @contact_validator ||= ContactValidator.new(contact_params)
+  def find_linked_pages
+    last_request_id = session[:last_request_id] || cookies[:last_request_id]
+    last_request = InfoRequest.find_by(id: last_request_id.to_i)
+    @last_request = last_request if can?(:read, last_request)
+    @last_body = PublicBody.visible.find_by(id: cookies[:last_body_id].to_i)
   end
 
-  def contact_mailer
-    ContactMailer.to_admin_message(
-      contact_params[:name],
-      contact_params[:email],
-      contact_params[:subject],
-      contact_params[:message],
-      @user, @last_request, @last_body
-    )
+  def contact_ready?
+    refusal = turnstile_refusal('contact') if @turnstile_required
+    if refusal
+      flash.now[:error] = refusal
+      return false
+    end
+
+    @contact.valid?
+  end
+
+  def send_contact_message
+    sent = deliver_form_mail(:contact) do
+      ContactMailer.to_admin_message(
+        @contact.name, @contact.email, @contact.subject, @contact.message,
+        @user, @last_request, @last_body
+      ).deliver_now
+    end
+    unless sent
+      @contact.errors.add(:base, _("We couldn't confirm that your message " \
+                                   "was sent. Please try again later."))
+    end
+    sent
   end
 
   def contact_params
-    params.require(:contact).except(:comment).permit(
-      :name, :email, :subject, :message
+    fields = params.expect(
+      contact: [:name, :email, :subject, :message, :comment]
     )
+    fields = fields.select { |_, value| value.is_a?(String) }
+    if @user
+      fields[:name] = @user[:name]
+      fields[:email] = @user.email
+    end
+    fields.except(:comment)
   end
 
   def catch_spam
     return unless request.post? && params[:contact]
-    return if params[:contact].fetch(:comment, '').blank?
+    return if params[:contact].is_a?(ActionController::Parameters) &&
+              params[:contact][:comment].blank?
 
     raise ContactSpamError
   end

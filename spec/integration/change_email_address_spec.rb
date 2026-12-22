@@ -9,7 +9,7 @@ RSpec.describe 'changing your email address' do
     fill_in 'signchangeemail_password', with: 'jonespassword'
     fill_in 'signchangeemail_new_email', with: 'new-owner@example.test'
     click_button 'Send confirmation'
-    expect(page).to have_content('Now check your email!')
+    expect(page).to have_content('Check your new inbox')
   end
 
   def email_change_url
@@ -23,6 +23,15 @@ RSpec.describe 'changing your email address' do
       ask_to_change_email
       expect(ActionMailer::Base.deliveries.map(&:to)).
         to eq([['old-owner@example.test'], ['new-owner@example.test']])
+      warning, confirmation = ActionMailer::Base.deliveries
+      expect(warning.body.decoded).
+        to include('new-owner@example.test', 'change your password')
+      expect(confirmation.body.decoded).
+        to include('current email address', 'same browser', '24 hours')
+      [user.name, user.email].each do |private_detail|
+        expect(confirmation.encoded).not_to include(private_detail)
+        expect(confirmation.body.decoded).not_to include(private_detail)
+      end
       visit URI(email_change_url).request_uri
       expect(user.reload.email).to eq('old-owner@example.test')
       fill_in 'signchangeemail_password', with: 'jonespassword'
@@ -38,6 +47,7 @@ RSpec.describe 'changing your email address' do
     using_session('invented-other-browser') do
       visit URI(email_change_url).request_uri
       expect(page).to have_current_path(signin_path)
+      expect(page).to have_content('open the link in your email again')
       expect(user.reload.email).to eq('old-owner@example.test')
     end
   end

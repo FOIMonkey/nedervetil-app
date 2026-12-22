@@ -1,0 +1,8 @@
+<%# Default fallback; themes override with site-specific terms. %>
+<% @title = _('Terms of use') %>
+<%= page_band %>
+<div id="left_column_flip" class="left_column_flip">
+  <p><%= _('{{contact_link}} for the terms that apply to {{site_name}}.',
+           contact_link: link_to(_('Contact us'), help_contact_path),
+           site_name: site_name) %></p>
+</div>

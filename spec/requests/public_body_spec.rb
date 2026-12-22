@@ -315,6 +315,26 @@ RSpec.describe 'Authority pages', type: :request do
       expect(listed_names).not_to be_empty
     end
 
+    it 'only offers populated categories and keeps direct links to empty ones useful' do
+      heading = Category.create!(title: 'Sector',
+                                 parent_ids: [PublicBody.category_root.id])
+      category = Category.create!(title: 'Libraries', category_tag: 'libraries',
+                                  parent_ids: [heading.id])
+      get list_public_bodies_path
+      expect(page.css('#right_column_flip').text).not_to include('Libraries')
+      get list_public_bodies_by_tag_path(category.category_tag)
+      expect(response).to be_successful
+      expect(page.text).
+        to include('There are no public bodies in this list yet.')
+      expect(page.css('#left_column_flip a').map { _1['href'] }).
+        to include('/groups')
+
+      public_bodies(:humpadink_public_body).tag_string = category.category_tag
+      get list_public_bodies_path
+      link = page.at_css('#right_column_flip a[href="/body/list/libraries"]')
+      expect(link.text).to eq('Libraries')
+    end
+
     it 'should support simple searching of bodies by title' do
       get list_public_bodies_path(public_body_query: 'quango')
       expect(listed_names).to eq(names_of(:geraldine_public_body))

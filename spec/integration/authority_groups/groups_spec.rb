@@ -132,7 +132,8 @@ RSpec.describe 'Authority groups' do
       expect(response.headers['Cache-Control']).to eq('private, no-store')
       expect(page.css('section[aria-labelledby="group-elsewhere"] ' \
                       '.group-page__list a.group-page__external').map(&:text)).
-        to eq(['Pinned release', 'Newer release', 'Older release'])
+        to eq(['Pinned release (another site)', 'Newer release (another site)',
+               'Older release (another site)'])
       expect(page.css('section[aria-labelledby="group-elsewhere"] ' \
                       '.release-report-link').size).to eq(3)
       expect(page.css('.body-tabs a').map(&:text)).
@@ -143,6 +144,8 @@ RSpec.describe 'Authority groups' do
                                            'Northern Council', 'Hidden release')
       expect(page.at_css('.group-page__external')['rel']).
         to eq('nofollow noopener noreferrer')
+      expect(page.at_css('.group-page__meta .releases__authority')['href']).
+        to eq(public_body_documents_path(url_name: member.url_name))
 
       get '/groups/south_east/authorities'
       expect(page.css('.members__list a').map(&:text)).
@@ -195,7 +198,7 @@ RSpec.describe 'Authority groups' do
 
       get '/groups/south_east/releases', params: { page: 2 }
       expect(page.css('.group-page__list a.group-page__external').map(&:text)).
-        to eq(['Release 0'])
+        to eq(['Release 0 (another site)'])
       expect(page.at_css('a[rel="prev"]')['href']).
         to eq('/groups/south_east/releases?page=1')
 

@@ -31,8 +31,11 @@ module Deadlines
 
     # Fixed destinations only to prevent open redirects.
     def redirect_back_to_origin
-      if params[:return_to] == 'home'
+      case params[:return_to]
+      when 'home'
         redirect_to alaveteli_pro_dashboard_path
+      when 'late'
+        redirect_to alaveteli_pro_info_requests_path(pile: :overdue)
       else
         redirect_to show_request_path(@info_request.url_title)
       end

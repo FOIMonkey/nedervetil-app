@@ -143,6 +143,15 @@ RSpec.describe 'A connected request journey', feature: :alaveteli_pro do
     expect(links).to include(disclosure_document_path(own, anchor: 'page-1'),
                              'https://example.invalid/cowes')
     expect(links.join).not_to include(elsewhere.public_id, '/shetland')
+    reports = page.css('.request-suggestions .release-report-link')
+    release = AuthorityGroups::ExternalRelease.find_by!(url: 'https://example.invalid/cowes')
+    expect(reports.map { |a| a['href'] }).to match_array(
+      [new_content_report_path(document_id: own.public_id),
+       new_content_report_path(release_id: release.id)]
+    )
+    expect(reports.map { |a| a['target'] }.uniq).to eq(['_blank'])
+    expect(reports.map { |a| a['rel'] }.uniq).
+      to eq(['nofollow noopener noreferrer'])
     expect(page.at_css('.request-suggestions__excerpt').text).
       to include('£1200')
     expect(response.body).not_to include('£9999', 'answers your question')

@@ -157,8 +157,10 @@ RSpec.describe 'File downloads', type: :request do
           'content-security-policy' => page_policy_with_nonce,
           'content-transfer-encoding' => 'binary',
           'content-type' => 'application/zip',
+          'referrer-policy' => 'strict-origin',
           'set-cookie' => session_cookie,
-          'vary' => protected_vary('Cookie')
+          'vary' => protected_vary('Cookie'),
+          'x-robots-tag' => 'noindex, nofollow'
         )
       )
     end

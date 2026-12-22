@@ -4,12 +4,13 @@ module Disclosures
   class DocumentsController < BaseController
     include DocumentManagement
 
-    PUBLIC = %i[index show download page_image thumbnail].freeze
+    FILES = %i[download page_image thumbnail preview_strip].freeze
+    PUBLIC = (%i[index show] + FILES).freeze
 
-    skip_before_action :html_response,
-                       only: %i[index download page_image thumbnail]
+    skip_before_action :html_response, only: [:index, *FILES]
     before_action :require_sign_in, except: PUBLIC
-    before_action :find_document, except: %i[index create request_review yours]
+    before_action :find_document,
+                  except: %i[index create request_review yours] + FILES
     before_action :redirect_admin,
                   only: %i[manage edit update destroy withdraw]
     read_only only: %i[create request_review update destroy withdraw unwanted]
@@ -38,6 +39,8 @@ module Disclosures
     end
 
     def show
+      # Prevent Turbo snapshots from eagerly loading lazy pages; recheck Back.
+      keep_no_turbo_copy!
       unless @document.stage_in?(:listed)
         return render_gone if @document.ever_published?
 
@@ -80,26 +83,33 @@ module Disclosures
                            { file_attachment: :blob }]
         ).
         order(created_at: :desc, id: :desc).
-        select { |document| can?(:view_document_pages, document) }
+        select { |document| can?(:view_own_document, document) }
     end
 
     def download
-      raise ActiveRecord::RecordNotFound unless @document.stage_in?(:listed)
-
-      send_attachment_file(@document)
+      document = Document.where(id: listed_document_id).
+                 select(:id, :title, :foi_attachment_id).
+                 eager_load(foi_attachment: { file_attachment: :blob }).take!
+      send_attachment_file(document)
     end
 
     def page_image
-      raise ActiveRecord::RecordNotFound unless @document.stage_in?(:listed)
+      page = Page.select(:id).where(document_id: listed_document_id).
+             eager_load(image_attachment: :blob).find_by!(number: page_number)
+      send_png(page.image)
+    end
 
-      page = @document.pages.find_by(number: page_number)
-      send_png(page&.image)
+    def preview_strip
+      page = Page.select(:id).where(document_id: listed_document_id).
+             eager_load(preview_strip_attachment: :blob).
+             find_by!(number: page_number)
+      send_png(page.preview_strip)
     end
 
     def thumbnail
-      raise ActiveRecord::RecordNotFound unless @document.stage_in?(:listed)
-
-      send_png(@document.thumbnail)
+      document = Document.select(:id).where(id: listed_document_id).
+                 eager_load(thumbnail_attachment: :blob).take!
+      send_png(document.thumbnail)
     end
 
     def create
@@ -146,6 +156,13 @@ module Disclosures
     end
 
     private
+
+    # Subquery enforces current Document.listed visibility in one snapshot;
+    # LIMIT keeps PostgreSQL planning this lookup separately from storage joins.
+    def listed_document_id
+      Document.listed.where(public_id: params[:id], withdrawal_kind: nil).
+        select(:id).limit(1)
+    end
 
     def request_journey_page_choices
       if @search
@@ -268,7 +285,7 @@ module Disclosures
     def more_from(document)
       authority = document.authority or return
       # Two related documents plus the current one if it is in the slice.
-      search = Search.new({ body: authority.url_name }, 3)
+      search = Search.new({ body: authority }, 3)
       others = search.results.
         reject { |other| other.id == document.id }.first(2)
       { authority: authority, search: search, documents: others } if others.any?

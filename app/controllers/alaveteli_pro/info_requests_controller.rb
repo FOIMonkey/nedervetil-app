@@ -158,7 +158,7 @@ class AlaveteliPro::InfoRequestsController < AlaveteliPro::BaseController
   def set_public_body
     return unless params[:public_body]
 
-    @public_body = PublicBody.find_by_url_name(params[:public_body])
+    @public_body = PublicBody.visible.find_by_url_name(params[:public_body])
   end
 
   def load_data_from_draft

@@ -10,15 +10,33 @@
 <% first_reply = replies.map { |message| (message[:sent_at] || message.created_at).to_date }.min %>
 <% first_late = piles[:overdue].filter_map { |row| row.action.date }.min %>
 <% next_due = piles[:waiting].filter_map { |row| row.action.date }.min %>
-<% sections = [['needs', _('Needs you'), needs], ['waiting', _('Coming up'), piles[:waiting]], ['finished', _('Finished'), piles[:finished]]] %>
+<% breakdown = [(n_('{{count}} needs you', '{{count}} need you', piles[:needs].size, count: piles[:needs].size) if piles[:needs].any?),
+                (n_('{{count}} late', '{{count}} late', piles[:overdue].size, count: piles[:overdue].size) if piles[:overdue].any?)].compact %>
+<% sections = [['needs', _('Needs attention'), needs], ['waiting', _('Coming up'), piles[:waiting]], ['finished', _('Finished'), piles[:finished]]] %>
+<% drafts = @user.draft_info_requests.count %>
 
 <header class="page-band dashboard-band">
-  <h1 class="page-band__title"><%= _('Home') %></h1>
+  <div class="dashboard-band__head">
+    <h1 class="page-band__title"><%= _('Home') %></h1>
+    <% if has_requests %>
+      <nav class="dashboard-shortcuts" aria-label="<%= _('Your requests') %>">
+        <%= link_to _('View all requests'), alaveteli_pro_info_requests_path %>
+        <% if drafts.positive? %>
+          <%= link_to n_('View {{count}} draft', 'View {{count}} drafts', drafts, count: drafts), alaveteli_pro_info_requests_path('alaveteli_pro_request_filter[filter]' => 'draft') %>
+        <% end %>
+      </nav>
+    <% end %>
+  </div>
   <% if has_requests %>
+    <%# Omit href on zero-count cells so they act as non-interactive placeholders. %>
+    <% spots = [[replies.size, n_('New reply', 'New replies', replies.size), (_('From {{date}}', date: fmt.(first_reply)) if first_reply), alaveteli_pro_info_requests_path(pile: :needs), true],
+                [piles[:overdue].size, _('Late'), (_('Due {{date}}', date: fmt.(first_late)) if first_late), alaveteli_pro_info_requests_path(pile: :overdue), true],
+                [piles[:waiting].size, _('Coming up'), (_('Next {{date}}', date: fmt.(next_due)) if next_due), '#home-waiting', false]] %>
     <ul class="home-spots" aria-label="<%= _('At a glance') %>">
-      <li<% if replies.any? %> class="home-spots__urgent"<% end %>><a href="#home-needs"><span class="home-spots__figure"><%= replies.size %></span> <span class="home-spots__label"><%= n_('New reply', 'New replies', replies.size) %></span><% if first_reply %> <span class="home-spots__extra"><%= _('From {{date}}', date: fmt.(first_reply)) %></span><% end %></a></li>
-      <li<% if piles[:overdue].any? %> class="home-spots__urgent"<% end %>><a href="#home-needs"><span class="home-spots__figure"><%= piles[:overdue].size %></span> <span class="home-spots__label"><%= _('Late') %></span><% if first_late %> <span class="home-spots__extra"><%= _('Due {{date}}', date: fmt.(first_late)) %></span><% end %></a></li>
-      <li><a href="#home-waiting"><span class="home-spots__figure"><%= piles[:waiting].size %></span> <span class="home-spots__label"><%= _('Coming up') %></span><% if next_due %> <span class="home-spots__extra"><%= _('Next {{date}}', date: fmt.(next_due)) %></span><% end %></a></li>
+      <% spots.each do |count, label, extra, path, urgent| %>
+        <% inner = safe_join([tag.span(count, class: 'home-spots__figure'), tag.span(label, class: 'home-spots__label'), (tag.span(extra, class: 'home-spots__extra') if extra)].compact, ' ') %>
+        <li<% if urgent && count.positive? %> class="home-spots__urgent"<% end %>><%= count.positive? ? link_to(inner, path) : tag.a(inner) %></li>
+      <% end %>
     </ul>
   <% end %>
 </header>
@@ -39,7 +57,7 @@
     <% sections.each do |key, name, rows| %>
       <% next if rows.empty? %>
       <section class="request-section pile-section" id="home-<%= key %>" aria-labelledby="home-<%= key %>-title" data-pile="<%= key %>">
-        <h2 id="home-<%= key %>-title"><%= name %> <span class="request-section__count"><%= rows.size %></span></h2>
+        <h2 id="home-<%= key %>-title"><%= name %> <span class="request-section__count"><%= rows.size %></span><% if key == 'needs' %><span class="request-section__aside"><span class="visually-hidden">: </span><%= safe_join(breakdown, tag.span(', ', class: 'visually-hidden') + MetaLine::GAP) %></span><% end %></h2>
         <ul class="pile">
           <%= render partial: 'deadlines/pile_row', collection: rows.first(limit), as: :row, locals: { fmt: fmt } %>
         </ul>
@@ -55,10 +73,6 @@
     <% end %>
 
     <div class="dashboard-filters">
-      <%= link_to _('View all requests'), alaveteli_pro_info_requests_path, class: 'dashboard-chip' %>
-      <% if (drafts = @user.draft_info_requests.count).positive? %>
-        <%= link_to n_('View {{count}} draft', 'View {{count}} drafts', drafts, count: drafts), alaveteli_pro_info_requests_path('alaveteli_pro_request_filter[filter]' => 'draft'), class: 'dashboard-chip' %>
-      <% end %>
       <%= form_tag alaveteli_pro_info_requests_path, method: :get, class: 'dashboard-search', role: 'search' do %>
         <label class="visually-hidden" for="home-search">Search requests</label>
         <input type="search" id="home-search" name="alaveteli_pro_request_filter[search]" placeholder="<%= _('Your requests') %>">

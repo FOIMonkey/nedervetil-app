@@ -1,0 +1,8 @@
+<div class="<%= wrapper %> release-meta">
+  <% if show_authority %>
+    <%= link_to release.public_body.name, authority_tab_path(release.public_body, 'documents'), class: 'releases__authority' %>
+  <% end %>
+  <%= disclosure_log_date(release) %>
+  <% if keyword_match %><span><%= _('Keyword match') %></span><% end %>
+  <%= render 'authority_groups/shared/report_button', release: release %>
+</div>

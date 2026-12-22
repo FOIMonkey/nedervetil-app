@@ -1,8 +1,9 @@
 <% content_for :body_class, 'band-view' %>
+<% appeal = @report.reason == 'removal_appeal' %>
 <div class="release-report">
   <header class="page-band">
     <p class="page-band__back">
-      <% if @document %>
+      <% if @document && (!@return_to || @return_to.split('?').first == disclosure_document_path(@document)) %>
         <% document_path = disclosure_document_path(@document) %>
         <% back = @return_to&.start_with?("#{document_path}?") ? @return_to : disclosure_document_path(@document, **request_journey_draft_params) %>
         <%= link_to _('Back to document'), back %>
@@ -13,7 +14,13 @@
       <% end %><%= MetaLine::GAP %><%= link_to _('Search and reporting'), external_releases_about_path %>
     </p>
     <h1 class="page-band__title"><%= @title %></h1>
-    <p class="page-band__summary"><%= _('No account is required. Reports of illegal or harmful content are prioritised for review.') %></p>
+    <p class="page-band__summary">
+      <% if appeal %>
+        <%= _('Ask us to review a decision to withdraw a document or hide a disclosure log entry. You don’t need an account.') %>
+      <% else %>
+        <%= _('You don’t need an account. We review reports of illegal content or content harmful to children first.') %>
+      <% end %>
+    </p>
   </header>
   <%= band_notice %>
 
@@ -26,7 +33,7 @@
           <% if @document.authority %><%= @document.authority.name %><% end %>
           <% if (date = @document.document_date || @document.released_on) %><%= MetaLine::GAP if @document.authority %><%= document_short_date(date) %><% end %>
         </p>
-        <p class="group-page__source"><%= _('An administrator will review your report and can withdraw this document from {{site_name}} if needed.', site_name: site_name) %></p>
+        <p class="group-page__source"><%= _('Reporting a document doesn’t remove it. An administrator will review your report and can withdraw the document from {{site_name}}.', site_name: site_name) %></p>
       </section>
     <% elsif @release %>
       <section class="guide-card release-report__context" aria-labelledby="report-target-heading">
@@ -41,16 +48,25 @@
             <br><%= _('Disclosure log:') %> <%= link_to @release.log_url, @release.log_url, rel: 'nofollow noopener noreferrer' %>
           <% end %>
         </p>
-        <p class="group-page__source"><%= _('Hiding removes this link from {{site_name}}. The original file remains on {{authority}}’s own website.', site_name: site_name, authority: @release.public_body.name) %></p>
+        <p class="group-page__source"><%= _('Reporting a link doesn’t hide it. An administrator can hide the link from {{site_name}} after review. Ask {{authority}} to change or remove the original.', site_name: site_name, authority: @release.public_body.name) %></p>
       </section>
     <% end %>
 
     <% if @report.errors.any? %>
       <div class="errorExplanation" id="errorExplanation" role="alert">
-        <h2><%= _('Please fix the following before sending:') %></h2>
+        <% if @report.errors.include?(:base) %>
+          <h2><%= appeal ? _('We couldn’t send your appeal') : _('We couldn’t send your report') %></h2>
+        <% else %>
+          <h2><%= _('Check these details') %></h2>
+        <% end %>
         <ul>
-          <% @report.errors.full_messages.each do |message| %>
-            <li><%= message %></li>
+          <% @report.errors.each do |error| %>
+            <% if error.attribute == :base %>
+              <li><%= error.message %></li>
+            <% else %>
+              <% field = error.attribute == :reason ? "reason_#{AuthorityGroups::ReleaseReport::REASONS.first}" : error.attribute %>
+              <li><%= link_to error.message, "#external_release_report_#{field}" %></li>
+            <% end %>
           <% end %>
         </ul>
       </div>
@@ -67,38 +83,46 @@
         <%= hidden_field_tag :return_to, @return_to %>
       <% end %>
 
-      <% reasons = AuthorityGroups::ReleaseReport.reasons_for(document: @document, release: @release) %>
-      <fieldset class="release-report__reasons">
-        <legend><%= _('What is the issue?') %></legend>
-        <ul>
-          <% reasons.each do |value| %>
-            <li>
-              <label>
-                <%= f.radio_button :reason, value, required: true %>
-                <span><%= _(AuthorityGroups::ReleaseReport::REASON_LABELS.fetch(value)) %></span>
-              </label>
-            </li>
-          <% end %>
-        </ul>
-      </fieldset>
+      <% if appeal %>
+        <%= f.hidden_field :reason %>
+      <% else %>
+        <% reasons = AuthorityGroups::ReleaseReport.reasons_for(document: @document, release: @release) %>
+        <fieldset class="release-report__reasons">
+          <legend><%= _('What is the issue?') %></legend>
+          <ul>
+            <% reasons.each do |value| %>
+              <li>
+                <label>
+                  <%= f.radio_button :reason, value, required: true, **field_errors(@report, :reason) %>
+                  <span><%= _(AuthorityGroups::ReleaseReport::REASON_LABELS.fetch(value)) %></span>
+                </label>
+              </li>
+            <% end %>
+          </ul>
+        </fieldset>
+      <% end %>
 
       <% unless @document || @release %>
         <p class="release-report__field">
-          <%= f.label :reported_url, _('Link to the document or release (required if asking to restore a hidden listing)'), class: 'form_label' %>
-          <%= f.url_field :reported_url, maxlength: AuthorityGroups::ExternalRelease::URL_MAX, placeholder: 'https://...' %>
+          <%= f.label :reported_url, _('Link to the document or disclosure log entry'), class: 'form_label' %>
+          <span class="form_item_note" id="report-link-hint">
+            <%= appeal ? _('Use the original link, even if it no longer works.') : _('You only need to include a link for an appeal.') %>
+            <%= link_to _('Contact us'), help_contact_path %> <%= _('if you’ve lost the link.') %>
+          </span>
+          <%= f.url_field :reported_url, required: appeal, maxlength: AuthorityGroups::ExternalRelease::URL_MAX, **field_errors(@report, :reported_url, 'report-link-hint') %>
         </p>
       <% end %>
 
       <p class="release-report__field">
-        <%= f.label :details, _('Details'), class: 'form_label' %>
-        <span class="form_item_note" id="report-details-hint"><%= _('Tell the site admins what needs changing and why. We don’t publish your report. Please avoid repeating sensitive details.') %></span>
-        <%= f.text_area :details, rows: 7, required: true, maxlength: AuthorityGroups::ReleaseReport::DETAILS_MAX, 'aria-describedby': 'report-details-hint' %>
+        <%= f.label :details, appeal ? _('Why should we reconsider?') : _('What needs changing and why?'), class: 'form_label' %>
+        <span class="form_item_note" id="report-details-hint"><%= _('We don’t publish your report. Please avoid repeating sensitive details.') %></span>
+        <%= f.text_area :details, rows: 7, required: true, maxlength: AuthorityGroups::ReleaseReport::DETAILS_MAX, **field_errors(@report, :details, 'report-details-hint') %>
       </p>
 
       <p class="release-report__field">
         <%= f.label :reporter_email, _('Your email (optional)'), class: 'form_label' %>
-        <%= f.email_field :reporter_email, autocomplete: 'email', 'aria-describedby': 'report-email-hint' %>
-        <span class="form_item_note" id="report-email-hint"><%= _('We save this with your report so we can reply. Leave it blank if you don’t want a reply.') %></span>
+        <span class="form_item_note" id="report-email-hint"><%= _('We save your report and email it to our team. Include your email address if you’d like a reply.') %></span>
+        <%= f.email_field :reporter_email, autocomplete: 'email', maxlength: 254, **field_errors(@report, :reporter_email, 'report-email-hint') %>
       </p>
 
       <% if @turnstile_required %>
@@ -111,7 +135,10 @@
       </p>
 
       <div class="form_button">
-        <%= f.submit _('Send report'), class: 'button' %>
+        <%= f.submit(appeal ? _('Send appeal') : _('Send report'), class: 'button') %>
+        <% if appeal %>
+          <%= link_to _('Report a problem'), new_content_report_path, rel: 'nofollow' %>
+        <% end %>
       </div>
     <% end %>
   </div>

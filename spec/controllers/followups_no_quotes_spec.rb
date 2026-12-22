@@ -87,7 +87,10 @@ RSpec.describe FollowupsController, type: :controller do
     expect(mail[:to].to_s).to eq(request_record.recipient_name_and_email)
     expect([mail[:to].to_s, mail.subject, mail.body.decoded].join("\n")).
       not_to include(*hidden_parts)
-    expect(mail.body.decoded.strip).to eq(outgoing.body.strip)
+    text = mail.body.decoded.gsub("\r\n", "\n")
+    expect(text).to start_with("#{outgoing.body.strip}\n\n")
+    expect(text).to include(request_record.incoming_email, '/help/officers',
+                            '/help/contact')
   end
 
   %w[normal].each do |prominence|

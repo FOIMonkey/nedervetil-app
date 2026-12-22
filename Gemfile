@@ -78,10 +78,10 @@ ruby file: ".ruby-version"
 
 gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 
-gem 'pg', '~> 1.7.0'
+gem 'pg', '~> 1.7.1'
 
 # Caches load paths and compiled Ruby to speed up boot (config/boot.rb).
-gem 'bootsnap', '~> 1.26.2', require: false
+gem 'bootsnap', '~> 1.27.0', require: false
 
 gem 'devise', '~> 5.0.4'
 gem 'devise-two-factor', '~> 6.4.1'
@@ -89,13 +89,13 @@ gem 'activejob-unique', '~> 0.5.0'
 gem 'bcrypt', '~> 3.1.22'
 gem 'cancancan', '~> 3.7.0'
 gem 'charlock_holmes', '~> 0.7.9'
-gem 'dalli', '~> 5.5.0'
+gem 'dalli', '~> 5.5.1'
 gem 'exception_notification', '~> 5.0.1'
 gem 'friendly_id', '~> 5.7.0'
 gem 'htmlentities', '~> 4.4.2'
 gem 'icalendar', '~> 2.14.0'
-gem 'json', '~> 3.2.0'
-gem 'holidays', '~> 11.8.0'
+gem 'json', '~> 3.3.1'
+gem 'holidays', '~> 11.9.1'
 gem 'countries', '~> 8.1.0'
 gem 'mail', '~> 2.9.1'
 # Active Storage selects Marcel 1.x on Rails 8.1 and 2.x on Rails 8.2.
@@ -106,18 +106,18 @@ gem 'rack', '~> 3.2.9'
 gem 'rack-utf8_sanitizer', '~> 1.11.1'
 gem 'matrix', '~> 0.4.3'
 # Pin net/http for NotifyCacheJob and mail delivery.
-gem 'net-http', '~> 0.11.0'
+gem 'net-http', '~> 0.11.1'
 gem 'net-protocol', '~> 0.4.0'
 gem 'ostruct', '~> 0.6.3'
 gem 'redcarpet', '~> 3.6.1'
 gem 'rqrcode', '~> 3.2.0'
-gem 'rubyzip', '~> 3.7.1'
+gem 'rubyzip', '~> 3.9.0'
 gem 'ruby-progressbar', '~> 1.13'
 gem 'secure_headers', '~> 7.3.0'
-gem 'sidekiq', '~> 8.1.7'
+gem 'sidekiq', '~> 8.1.8'
 gem 'sidekiq-limit_fetch', '~> 4.4.1'
 gem 'will_paginate', '~> 4.0.1'
-gem 'zip_kit', '~> 6.4.3'
+gem 'zip_kit', '~> 6.5.0'
 
 # Keep the patched HTML sanitizing chain when resolving Rails dependencies.
 gem 'loofah', '~> 2.25.3'
@@ -127,13 +127,13 @@ gem 'rails-html-sanitizer', '~> 1.7.2'
 # they are required by other Gem dependencies
 gem 'benchmark', '~> 0.5.0'
 gem 'csv', '~> 3.3.6'
-gem 'drb', '~> 2.2.3'
+gem 'drb', '~> 2.3.0'
 gem 'rdoc', '~> 8.1.0'
-gem 'uri', '~> 1.1.2'
+gem 'uri', '~> 1.1.4'
 
 # Gems related to internationalisation
 gem 'i18n', '~> 1.15.2'
-gem 'rails-i18n', '~> 8.1.1'
+gem 'rails-i18n', '~> 8.1.2'
 gem 'gettext_i18n_rails', '~> 2.4.0'
   gem 'fast_gettext', '~> 4.4.0'
 gem 'gettext', '~> 3.5.2'
@@ -153,14 +153,14 @@ gem 'office_package', path: 'gems/office_package'
 gem 'pdf_redactor', path: 'gems/pdf_redactor'
 
 # Storage backend (S3 API; also used for S3-compatible stores)
-gem 'aws-sdk-s3', '~> 1.246', require: false
+gem 'aws-sdk-s3', '~> 1.249', require: false
 
 # Storage content analyzers
 gem 'excel_analyzer', path: 'gems/excel_analyzer', require: false
 
 group :test do
   gem 'compare-xml', '~> 1.0'
-  gem 'webmock', '~> 4.1.0'
+  gem 'webmock', '~> 5.1.1'
   gem 'simplecov', '~> 1.3.2'
   gem 'simplecov-lcov', '~> 0.9.0'
   gem 'capybara', '~> 3.40.0'

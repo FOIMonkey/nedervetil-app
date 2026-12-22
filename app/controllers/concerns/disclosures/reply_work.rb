@@ -16,10 +16,15 @@ module Disclosures
 
     private
 
-    def queue_document_work(kind, documents, input: {})
+    def queue_document_work(kind, documents, input: {}, seen: nil)
       work = DocumentWork.enqueue!(kind, documents, user: current_user,
-                                                    input: input)
+                                                    input: input, seen: seen)
       redirect_to work_path(work), status: :see_other
+    end
+
+    def changed_since_seen(seen)
+      redirect_with(publish_reply_check_path(**reply_args),
+                    error: Seen.requester_message(seen))
     end
 
     def work_path(work)

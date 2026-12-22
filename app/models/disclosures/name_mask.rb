@@ -26,9 +26,10 @@ module Disclosures
                &authorize)
       end
       if ReviewSubmission.pending?(document.reload)
-        _('Your name was hidden. An admin will check it before it goes public.')
+        _('We’ve redacted your name. An admin will check the document ' \
+          'before it goes public.')
       else
-        _('Your name was hidden and the document is now public.')
+        _('We’ve redacted your name and shared the document.')
       end
     end
 
@@ -41,7 +42,7 @@ module Disclosures
       format = Formats.for(attachment.content_type, attachment.filename, bytes)
       unless maskable?(attachment, format, document: document)
         raise Error::Refused,
-              _('This file’s name can’t be hidden automatically.')
+              _('We can’t automatically redact your name from this file.')
       end
 
       masked, report = if publish

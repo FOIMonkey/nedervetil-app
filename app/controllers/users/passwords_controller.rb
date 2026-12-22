@@ -1,13 +1,12 @@
 # Recovery changes the password and then requires complete sign-in.
 class Users::PasswordsController < Devise::PasswordsController
   include AuthenticationPages
+  include FormDelivery
   skip_before_action :require_no_authentication
   rate_limit to: 10, within: 15.minutes, only: [:create, :update],
              name: 'reset-ip'
   rate_limit to: 3, within: 15.minutes, only: :create, name: 'reset-email',
-             by: -> {
-               params.dig(:password_change_user, :email).to_s.strip.downcase
-             }
+             by: -> { form_email(:password_change_user) }
   # Keyed on the token digest so the cache never stores a usable reset link.
   rate_limit to: 5, within: 15.minutes, only: :update, name: 'reset-token',
              by: -> { reset_digest(params[:reset_password_token].to_s) }
@@ -19,9 +18,18 @@ class Users::PasswordsController < Devise::PasswordsController
   end
 
   def create
-    address = params.dig(:password_change_user, :email).to_s
-    user = User.not_closed.find_user_by_email(address)
-    user&.send_reset_password_instructions
+    address = form_email(:password_change_user)
+    user = User.not_closed.find_user_by_email(address) if address.present?
+    if user
+      deliver_form_mail(:password_reset) do
+        # Roll back token rotation if delivery fails so the previous link works.
+        user.with_lock(requires_new: true) do
+          next if user.closed? || !user.email.casecmp?(address)
+
+          user.send_reset_password_instructions
+        end
+      end
+    end
     render 'users/confirmations/check_email'
   end
 
@@ -29,8 +37,12 @@ class Users::PasswordsController < Devise::PasswordsController
     token = params[:reset_password_token].to_s
     digest = reset_digest(token)
     account = User.find_by(reset_password_token: digest) if token.present?
+    unless resettable?(account, digest)
+      return render 'user/bad_token', status: :not_found
+    end
+
     @reset_token = params[:reset_password_token]
-    @totp_required = resettable?(account, digest) && account.totp?
+    @totp_required = account.totp?
     render 'users/passwords/edit'
   end
 
@@ -40,9 +52,13 @@ class Users::PasswordsController < Devise::PasswordsController
     account = User.find_by(reset_password_token: digest) if token.present?
     data = reset_fields
     unless apply_reset(account, digest, data)
+      unless resettable?(account, digest)
+        return render 'user/bad_token', status: :unprocessable_content
+      end
+
       @reset_token = token
       @password_change_user = account
-      @totp_required = resettable?(account, digest) && account.totp?
+      @totp_required = account.totp?
       return render 'users/passwords/edit', status: :unprocessable_content
     end
     sign_out_keeping_letter

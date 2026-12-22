@@ -10,7 +10,7 @@ namespace :translation do
     output_file.write("\n")
     if mail_object.parts.empty?
       mail_object.header.fields.each do |field|
-        output_file.write("#{field.name}: #{Mail::Encodings.value_decode(field)}\n")
+        output_file.write("#{field.name}: #{field.decoded}\n")
       end
       output_file.write("\n")
       output_file.write(mail_object.decoded)
@@ -83,16 +83,9 @@ namespace :translation do
                 'Email created when someone uploads a response directly',
                 output_file)
 
-    content = File.read(File.join(Rails.root,
-                                  'spec',
-                                  'fixtures',
-                                  'files',
-                                  'incoming-request-plain.email'))
-    response_mail = Mail.from_source(content)
-
-    response_mail.from = "authority@example.com"
-    stopped_responses_email = RequestMailer.stopped_responses(info_request,
-                                                              response_mail)
+    stopped_responses_email = RequestMailer.stopped_responses(
+      'authority@example.com'
+    )
     write_email(stopped_responses_email,
                 'Bounce if someone sends email to a request that has had ' \
                 'responses stopped',

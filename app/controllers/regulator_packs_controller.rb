@@ -1,12 +1,14 @@
 # Serves temporary regulator-pack ZIP archives to authenticated, authorised
 # readers via a signed download token.
 class RegulatorPacksController < ApplicationController
+  include AuthenticationPages
+
   def show
     return require_sign_in_for_pack unless authenticated?
 
     payload = RegulatorPack.verify_token(params[:token])
     unless payload && payload[:user_id] == @user.id
-      return render_gone(_('This download link has expired or is not valid.'))
+      return render :gone, status: :gone
     end
 
     @info_request = InfoRequest.find_by(id: payload[:info_request_id])
@@ -17,7 +19,7 @@ class RegulatorPacksController < ApplicationController
 
     path = RegulatorPack.ready_path(payload[:pack_id],
                                     info_request_id: payload[:info_request_id])
-    return render_gone(_('This download link has expired.')) unless path
+    return render :gone, status: :gone unless path
 
     send_file(path,
               filename: "#{@info_request.url_title}.zip",
@@ -27,14 +29,9 @@ class RegulatorPacksController < ApplicationController
   private
 
   def require_sign_in_for_pack
-    ask_to_login(
-      web: _('To download your request pack'),
-      email: _('Then you can download your request zip file.'),
-      email_subject: _('Log in to download your request zip file')
-    )
-  end
-
-  def render_gone(message)
-    render plain: message, status: :gone
+    # Never put the signed download token into the sign-in return path.
+    flash[:notice] = _('Sign in, then open the download link in your email ' \
+                       'again.')
+    ask_to_login
   end
 end

@@ -23,7 +23,8 @@ RSpec.describe 'The refusal checker, in a browser', js: true do
                                                              text: 'shelf')
 
     fill_in 'refusal-find', with: 'Section 25(1) FOIA'
-    expect(page).to have_css('.help-none', visible: :visible)
+    expect(page).
+      to have_css('.help-none', text: 'Check the type of public body')
 
     fill_in 'refusal-find', with: 'manifestly unreasonable'
     expect(page).to have_css('.refusal-group .help-rows li', count: 1,
@@ -63,6 +64,28 @@ RSpec.describe 'The refusal checker, in a browser', js: true do
     first('.refusal-trail a', text: 'Change').click
     expect(page).to have_css('h2.refusal-question__title',
                              text: 'Did they give an estimate of the cost?')
+  end
+
+  it 'keeps the letter available and explains how to copy when clipboard access fails' do
+    visit '/help/refusals/cost?where=scotland&law=foisa'
+    click_link 'Yes, they gave a figure'
+    click_link 'No'
+    expect(page).to have_css('.refusal-letter')
+    page.execute_script(<<~JS)
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true, value: { writeText: () => Promise.reject() }
+      })
+    JS
+    click_button 'Copy wording'
+    expect(page).
+      to have_css('.refusal-copy [role="status"]', text: 'Select and copy')
+    expect(page).to have_css('.refusal-letter')
+    page.execute_script(<<~JS)
+      navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve() }
+    JS
+    click_button 'Copy wording'
+    expect(page).to have_css('.refusal-copy [role="status"]', text: 'Copied')
+    expect(page.evaluate_script('window.copied')).to include('Please tell me')
   end
 
   it 'clears radio vs checkboxes on multi-part questions' do

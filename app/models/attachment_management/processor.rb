@@ -18,11 +18,11 @@ module AttachmentManagement
         finish(output, type, filename, report)
       end
     rescue Unsupported => e
-      fail_with(e.message)
+      fail_with(e.message, error: e)
     rescue Command::Failed, Boxes::Invalid, FoiAttachment::ErasedError,
            FoiAttachment::MissingError => e
       fail_with(PlainTextTranslation._('Processing failed: {{message}}',
-                                       message: e.message))
+                                       message: e.message), error: e)
     rescue ActiveStorage::FileNotFoundError
       fail_with(_('Processing failed: the draft’s file is no longer there.'))
     end
@@ -144,7 +144,7 @@ module AttachmentManagement
       end
     end
 
-    def fail_with(message)
+    def fail_with(message, error: nil)
       revision.with_status_lock(%w[processing]) do
         if revision.output.attached?
           blob = revision.output.blob
@@ -152,6 +152,7 @@ module AttachmentManagement
           ActiveRecord.after_all_transactions_commit { blob.purge_later }
         end
         revision.update!(status: 'failed', error: message.truncate(1000))
+        ConversionFailure.record(revision.foi_attachment_id, error)
       end
     end
 

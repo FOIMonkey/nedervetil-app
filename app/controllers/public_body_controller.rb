@@ -80,7 +80,7 @@ class PublicBodyController < ApplicationController
 
   # GET /body/all-authorities.csv
   #
-  # Returns all public bodies (except for the internal admin authority) as CSV
+  # Returns the cached CSV of publicly listed authorities
   def list_all_csv
     output = Rails.root.join('cache', 'all-authorities.csv')
     return head :no_content unless output.exist?

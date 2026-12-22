@@ -1,0 +1,12 @@
+------------------------------------------------------------
+<%= _('Sent via {{site_name}}', site_name: site_name) %>
+
+<%= _('Reply address for this request') %>
+<%= @info_request.incoming_email %>
+
+<%= _('Help for FOI teams') %>
+<%= help_officers_url(protocol: 'https') %>
+
+<%= _('Report an inappropriate request') %>
+<%= help_contact_url(protocol: 'https') %>
+<%= _('Please include the full reply address above.') %>

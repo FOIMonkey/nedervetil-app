@@ -14,12 +14,17 @@
       <% url = disclosure_document_path(document.public_id, view: ('text' if hit&.kind == 'image'), anchor: anchor) %>
       <% url = request_journey_link_path(url) if @draft_info_request.persisted? %>
       <li><%= link_to document.title, url, target: '_blank', rel: 'noopener noreferrer' %>
-        <span class="request-suggestions__note"><%= meta_join([suggestions.body.name, (_('released {{date}}', date: document_short_date(document.released_on)) if document.released_on)]) %></span>
+        <span class="request-suggestions__note"><%= meta_join([suggestions.body.name, (_('released {{date}}', date: document_short_date(document.released_on)) if document.released_on)]) %><%= MetaLine::GAP %>
+          <%= render 'alaveteli_pro/info_requests/report_match', title: document.title, identifier: { document_id: document.public_id } %>
+        </span>
         <% if hit %><p class="request-suggestions__excerpt"><%= hit.label %>: <%= hit.snippet %></p><% end %></li>
     <% end %>
     <% suggestions.releases.each do |release| %>
       <li><%= link_to release.title, release.url, target: '_blank', rel: 'noopener noreferrer' %>
-        <span class="request-suggestions__note"><%= meta_join([suggestions.body.name, disclosure_log_date(release), (_('Keyword match') if release.keyword_match?), _('another site')]) %></span></li>
+        <span class="request-suggestions__note"><%= meta_join([suggestions.body.name, disclosure_log_date(release), (_('Keyword match') if release.keyword_match?), _('another site')]) %><%= MetaLine::GAP %>
+          <%= render 'alaveteli_pro/info_requests/report_match', title: release.title, identifier: { release_id: release.id } %>
+        </span>
+      </li>
     <% end %>
   </ul>
 </section>

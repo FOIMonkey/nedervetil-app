@@ -1,4 +1,13 @@
 <% @title = _('Check your email') %>
 <%= page_band %>
-<p><%= _('If the account can receive this link, we have sent instructions. Follow them, then sign in.') %></p>
-<p><%= link_to _('Sign in'), signin_path(sign_page_params) %></p>
+<div class="sign-page">
+  <% if controller_name == 'passwords' %>
+    <p><%= _('If you have an account, look for a link to reset your password. It expires in an hour.') %></p>
+    <% retry_path = new_password_change_path %>
+  <% else %>
+    <p><%= _('If you need to confirm your address, look for a link to choose your password. It expires in 24 hours.') %></p>
+    <% retry_path = new_user_confirmation_path %>
+  <% end %>
+  <p><%= _('Check your junk folder too. If nothing arrives in a few minutes, you can try again.') %></p>
+  <p><%= link_to _('Try again'), retry_path, target: '_top' %><%= MetaLine::GAP %><%= link_to _('Sign in'), signin_path(sign_page_params) %></p>
+</div>

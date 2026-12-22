@@ -72,7 +72,6 @@ app/views/admin/users/_user.html.erb
 app/views/admin/users/edit.html.erb
 app/views/admin/users/index.html.erb
 app/views/admin/users/show_bounce_message.html.erb
-app/views/admin/users/show.html.erb
 app/views/admin/_tag_field.html.erb
 app/views/admin/categories/_form.html.erb
 app/views/admin/categories/_locale_fields.html.erb
@@ -134,13 +133,10 @@ app/views/alaveteli_pro/info_request_batches/_authority_list_with_link.html.erb
 app/views/alaveteli_pro/info_request_batches/_authority_list.html.erb
 app/views/alaveteli_pro/info_request_batches/_authority_list.text.erb
 app/views/alaveteli_pro/info_request_batches/_info_request.html.erb
-app/views/alaveteli_pro/info_request_batches/_message_preview.html.erb
 app/views/alaveteli_pro/info_request_batches/_progress_bar.html.erb
 app/views/alaveteli_pro/info_request_batches/_progress_bar.text.erb
 app/views/alaveteli_pro/info_request_batches/_public_body.html.erb
 app/views/alaveteli_pro/info_requests/_no_requests.html.erb
-app/views/alaveteli_pro/pages/_legal.html.erb
-app/views/alaveteli_pro/pages/legal.html.erb
 app/views/application/_ga_code.html.erb
 app/views/attachment_masks/done.html.erb
 app/views/attachment_masks/wait.html.erb
@@ -159,11 +155,8 @@ app/views/general/_custom_state_descriptions.html.erb
 app/views/general/_custom_state_transitions_complete.html.erb
 app/views/general/_custom_state_transitions_pending.html.erb
 app/views/general/_default_footer.text.erb
-app/views/general/_locale_switcher.html.erb
 app/views/general/_new_request.html.erb
-app/views/general/_opengraph_tags.html.erb
 app/views/general/_responsive_footer.html.erb
-app/views/general/_responsive_header.html.erb
 app/views/general/_responsive_stylesheets.html.erb
 app/views/general/_site_wide_announcement.html.erb
 app/views/general/_stylesheet_includes.html.erb
@@ -184,7 +177,6 @@ app/views/help/refusal_advice/_question.html.erb
 app/views/help/refusal_advice/_suggestion.html.erb
 app/views/help/requesting.html.erb
 app/views/holiday/due_date.html.erb
-app/views/info_request_batch_mailer/batch_sent.text.erb
 app/views/info_request_batch/_downloads.html.erb
 app/views/info_request_batch/_pagination.html.erb
 app/views/layouts/_favicon.html.erb
@@ -194,8 +186,6 @@ app/views/layouts/admin/users.html.erb
 app/views/layouts/default_mailer.text.erb
 app/views/layouts/default.atom.erb
 app/views/layouts/no_chrome.html.erb
-app/views/notification_mailer/overdue_notification.text.erb
-app/views/notification_mailer/very_overdue_notification.text.erb
 app/views/one_time_passwords/_backup_code_used.html.erb
 app/views/one_time_passwords/_backup_codes.html.erb
 app/views/one_time_passwords/_code_form.html.erb
@@ -215,7 +205,6 @@ app/views/password_changes/edit.html.erb
 app/views/password_changes/new.html.erb
 app/views/public_body_change_request_mailer/add_public_body.text.erb
 app/views/public_body_change_request_mailer/update_public_body.text.erb
-app/views/public_body_change_requests/new.html.erb
 app/views/public_body/_body_listing.html.erb
 app/views/public_body/_category.html.erb
 app/views/public_body/_search_ahead.html.erb
@@ -224,7 +213,6 @@ app/views/reminder_mailer/public_holidays.text.erb
 app/views/reports/new.html.erb
 app/views/request_mailer/fake_response.text.erb
 app/views/request_mailer/requires_admin.text.erb
-app/views/request_mailer/stopped_responses.text.erb
 app/views/request/_after_actions.html.erb
 app/views/request/_attention_requested.html.erb
 app/views/request/_batch.html.erb
@@ -274,19 +262,15 @@ app/views/request/request_subtitle/allow_new_responses_from/_anybody.html.erb
 app/views/request/request_subtitle/allow_new_responses_from/_authority_only.html.erb
 app/views/request/request_subtitle/allow_new_responses_from/_nobody.html.erb
 app/views/request/select_authority.html.erb
-app/views/request/show.text.erb
 app/views/user_mailer/already_registered.text.erb
 app/views/user_mailer/changeemail_already_used.text.erb
-app/views/user_mailer/changeemail_confirm.text.erb
 app/views/user_mailer/confirm_login.text.erb
 app/views/user/_change_receive_email.html.erb
 app/views/user/_signin.html.erb
 app/views/user/_signup.html.erb
-app/views/user/bad_token.html.erb
 app/views/user/banned.html.erb
 app/views/user/confirm.html.erb
 app/views/user/show/_show_profile.html.erb
-app/views/user/signchangeemail_confirm.html.erb
 app/views/user/signchangeemail.html.erb
 app/views/user/wrong_user_unknown_email.html.erb
 app/views/user/wrong_user.html.erb

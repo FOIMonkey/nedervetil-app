@@ -41,7 +41,8 @@
     <% end %>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <%= render :partial => 'general/opengraph_tags' %>
+    <%# Omit OpenGraph tags on private/one-time URLs. %>
+    <%= render partial: 'general/opengraph_tags' unless private_url? %>
     <%= render :partial => 'general/before_head_end' %>
     <!-- Replace the html tag's no-js class with js -->
     <%= javascript_tag nonce: true do %>
@@ -68,7 +69,7 @@
     <div class="entirebody">
 
       <nav aria-label="Skip navigation bar">
-        <a href="#content" class="show-with-keyboard-focus-only skip-to-link" tabindex="0">Skip to content</a>
+        <a href="#content" class="show-with-keyboard-focus-only skip-to-link"><%= _('Skip to content') %></a>
       </nav>
 
       <% unless @render_to_file %>
@@ -80,7 +81,7 @@
       <%= render :partial => 'general/responsive_header' %>
 
       <div id="wrapper">
-        <div id="content" role="main">
+        <main id="content" tabindex="-1">
           <%# The page is rendered first, so a band in it has already placed
               the notice after itself (ApplicationHelper#band_notice). %>
           <% page = yield(:layout) %>
@@ -90,7 +91,7 @@
             <%= page %>
           </div>
           <div style="clear:both"></div>
-        </div>
+        </main>
       </div>
 
       <nav aria-label="Skip footer">

@@ -2,6 +2,23 @@
 module HelpSiteHelper
   def help_content = HelpSite.content
 
+  # Annotate regional bank holidays since UK FOIA counts holidays across all UK
+  # nations.
+  def holiday_area(date)
+    holidays = Deadlines::BankHolidays
+    nations = []
+    if holidays.division('england-and-wales').include?(date)
+      nations.push(_('England'), _('Wales'))
+    end
+    nations << _('Scotland') if holidays.scotland.include?(date)
+    if holidays.division('northern-ireland').include?(date)
+      nations << _('Northern Ireland')
+    end
+    return _('UK-wide') if nations.size == 4
+
+    nations.to_sentence(last_word_connector: _(' and ')).presence
+  end
+
   # A pictogram from the pack's signs.yml, or core's.
   def help_sign(name, extra = nil)
     return unless name

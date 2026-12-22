@@ -27,7 +27,8 @@ class Ability
         !document.stage_in?(*ERASURE) && document_admin_change?(document)
       end
       can :publish_document, Disclosures::Document do |document|
-        !document.stage_in?(*ERASURE) && document_admin_change?(document)
+        !document.stage_in?(*ERASURE) && document_admin_change?(document) &&
+          (!document.hidden_file? || document.restoring_hidden_file?)
       end
       # Withdrawn or taken-down documents stay down for the requester.
       can :publish_own_document, Disclosures::Document do |document|
@@ -66,6 +67,7 @@ class Ability
       end
       can :request_document_review, FoiAttachment do |attachment|
         !Disclosures.requester_editing? &&
+          RequesterVisible.requester?(attachment) &&
           document_source_access?(attachment) &&
           attachment.info_request.is_actual_owning_user?(user)
       end
@@ -117,7 +119,7 @@ class Ability
 
       request = message.info_request
       document_panel?(request) && request.is_actual_owning_user?(user) &&
-        can?(:read, message)
+        RequesterVisible.requester?(message) && can?(:read, message)
     end
 
     # Excludes the holding pen without creating/mutating it on a page view.

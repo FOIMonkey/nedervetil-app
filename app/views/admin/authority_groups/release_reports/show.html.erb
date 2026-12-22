@@ -4,6 +4,8 @@
     <%= link_to 'All reports', admin_external_release_reports_path, class: 'btn btn-small' %>
     <% if @document %>
       <%= link_to 'Manage document', admin_disclosure_manage_document_path(@document), class: 'btn btn-small' %>
+    <% elsif @appealed_document %>
+      <%= link_to 'Review document', admin_disclosure_manage_document_path(@appealed_document), class: 'btn btn-small' %>
     <% elsif @release %>
       <%= link_to 'Edit release', edit_admin_external_release_path(@release), class: 'btn btn-small' %>
       <%= link_to 'Authority releases', admin_external_releases_path(body: @release.public_body.url_name), class: 'btn btn-small' %>
@@ -13,7 +15,7 @@
 
 <% if @report.priority? && @report.open? %>
   <div class="alert alert-error">
-    <strong>Priority:</strong> Reported as illegal or harmful content.
+    <strong>Urgent report</strong>
   </div>
 <% end %>
 
@@ -50,6 +52,14 @@
         <% if @document.authority %>(<%= @document.authority.name %>)<% end %>
         <span class="label <%= @document.listed? ? 'label-success' : '' %>"><%= document_state(@document) %></span>
         <% if @document.withdrawal_reason.present? %><span class="muted"> — <%= @document.withdrawal_reason %></span><% end %>
+      </dd>
+    </div>
+  <% elsif @appealed_document %>
+    <div>
+      <dt>Document matched by link</dt>
+      <dd>
+        <%= link_to @appealed_document.title, admin_disclosure_manage_document_path(@appealed_document) %>
+        <span class="label"><%= document_state(@appealed_document) %></span>
       </dd>
     </div>
   <% elsif @release %>
@@ -113,6 +123,19 @@
         <%= text_area_tag :resolution_note, nil, id: 'hide_resolution_note', rows: 3, class: 'input-block-level', maxlength: ::AuthorityGroups::ReleaseReport::NOTE_MAX, placeholder: 'Optional note explaining why this document was withdrawn' %>
       </p>
       <%= submit_tag(@document.stage_in?(:listed, :unlisted) ? 'Withdraw document & resolve' : 'Keep withdrawn & resolve', class: 'btn btn-danger') %>
+    <% end %>
+  <% elsif @appealed_document %>
+    <% if @report.restored_since_appeal?(@appealed_document) %>
+      <%= form_with url: record_restoration_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
+        <p>The document was published again after the appeal. Check that this was the result of your review.</p>
+        <p>
+          <%= label_tag :restoration_note, 'Audit note for the decision' %>
+          <%= text_area_tag :resolution_note, nil, id: 'restoration_note', rows: 3, class: 'input-block-level', maxlength: ::AuthorityGroups::ReleaseReport::NOTE_MAX %>
+        </p>
+        <%= submit_tag 'Record restoration', class: 'btn btn-primary' %>
+      <% end %>
+    <% else %>
+      <p>Review the document and the requester’s choices before deciding. If you publish it again in the document manager, return here to record the outcome.</p>
     <% end %>
   <% elsif @release %>
     <% if @release.hidden? %>
@@ -180,11 +203,11 @@
   <%= form_with url: reply_admin_external_release_report_path(@report), method: :post, class: 'well' do %>
     <p>
       <%= label_tag :reply_subject, 'Subject' %>
-      <%= text_field_tag :reply_subject, "Re: Your report to #{site_name}", id: 'reply_subject', class: 'input-block-level' %>
+      <%= text_field_tag :reply_subject, @reply_subject || "Re: Your report to #{site_name}", id: 'reply_subject', class: 'input-block-level', maxlength: 998 %>
     </p>
     <p>
       <%= label_tag :reply_body, "Message to #{@report.reporter_email} (kept on this report)" %>
-      <%= text_area_tag :reply_body, nil, id: 'reply_body', rows: 5, class: 'input-block-level', required: true, placeholder: 'Explain what action was taken on their report or appeal' %>
+      <%= text_area_tag :reply_body, @reply_body, id: 'reply_body', rows: 5, class: 'input-block-level', required: true, placeholder: 'Explain what action was taken on their report or appeal' %>
     </p>
     <%= submit_tag 'Send reply', class: 'btn btn-primary' %>
   <% end %>

@@ -72,9 +72,12 @@
           <input type="search" id="document-find" name="find" value="<%= params[:find].to_s.first(100) %>" maxlength="100"
                  placeholder="<%= _('Find in this document') %>" autocomplete="off">
           <% if reader.find? %>
-            <span class="document-find__count">
-              <% if reader.matches.zero? %><%= _('No matches') %><% else %><%= n_('{{count}} match', '{{count}} matches', reader.matches, count: reader.matches) %><%= MetaLine::GAP %><%= _('p. {{pages}}', pages: reader.matched_pages.join(', ')) %><% end %>
-            </span>
+            <% if reader.matches.zero? %>
+              <span class="document-find__count" role="status"><%= _('No matches') %></span>
+            <% else %>
+              <%= link_to n_('{{count}} match', '{{count}} matches', reader.matches, count: number_with_delimiter(reader.matches)),
+                          '#document-match-pages', class: 'document-find__count' %>
+            <% end %>
           <% end %>
         <% end %>
       <% end %>
@@ -84,11 +87,30 @@
       <% end %>
     </div>
 
+    <% if reader.find? && reader.matches.positive? %>
+      <% matches = reader.matched_pages %>
+      <details id="document-match-pages" class="document-match-pages" <%= 'open' if matches.size <= 12 %>>
+        <summary><%= _('Pages with matches ({{count}})', count: matches.size) %></summary>
+        <nav aria-label="<%= _('Pages with matches') %>">
+          <% matches.each do |number| %>
+            <%= link_to number, view_path.('text', "text-#{number}"), data: { document_view: 'text' },
+                        aria: { label: _('Page {{number}}', number: number) } %>
+          <% end %>
+        </nav>
+      </details>
+    <% end %>
+
     <div class="document-reader<%= ' has-thumbs' if image_pages.size > 1 %>">
       <% if image_pages.size > 1 %>
-        <ol class="document-thumbs" aria-label="<%= _('Pages') %>" data-controller="page-thumbs" <% if @view == 'text' %>hidden<% end %>>
+        <ol class="document-thumbs" aria-label="<%= _('Pages') %>" data-controller="page-thumbs"
+            data-page-thumbs-strips-value="<%= document_preview_strips(document).to_json %>" <% if @view == 'text' %>hidden<% end %>>
           <% image_pages.each do |page| %>
-            <li><a href="#<%= page.anchor %>" data-document-thumb="<%= page.anchor %>"><img src="<%= page_path.(page) %>" alt="" loading="lazy" width="<%= page.width %>" height="<%= page.height %>"><%= page.label %></a></li>
+            <li>
+              <a href="#<%= page.anchor %>" data-document-thumb="<%= page.anchor %>">
+                <span class="document-thumbs__preview" aria-hidden="true"></span>
+                <%= page.label %>
+              </a>
+            </li>
           <% end %>
         </ol>
       <% end %>
@@ -108,7 +130,7 @@
                 </figcaption>
                 <div class="document-paper">
                   <img src="<%= page_path.(page) %>" alt="<%= page.label %><% if page.text.present? %>. <%= _('Its text is in the Text view') %><% end %>"
-                       width="<%= page.width %>" height="<%= page.height %>" loading="<%= page.number > 2 ? 'lazy' : 'eager' %>"<% if page.number == 1 && @view != 'text' %> fetchpriority="high"<% end %>>
+                       width="<%= page.width %>" height="<%= page.height %>" loading="<%= @view == 'text' || page.number > 2 ? 'lazy' : 'eager' %>"<% if page.number == 1 && @view != 'text' %> fetchpriority="high"<% end %>>
                   <% document_box_tags(@boxes[page.number]).each do |_x0, y0, x1, _y1, who| %>
                     <span class="document-paper__tag" style="top: <%= (y0 * 100).round(2) %>%; right: <%= ((1 - x1) * 100).round(2) %>%" aria-hidden="true"><%= who %></span>
                   <% end %>
@@ -135,7 +157,7 @@
             <% first_match = reader.matched_pages.first %>
             <% reader.pages.each do |entry| %>
               <% number = entry.page.number %>
-              <section class="document-textpage" id="text-<%= number %>" aria-labelledby="text-<%= number %>-title">
+              <section class="document-textpage" tabindex="-1" id="text-<%= number %>" aria-labelledby="text-<%= number %>-title">
                 <% if number == first_match %><span id="document-find-first"></span><% end %>
                 <h3 id="text-<%= number %>-title" class="document-textpage__title"><%= entry.page.label %></h3>
                 <% if entry.blocks.empty? %>

@@ -149,7 +149,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
         words = 'Please add the transport office.'
         fill_in 'public_body_change_request_notes', with: words
         3.times do
-          expect_turbo_visit { click_button 'Submit request' }
+          expect_turbo_visit { click_button 'Send suggestion' }
           expect(page).to have_css('#errorExplanation', count: 1)
           expect(eventually { active_element == 'errorExplanation' }).
             to be(true)
@@ -159,7 +159,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
         end
         fill_in 'public_body_change_request_public_body_name',
                 with: 'Transport Office'
-        expect_turbo_visit { click_button 'Submit request' }
+        expect_turbo_visit { click_button 'Send suggestion' }
         expect(page).to have_current_path(alaveteli_pro_dashboard_path)
         expect(page).to have_no_css('#errorExplanation')
         expect(active_element).to eq('BODY')
@@ -205,7 +205,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
     it 'focuses the error summary after a failed submit' do
       using_session(login(FactoryBot.create(:user))) do
         visit new_change_request_path
-        expect_turbo_visit { click_button 'Submit request' }
+        expect_turbo_visit { click_button 'Send suggestion' }
         expect(page).to have_css('#errorExplanation')
         expect(eventually { active_element == 'errorExplanation' }).to be(true)
       end
@@ -222,7 +222,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
         page.go_back
         expect(page).to have_no_current_path(/#content\z/, url: true)
 
-        expect_turbo_visit { click_button 'Submit request' }
+        expect_turbo_visit { click_button 'Send suggestion' }
         expect(page).to have_css('#errorExplanation')
         expect(eventually { active_element == 'errorExplanation' }).to be(true)
       end
@@ -606,8 +606,9 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
     let(:admin) { FactoryBot.create(:admin_user) }
     let(:info_request) { FactoryBot.create(:info_request, user: owner) }
     let(:document) do
-      pages = [AttachmentFixtures.letter_page(secret: 'Pothole repairs'),
-               AttachmentFixtures.letter_page(secret: 'Ward costs')]
+      pages = Array.new(6) do |i|
+        AttachmentFixtures.letter_page(secret: "Pothole repairs in ward #{i}")
+      end
       document = delivered_document(info_request, 'letter.pdf',
                                     'application/pdf',
                                     AttachmentFixtures.pdf(pages: pages),
@@ -616,7 +617,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
       document.reload
     end
 
-    it 'downloads in full and jumps between its pages without a visit' do
+    it 'downloads in full and jumps pages without a visit or a cached copy' do
       visit "/documents/#{document.public_id}"
       all('a.document-download').each do |link|
         expect(link['data-turbo']).to eq('false')
@@ -625,10 +626,23 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
       page.execute_script(<<~JS)
         window.turboSpecVisits = 0;
         document.addEventListener('turbo:visit', () => { window.turboSpecVisits += 1 });
+        window.turboSpecCopies = 0;
+        document.addEventListener('turbo:before-cache', () => { window.turboSpecCopies += 1 });
+        document.getElementById("page-1").scrollIntoView({ behavior: "instant" });
       JS
-      within('.document-thumbs') { click_link(href: '#page-2') }
+      within('.document-thumbs') do
+        expect(page).to have_css('a[href="#page-1"] canvas')
+        expect(page).to have_css('a[href="#page-6"] canvas')
+        previews = page.evaluate_script(<<~JS)
+          performance.getEntriesByType("resource").
+            filter(entry => entry.name.includes("/previews/")).length
+        JS
+        expect(previews).to eq(1)
+        click_link(href: '#page-2')
+      end
       expect(page).to have_current_path(/#page-2\z/, url: true)
       expect(page.evaluate_script('window.turboSpecVisits')).to eq(0)
+      expect(page.evaluate_script('window.turboSpecCopies')).to eq(0)
     end
   end
 end

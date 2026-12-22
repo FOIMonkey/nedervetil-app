@@ -202,7 +202,7 @@
           <% end %>
           <% if release_reports_count.positive? %>
             <p class="admin-flag">
-              <%= link_to pluralize(release_reports_count, 'content or release report needs', plural: 'content or release reports need'), admin_external_release_reports_path %> review<% if urgent_release_reports_count.positive? %> (<strong><%= urgent_release_reports_count %> illegal/harmful</strong>)<% end %>.
+              <%= link_to pluralize(release_reports_count, 'content or release report needs', plural: 'content or release reports need'), admin_external_release_reports_path %> review<% if urgent_release_reports_count.positive? %> (<strong><%= urgent_release_reports_count %> urgent</strong>)<% end %>.
             </p>
           <% end %>
           <% if map_count.positive? %>

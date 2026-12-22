@@ -117,9 +117,11 @@ class PublicBody < ApplicationRecord
 
   after_update :expire_requests_on_rename
 
-  # Every public body except for the internal admin one is visible
+  # Tag used to exclude test authorities from public discovery and new requests.
+  TEST_TAG = 'test'.freeze
+
   scope :visible, -> {
-    where("public_bodies.id <> #{ PublicBody.internal_admin_body.id }")
+    without_tag(TEST_TAG).where.not(id: PublicBody.internal_admin_body.id)
   }
 
   include PublicBody::Versioned
@@ -257,6 +259,11 @@ class PublicBody < ApplicationRecord
     find_by(url_name: url_name)
   end
 
+  # Search filters can refer to an authority outside the current results.
+  def self.listed_name(url_name)
+    visible.find_by(url_name: url_name)&.name || url_name
+  end
+
   # like find_by_url_name but also search historic url_name if none found
   def self.find_by_url_name_with_historic(name)
     # If many bodies are found (usually because the url_name is the same
@@ -334,9 +341,14 @@ class PublicBody < ApplicationRecord
     url_name == 'internal_admin_authority'
   end
 
+  # The lookup by past name can return an otherwise unscoped body.
+  def publicly_listed?
+    !internal_admin_body? && !has_tag?(TEST_TAG)
+  end
+
   # Can an FOI (etc.) request be made to this body?
   def is_requestable?
-    has_request_email? && !defunct? && !not_apply? && !internal_admin_body?
+    has_request_email? && !defunct? && !not_apply? && publicly_listed?
   end
 
   scope :is_requestable, -> {
@@ -356,7 +368,7 @@ class PublicBody < ApplicationRecord
   def not_requestable_reason
     if defunct?
       'defunct'
-    elsif not_apply? || internal_admin_body?
+    elsif not_apply? || !publicly_listed?
       'not_apply'
     elsif !has_request_email?
       'bad_contact'
@@ -469,6 +481,29 @@ class PublicBody < ApplicationRecord
       where.not("EXISTS(#{tag_search_sql(tags)})")
     else
       original_with_tag(tag)
+    end
+  end
+
+  # Fetch active category tags in one query for the A-Z sidebar; empty
+  # category URLs remain routable.
+  def self.directory_filters
+    headings = categories.to_a
+    tags = headings.flat_map(&:children).filter_map(&:category_tag)
+    listed_ids = visible.with_query(nil, 'all').reselect(:id).reorder(nil)
+    populated = HasTagString::HasTagStringTag.
+      where(model_type: 'PublicBody', model_id: listed_ids, name: tags).
+      distinct.pluck(:name).to_set
+
+    headings.filter_map do |heading|
+      children = heading.children.select do |child|
+        tag = child.category_tag
+        # Other, initials and name:value filters are not simple tag lookups.
+        next if tag.blank?
+
+        populated.include?(tag) || %w[other all].include?(tag) ||
+          tag.length == 1 || tag.include?(':')
+      end
+      [heading, children] if children.any?
     end
   end
 

@@ -53,7 +53,7 @@ module Topics
                   'force' => N_('by police force'),
                   'fire' => N_('by fire service'),
                   'trust' => N_('by NHS trust'),
-                  'icb' => N_('by health board'),
+                  'icb' => N_('by integrated care board'),
                   'court' => N_('by court'),
                   'prison' => N_('by prison'),
                   'centre' => N_('by test centre'),
@@ -62,10 +62,44 @@ module Topics
                   'line' => N_('by operator'),
                   'region' => N_('by region') }.freeze
 
+    # Omit generic breakdown tags when an editorial description is present.
     def topic_dataset_note(dataset)
+      return dataset.title if dataset.answers.present?
+
       [dataset.title,
        (geography = GEOGRAPHY[dataset.geography]) && _(geography),
        dataset.frequency].compact.join(MetaLine::GAP)
+    end
+
+    def topic_source_action(entry)
+      label = entry.question.published_label
+      return label if label.present?
+
+      case entry.dataset&.kind
+      when 'lookup' then _('Look it up')
+      when 'collection' then _('Browse publications')
+      when 'home' then _('Visit website')
+      else _('View figures')
+      end
+    end
+
+    # Append "(another site)" when linking directly without the holder list's
+    # privacy notice.
+    def topic_holder_link(holder, request_action: false)
+      unless topic_other_site_url?(holder.to)
+        return topic_link_to(holder.who, holder.to)
+      end
+      return holder.who if request_action
+
+      label = _('{{holder}} on {{site}}',
+                holder: holder.who, site: OtherSite.name)
+      topic_link_to(label, holder.to)
+    end
+
+    def topic_public_notice
+      _('Your name, request and replies are normally public on ' \
+        '{{other_site_name}}.',
+        other_site_name: OtherSite.name)
     end
 
     def topic_other_site?(rows)
@@ -84,6 +118,14 @@ module Topics
         holder.for?(nation) && holder.to &&
           holder.to['tag'] == ask['tag'] && holder.to['wdtk']
       end&.to&.fetch('wdtk')
+    end
+
+    def topic_search_nation(filters)
+      return filters[:group] if Topic::NATIONS.key?(filters[:group])
+
+      slug = filters[:body]
+      body = PublicBody.visible.find_by(url_name: slug) if slug
+      body ? Holds.nation(body) : 'england'
     end
 
     # England is the default, so it stays out of the address.
@@ -153,8 +195,7 @@ module Topics
       documents = Disclosures::Document.listed.
         where(public_id: topic.documents).
         preload({ public_body: :translations },
-                { thumbnail_attachment: :blob },
-                foi_attachment: :file_blob).
+                :thumbnail_attachment, :foi_attachment).
         index_by(&:public_id).values_at(*topic.documents).compact
       authorities = documents.filter_map do |document|
         document.public_view.authority
@@ -177,7 +218,7 @@ module Topics
     def topic_body(name)
       @topic_bodies ||= {}
       @topic_bodies.fetch(name) do
-        @topic_bodies[name] = PublicBody.find_by_name(name)
+        @topic_bodies[name] = PublicBody.visible.find_by_name(name)
       end
     end
 
@@ -187,7 +228,7 @@ module Topics
         @topic_tag_paths[tag] =
           if AuthorityGroups::Group.find(tag)
             authority_group_path(tag)
-          elsif PublicBody.with_tag(tag).exists?
+          elsif PublicBody.visible.with_tag(tag).exists?
             list_public_bodies_by_tag_path(tag)
           end
       end

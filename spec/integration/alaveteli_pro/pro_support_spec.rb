@@ -99,11 +99,14 @@ RSpec.describe 'Pro support', feature: :alaveteli_pro do
     post '/pro/draft_info_request_batches', params: batch_draft_params
     draft = owner.draft_info_request_batches.last
     get new_alaveteli_pro_info_request_batch_path(draft_id: draft.id)
-    expect(response.body).to include('stays private')
+    expect(response.body).to include('stays private here', 'its disclosure log')
     get preview_new_alaveteli_pro_info_request_batch_path(draft_id: draft.id)
-    expect(response.body).to include('stays private')
+    expect(response.body).to include('stays private here', 'its disclosure log')
     expect(response.body).to include('id="submit_button"')
-    post '/pro/info_request_batches', params: { draft_id: draft.id }
+    token = Nokogiri::HTML(response.body).
+      at_css('input[name="review_token"]')['value']
+    post '/pro/info_request_batches',
+         params: { draft_id: draft.id, review_token: token }
     batch = owner.info_request_batches.last
     batch.create_batch!
     expect(batch.info_requests.map(&:prominence)).to eq(['requester_only'])
@@ -157,7 +160,9 @@ RSpec.describe 'Pro support', feature: :alaveteli_pro do
       edit
 
       expect {
-        post '/pro/info_request_batches', params: { draft_id: draft.id }
+        token = RequestJourney::BatchReview.token(draft.reload)
+        post '/pro/info_request_batches',
+             params: { draft_id: draft.id, review_token: token }
       }.not_to change(InfoRequestBatch, :count)
       expect(response.body).to include('Please keep the summary short')
       expect(draft.reload.body).to eq('The edited letter.')
@@ -236,7 +241,8 @@ RSpec.describe 'Pro support', feature: :alaveteli_pro do
       expect(response).to have_http_status(:ok)
       batch.info_requests.
         each { |request| expect(response.body).to include(request.title) }
-      expect(response.body).to include('stays private')
+      expect(response.body).
+        to include('stays private here', 'its disclosure log')
     end
 
     it 'allows an authorized site admin to inspect the private batch' do
@@ -401,13 +407,12 @@ RSpec.describe 'Pro support', feature: :alaveteli_pro do
     expect(mail.to).to eq([owner.email])
     expect(mail.subject).to eq('3 replies')
     expect(mail.body.to_s).to include(single.title, batch.title, '2 replies')
-    decoded = CGI.unescape(mail.body.to_s)
-    expect(decoded).to include('/profile/sign_in?r=')
-    expect(decoded).to include("#incoming-#{single.incoming_messages.last.id}")
-    expect(decoded).
-      to include(
-        Rails.application.routes.url_helpers.info_request_batch_path(batch)
-      )
+    links = mail.body.decoded.scan(%r{https?://\S+})
+    expect(links).to contain_exactly(
+      "http://test.host/inbox/replies/#{single.incoming_messages.last.id}",
+      "http://test.host/inbox/batches/#{batch.id}",
+      'http://test.host/profile/emails'
+    )
     expect(owner.notifications.unseen.count).to eq(0)
     travel_to(due + 2.minutes) { NotificationMailer.send_daily_notifications }
     expect(ActionMailer::Base.deliveries.size).to eq(1)

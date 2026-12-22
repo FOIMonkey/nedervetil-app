@@ -5,6 +5,7 @@ require 'active_storage/analyzer'
 
 require 'excel_analyzer/probe'
 require 'excel_analyzer/xls_analyzer'
+require 'excel_analyzer/xlsx_analyzer'
 require 'excel_analyzer/office_embedded_analyzer'
 
 module ExcelAnalyzer
@@ -29,9 +30,9 @@ module ExcelAnalyzer
     MAX_ZIP_FILE = 100 * 1024 * 1024
     MAX_XLS = 10
 
-    OOXML_SHEET_EXTS = %w[.xlsx .xlsm .xltx .xltm].freeze
-    XLS_EXTS = %w[.xls .xlsb].freeze
-    OFFICE_EMBED_EXTS = %w[.docx .docm .pptx .pptm].freeze
+    OOXML_SHEET_EXTS = XlsxAnalyzer::OLE2_EXTENSIONS
+    XLS_EXTS = XlsAnalyzer::OLE2_EXTENSIONS
+    OFFICE_EMBED_EXTS = OfficeEmbeddedAnalyzer::OLE2_EXTENSIONS
     SENSITIVE_SKIP_EXTS = (
       OOXML_SHEET_EXTS + XLS_EXTS + OFFICE_EMBED_EXTS + %w[.zip]
     ).freeze

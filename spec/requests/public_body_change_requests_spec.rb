@@ -22,6 +22,31 @@ RSpec.describe 'Authority change request pages', type: :request do
                          '[public_body_name]"]')).to be_present
     end
 
+    it 'gives every input its own label and associates the two hints' do
+      get new_change_request_path
+      form = change_request_form
+      fields = form.css('input:not([type=hidden]):not([type=submit]), textarea')
+      fields.each do |field|
+        expect(form.at_css("label[for='#{field['id']}']")).to be_present
+      end
+      %w[source_url public_body_email].each do |name|
+        field = form.at_css("#public_body_change_request_#{name}")
+        hint = field['aria-describedby']
+        expect(hint).to be_present
+        expect(form.at_css("##{hint}")).to be_present
+      end
+    end
+
+    it 'keeps the chosen authority on the sign-in link' do
+      body = FactoryBot.create(:public_body)
+      path = new_change_request_body_path(body.url_name)
+      get path
+
+      link = change_request_form.at_css('a')
+      expect(link['href']).to eq(signin_path(r: path))
+      expect(Authentication::ReturnPath.normalize(path)).to eq(path)
+    end
+
     it 'asks a signed-out visitor for the person check' do
       get new_change_request_path
       expect(page.at_css('.cf-turnstile')).to be_present
@@ -51,13 +76,36 @@ RSpec.describe 'Authority change request pages', type: :request do
         public_body_name: 'New Body',
         public_body_email: 'new_body@example.com',
         notes: 'Please',
-        source: 'http://www.example.com',
+        source_url: 'http://www.example.com',
         comment: '' }
     end
 
     def submit(params = change_request_params)
       post change_request_path,
            params: { public_body_change_request: params }
+    end
+
+    it 'leaves suggestions out of the request log' do
+      filter = ActiveSupport::ParameterFilter.new(
+        Rails.application.config.filter_parameters
+      )
+      key = 'public_body_change_request'
+      expect(filter.filter(key => change_request_params)).
+        to eq(key => '[FILTERED]')
+    end
+
+    it 'does not save or send suggestions during maintenance' do
+      allow(AlaveteliConfiguration).to receive(:read_only).and_return('Pause')
+      expect { submit }.not_to change(PublicBodyChangeRequest, :count)
+      expect(response).to redirect_to(frontpage_url)
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
+    it 'checks a filled honeypot before permitting text fields' do
+      expect { submit(change_request_params.merge(comment: ['filled'])) }.
+        not_to change(PublicBodyChangeRequest, :count)
+      expect(response).to redirect_to(frontpage_url)
+      expect(ActionMailer::Base.deliveries).to be_empty
     end
 
     it 'should send an email to the site contact address' do
@@ -115,12 +163,32 @@ RSpec.describe 'Authority change request pages', type: :request do
       expect(ActionMailer::Base.deliveries).to be_empty
     end
 
+    it 'keeps a saved suggestion in the admin queue if the alert fails' do
+      allow_any_instance_of(PublicBodyChangeRequest).
+        to receive(:send_message).and_raise(IOError, email)
+      failure = /form_delivery_failed form=change_request id=\d+ error=IOError/
+      expect(Rails.logger).to receive(:error).with(failure)
+      expect { submit }.to change(PublicBodyChangeRequest, :count).by(1)
+      expect(PublicBodyChangeRequest.last.is_open).to be(true)
+      expect(response).to redirect_to(frontpage_url)
+      expect(flash[:notice]).to include('received')
+    end
+
+    it 'shows the title and entered notes beside the correction' do
+      submit(change_request_params.merge(user_name: "Sam\nExample"))
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(page.at_css('.page-band__title').text).
+        to include('Ask us to add an authority')
+      field = page.at_css('#public_body_change_request_user_name')
+      expect(field['aria-invalid']).to eq('true')
+      expect(field['aria-describedby']).to eq('errorExplanation')
+      expect(page.at_css('textarea').text).to include('Please')
+      expect(ActionMailer::Base.deliveries).to be_empty
+    end
+
     it 'should show a notice' do
       submit
-      expected_text = 'Your request to add an authority has been sent. ' \
-                      "Thank you for getting in touch! We'll get back to " \
-                      'you soon.'
-      expect(flash[:notice]).to eq(expected_text)
+      expect(flash[:notice]).to eq('We’ve received your suggestion. Thank you.')
     end
 
     it 'should redirect to the frontpage' do
@@ -144,7 +212,7 @@ RSpec.describe 'Authority change request pages', type: :request do
           public_body_id: public_body.id,
           public_body_email: 'new_body@example.com',
           notes: 'Please',
-          source: 'http://www.example.com',
+          source_url: 'http://www.example.com',
           comment: '' }
       end
 
@@ -169,10 +237,7 @@ RSpec.describe 'Authority change request pages', type: :request do
 
       it 'should show a notice' do
         submit
-        expected_text = 'Your request to update the address for ' \
-                        "#{public_body.name} has been sent. Thank you for " \
-                        "getting in touch! We'll get back to you soon."
-        expect(flash[:notice]).to eq(expected_text)
+        expect(flash[:notice]).to include('received your suggestion')
       end
 
       it 'should redirect to the frontpage' do

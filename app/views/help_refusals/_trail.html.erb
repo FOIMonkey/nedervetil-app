@@ -8,7 +8,7 @@
       <% trail.each do |step| %>
         <li>
           <span class="refusal-trail__q"><% if step.part %><span class="refusal-trail__part"><%= step.part %>:</span> <% end %><%= step.question.text %></span>
-          <span class="refusal-trail__a"><b><%= step.answer %></b> <%= link_to _('Change'), refusal_here(a: refusal_answers(step.before), was: refusal_back_was(step)) %></span>
+          <span class="refusal-trail__a"><b><%= step.answer %></b> <%= link_to _('Change'), refusal_here(a: refusal_answers(step.before), was: refusal_back_was(step)), aria: { label: _('Change answer to “{{question}}”', question: step.question.text) } %></span>
         </li>
       <% end %>
     </ol>

@@ -5,7 +5,7 @@
 
     <p>
       <label class="form_label" for="user_signin_email"><%= _('Your e-mail:') %></label>
-      <%= text_field 'user_signin', 'email', { :size => 20, :autocomplete => 'username' } %>
+      <%= text_field 'user_signin', 'email', { :size => 20, :autocomplete => 'username', :inputmode => 'email', :autocapitalize => 'none' } %>
     </p>
 
     <p>

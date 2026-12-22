@@ -189,6 +189,35 @@ RSpec.describe 'Attachment management roles' do
   end
 
   describe 'drafts' do
+    it 'closes even a requester’s own saved draft when an admin hides the PDF' do
+      sign_in(owner)
+      draft = draft!(
+        pdf,
+        kind: 'pdf_redaction',
+        boxes: { '1' => [AttachmentFixtures.letter_secret_box] }.to_json
+      )
+      expect(draft).to be_ready
+      paths = [manage_attachment_redact_path(pdf),
+               manage_attachment_revision_path(pdf, draft),
+               file_manage_attachment_revision_path(pdf, draft),
+               page_manage_attachment_revision_path(pdf, draft, page: 1)]
+      paths.each do |path|
+        get path
+        expect(response).to have_http_status(:ok), path
+      end
+
+      pdf.update!(prominence: 'hidden', prominence_reason: 'Admin only')
+      paths.each do |path|
+        get path
+        expect(response).to have_http_status(:not_found), path
+      end
+      confirm!(pdf, draft)
+      expect(response).to have_http_status(:not_found)
+      post discard_manage_attachment_revision_path(pdf, draft)
+      expect(response).to have_http_status(:not_found)
+      expect(draft.reload).to be_ready
+    end
+
     it 'keeps an admin’s unconfirmed upload from the requester (the review’s reproduction)' do
       sign_in(admin)
       draft = draft!(notes,

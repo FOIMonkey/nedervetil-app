@@ -81,6 +81,12 @@
 
 .site-search__all {
   margin: var(--space-3) 0 0;
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.5rem;
+  }
 }
 
 @media print {

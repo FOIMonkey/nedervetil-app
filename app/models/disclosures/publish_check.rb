@@ -96,7 +96,7 @@ module Disclosures
       elsif (to_publish - pending).empty?
         _('Waiting for admin review')
       else
-        _('Anything to hide?')
+        _('Review and share')
       end
     end
 

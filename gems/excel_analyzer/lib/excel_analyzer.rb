@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
-require 'excel_analyzer/eml_analyzer'
+require 'excel_analyzer/metadata'
 require 'excel_analyzer/xls_analyzer'
 require 'excel_analyzer/xlsx_analyzer'
 require 'excel_analyzer/office_embedded_analyzer'
 require 'excel_analyzer/zip_analyzer'
-require 'excel_analyzer/railtie' if defined?(Rails)
 
 ##
 # This module provides functionality to analyze Excel files, ZIP archives and
@@ -13,6 +12,9 @@ require 'excel_analyzer/railtie' if defined?(Rails)
 # .xls, .xlsx/.xlsm/.xltx/.xltm, .zip archives and embedded spreadsheets inside
 # .docx/.pptx/.xlsx files.
 module ExcelAnalyzer
+  # Only the email analyser needs the application's MailHandler.
+  autoload :EmlAnalyzer, 'excel_analyzer/eml_analyzer'
+
   OLE2_CONTENT_TYPE = 'application/x-ole-storage'
 
   # A configurable callable that gets executed when an email with a spreadsheet
@@ -109,14 +111,8 @@ module ExcelAnalyzer
   # Merges any suspected embedded spreadsheet results onto a workbook's base
   # counts hash.
   def self.combine_with_base(base, extra_results)
-    helper = Object.new.extend(Probe)
-    embedded = helper.combine_problems(extra_results)
-    return base unless embedded
-    return embedded if embedded[:error]
-    return base if base[:error]
-
-    Probe::ZERO_COUNTS.each_with_object({}) do |(key, _zero), merged|
-      merged[key] = base[key].to_i + embedded[key].to_i
-    end
+    Probe.combine_problems(extra_results, base: base)
   end
 end
+
+require 'excel_analyzer/railtie' if defined?(Rails)

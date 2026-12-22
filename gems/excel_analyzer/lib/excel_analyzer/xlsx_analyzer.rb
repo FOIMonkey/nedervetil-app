@@ -22,7 +22,6 @@ module ExcelAnalyzer
       "application/vnd.ms-excel.template.macroenabled.12"
     ].freeze
 
-    OLE2_CONTENT_TYPE = 'application/x-ole-storage'.freeze
     OLE2_EXTENSIONS = %w[.xlsx .xlsm .xltx .xltm].freeze
 
     def self.accept?(blob)

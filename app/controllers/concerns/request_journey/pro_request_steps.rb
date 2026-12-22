@@ -279,7 +279,7 @@ module RequestJourney
               end
       @draft_info_request = draft
       set_journey_context
-      body = PublicBody.find_by(id: request_params[:public_body_id])
+      body = PublicBody.visible.find_by(id: request_params[:public_body_id])
       letter = params[:outgoing_message]
       text = if letter.key?(:letter)
                RequestLetter.join(letter[:letter],

@@ -103,7 +103,9 @@ RSpec.describe 'Disclosures search' do
     expect(html.at_css('#document-pages-view')['hidden']).not_to be_nil
     expect(html.css('#text-2 mark').map(&:text)).to eq(['Zebracorn'])
     expect(html.at_css('.document-find__count').text.strip).
-      to eq("1 match#{MetaLine::GAP}p. 2")
+      to eq('1 match')
+    expect(html.at_css('#document-match-pages a')['href']).
+      to end_with('#text-2')
   end
 
   it 'counts and filters by type, format and year over published documents only' do

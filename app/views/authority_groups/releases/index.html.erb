@@ -14,13 +14,13 @@
       <button type="submit" class="button"><%= _('Search') %></button>
     <% end %>
     <p class="page-band__figures">
-      <%= link_to _('All documents'), disclosure_documents_path(**request_journey_draft_params, q: search.query.presence) %><%= MetaLine::GAP %><%= link_to _('Search and reporting'), external_releases_about_path %>
+      <%= link_to _('All documents'), disclosure_documents_path(**request_journey_draft_params, **search.filters, q: search.query.presence) %><%= MetaLine::GAP %><%= link_to _('Search and reporting'), external_releases_about_path %>
     </p>
   </div>
   <%= band_notice %>
 
   <% if search.query? && search.page == 1 %>
-    <%= render partial: 'disclosures/documents/answers', locals: { query: search.query } %>
+    <%= render partial: 'disclosures/documents/answers', locals: { search: search } %>
   <% end %>
 
   <% if search.query? %>
@@ -68,7 +68,7 @@
         <details class="documents-filters-toggle">
           <summary><%= _('Filter') %> <span><%= shown.map { |key, _| search.title_for(key).downcase }.to_sentence(last_word_connector: ', ', two_words_connector: ', ').upcase_first %></span></summary>
           <div class="documents-filters-toggle__inner">
-            <%= render partial: 'authority_groups/releases/facets', locals: { search: search, facets: shown } %>
+            <%= render partial: 'authority_groups/releases/facets', locals: { compact: true, search: search, facets: shown } %>
           </div>
         </details>
       <% end %>

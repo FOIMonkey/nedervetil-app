@@ -263,7 +263,7 @@ RSpec.describe Disclosures::Checks do
       to be_empty
   end
 
-  describe 'Hide my name' do
+  describe 'Redact my name and share' do
     before do
       skip 'PDF tools missing' unless AttachmentManagement::Command.
                                       available?('qpdf')

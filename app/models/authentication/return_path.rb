@@ -1,16 +1,19 @@
 module Authentication
-  # Permit known local pages and numeric navigation fields only.
+  # Permit known local pages and bounded navigation fields only.
   class ReturnPath
     DEFAULT = '/pro/info_requests'.freeze
     PATHS = [
       %r{\A/\z},
+      %r{\A/documents/[a-z0-9]{12}\z},
+      %r{\A/report\z},
       %r{\A/help/[a-zA-Z0-9_-]+\z},
       %r{\A/change_request/new(?:/[a-zA-Z0-9_-]+)?\z},
       %r{\A/pro/(?:dashboard|info_requests(?:/new)?)\z},
+      %r{\A/inbox/(?:replies|requests|batches|followups)/[1-9]\d{0,18}\z},
       %r{\A/request/[a-zA-Z0-9_-]+
          (?:/(?:details|download|followups/new(?:/\d+)?))?\z}x,
       %r{\A/user/[a-zA-Z0-9_-]+(?:/(?:profile|requests))?\z},
-      %r{\A/profile/(?:change_email|two_factor(?:/(?:new|backup_codes))?|
+      %r{\A/profile/(?:emails|change_email|two_factor(?:/(?:new|backup_codes))?|
                       name/edit)\z}x,
       %r{\A/(?:new(?:/[a-zA-Z0-9_-]+)?|select_authority|documents|
                 body/[a-zA-Z0-9_-]+)\z}x
@@ -49,7 +52,18 @@ module Authentication
       true
     end
 
+    private_class_method def self.report_field?(key, val)
+      case key
+      when 'document_id' then Disclosures::Document::PUBLIC_ID.match?(val)
+      when 'release_id' then val.match?(/\A[1-9]\d{0,18}\z/)
+      when 'reason' then val == 'removal_appeal'
+      else false
+      end
+    end
+
     private_class_method def self.keep?(path, key, val)
+      return report_field?(key, val) if path == '/report'
+
       case key
       when 'draft_id'
         path == '/pro/info_requests/new' &&

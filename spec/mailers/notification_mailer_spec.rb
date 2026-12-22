@@ -246,7 +246,7 @@ RSpec.describe NotificationMailer do
 
     it "sets the right subject line" do
       mail = NotificationMailer.daily_summary(user, all_notifications)
-      expect(mail.subject).to eq("4 replies · 2 late")
+      expect(mail.subject).to eq("4 replies · 6 reminders")
     end
 
     context "when the user does not use default locale" do
@@ -256,26 +256,24 @@ RSpec.describe NotificationMailer do
 
       it "gives the summary's subject, which is not translated" do
         mail = NotificationMailer.daily_summary(user, all_notifications)
-        expect(mail.subject).to eq("4 replies · 2 late")
+        expect(mail.subject).to eq("4 replies · 6 reminders")
       end
     end
 
     it "matches the expected message" do
       mail = NotificationMailer.daily_summary(user, all_notifications)
       response_link = ->(incoming_message) do
-        signin_url(r: incoming_message_url(incoming_message, cachebust: true))
+        inbox_link_url('replies', incoming_message.id)
       end
       request_link = ->(info_request) do
-        show_request_url(info_request.url_title)
+        inbox_link_url('requests', info_request.id)
       end
-      batch_link = ->(batch) { info_request_batch_url(batch) }
+      batch_link = ->(batch) { inbox_link_url('batches', batch.id) }
       due = ->(info_request) do
         info_request.reload.date_response_required_by.strftime('%-d %b')
       end
       expected_message = <<~TXT
-        Ministry of fact keeping and Minor infractions quango replied. Ministry of fact keeping and Minor infractions quango are late.
-
-        Needs you
+        To review
 
         The cost of paperclips
         Ministry of fact keeping · Replied
@@ -286,27 +284,27 @@ RSpec.describe NotificationMailer do
         #{response_link.call(incoming_2)}
 
         Late expenses claims
-        Ministry of fact keeping · Late · due #{due.call(overdue_request_1)}
+        Ministry of fact keeping · Reply expected by #{due.call(overdue_request_1)}
         #{request_link.call(overdue_request_1)}
 
         Extremely late expenses claims
-        Ministry of fact keeping · Late · due #{due.call(very_overdue_request_1)}
+        Ministry of fact keeping · Reply expected by #{due.call(very_overdue_request_1)}
         #{request_link.call(very_overdue_request_1)}
 
         Zero hours employees
-        2 replies
+        Ministry of fact keeping and Minor infractions quango · 2 replies
         #{batch_link.call(new_responses_batch_request)}
 
         Late FOI requests
-        2 late
+        Ministry of fact keeping and Minor infractions quango · 2 reminders
         #{batch_link.call(overdue_batch_request)}
 
         Ignored FOI requests
-        2 late
+        Ministry of fact keeping and Minor infractions quango · 2 reminders
         #{batch_link.call(very_overdue_batch_request)}
 
-        One email a day, only when something changed.
-        Change emails: http://test.host/profile/emails
+        Email settings
+        http://test.host/profile/emails
 
       TXT
       expect(Mail::Utilities.to_lf(mail.body.encoded)).to eq(expected_message)
@@ -409,18 +407,14 @@ RSpec.describe NotificationMailer do
     end
 
     def expected_message
-      message_url = incoming_message_url(incoming_message, cachebust: true)
+      message_url = inbox_link_url('replies', incoming_message.id)
       <<~TXT
-        Test public body replied.
-
-        Needs you
-
         Here is a character that needs quoting …
         Test public body · Replied
-        #{signin_url(r: message_url)}
+        #{message_url}
 
-        An email as replies arrive.
-        Change emails: http://test.host/profile/emails
+        Email settings
+        http://test.host/profile/emails
 
       TXT
     end
@@ -480,8 +474,8 @@ RSpec.describe NotificationMailer do
 
       it 'should not create HTML entities' do
         mail = NotificationMailer.overdue_notification(notification)
-        expected = "Delayed response to your FOI request - Here's a request"
-        expect(mail.subject).to eq expected
+        expect(mail.subject).to eq('A reminder about your request')
+        expect(mail.body.decoded).to include("Here's a request")
       end
     end
 
@@ -493,10 +487,7 @@ RSpec.describe NotificationMailer do
 
       it "translates the subject" do
         mail = NotificationMailer.overdue_notification(notification)
-        expect(mail.subject). to eq(
-          "Respuesta retrasada a tu solicitud de acceso a información - "\
-          "A request"
-        )
+        expect(mail.subject).to eq('Un recordatorio sobre tu solicitud')
       end
     end
 
@@ -527,7 +518,7 @@ RSpec.describe NotificationMailer do
       expected_message = load_file_fixture(
         "notification_mailer/overdue.txt", 'r:utf-8'
       )
-      expected_message.gsub!(/INFO_REQUEST_URL_TITLE/, info_request.url_title)
+      expected_message.gsub!(/INFO_REQUEST_ID/, info_request.id.to_s)
       expect(Mail::Utilities.to_lf(mail.body.encoded)).
         to eq(Mail::Utilities.to_lf(expected_message))
       expect(mail.encoded).not_to match(/(?<!\r)\n/)
@@ -565,9 +556,8 @@ RSpec.describe NotificationMailer do
 
       it 'should not create HTML entities' do
         mail = NotificationMailer.very_overdue_notification(notification)
-        expected = "You're long overdue a response to your FOI request " \
-                   "- Here's a request"
-        expect(mail.subject).to eq expected
+        expect(mail.subject).to eq('Still waiting for a reply?')
+        expect(mail.body.decoded).to include("Here's a request")
       end
     end
 
@@ -579,10 +569,7 @@ RSpec.describe NotificationMailer do
 
       it "translates the subject" do
         mail = NotificationMailer.very_overdue_notification(notification)
-        expect(mail.subject). to eq(
-          "La respuesta a tu solicitud de información está muy retrasada - "\
-          "A request"
-        )
+        expect(mail.subject).to eq('¿Sigues esperando una respuesta?')
       end
     end
 
@@ -613,7 +600,7 @@ RSpec.describe NotificationMailer do
       expected_message = load_file_fixture(
         "notification_mailer/very_overdue.txt", 'r:utf-8'
       )
-      expected_message.gsub!(/INFO_REQUEST_URL_TITLE/, info_request.url_title)
+      expected_message.gsub!(/INFO_REQUEST_ID/, info_request.id.to_s)
       expect(Mail::Utilities.to_lf(mail.body.encoded)).
         to eq(Mail::Utilities.to_lf(expected_message))
       expect(mail.encoded).not_to match(/(?<!\r)\n/)

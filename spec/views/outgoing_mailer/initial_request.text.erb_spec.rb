@@ -12,7 +12,8 @@ RSpec.describe 'outgoing_mailer/initial_request' do
     assign(:info_request, request)
     assign(:outgoing_message, outgoing_message)
     render
-    expect(response).to eq("Some information please\n")
+    expect(response).to start_with("Some information please\n\n")
+    expect(response).not_to include(body.name)
   end
 
   it 'renders the letter without a footer naming the FOI law' do
@@ -22,13 +23,15 @@ RSpec.describe 'outgoing_mailer/initial_request' do
     assign(:info_request, request)
     assign(:outgoing_message, outgoing_message)
     render
-    expect(response).to eq("Some information please\n")
+    expect(response).to start_with("Some information please\n\n")
+    expect(response).not_to include("Test's Law")
   end
 
   it 'renders the letter without a footer giving the public body email' do
     assign(:info_request, request)
     assign(:outgoing_message, outgoing_message)
     render
-    expect(response).to eq("Some information please\n")
+    expect(response).to start_with("Some information please\n\n")
+    expect(response).not_to include(body.request_email)
   end
 end

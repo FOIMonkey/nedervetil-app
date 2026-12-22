@@ -11,7 +11,7 @@
 
 .groups-index__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: 0 var(--space-6);
   margin: 0;
   padding: 0;
@@ -34,6 +34,12 @@
 .group-page__source {
   color: var(--color-text-soft);
   font-size: var(--text-sm);
+}
+
+.group-page__source a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
 }
 
 .group-page__layout {
@@ -190,6 +196,16 @@
   line-height: var(--leading-snug);
 }
 
+.members__more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+
+  a {
+    padding-block: var(--space-2);
+  }
+}
+
 .members__kind {
   margin-bottom: var(--space-6);
 
@@ -292,6 +308,10 @@
 }
 
 .documents__releases {
+  scroll-margin-top: var(--space-4);
+}
+
+.documents__list ~ .documents__releases {
   margin-top: var(--space-7);
 }
 
@@ -323,6 +343,15 @@
 .releases__authority {
   color: var(--color-text);
   font-weight: var(--weight-medium);
+}
+
+// Flex gap avoids a leading separator on wrapped metadata items; allow wrapping at high text zoom.
+div.release-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 1.25em;
+  overflow-wrap: anywhere;
 }
 
 .release-report-form {
@@ -417,8 +446,26 @@
   }
 }
 
+.release-report__form .form_button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+
+  .button {
+    margin: 0;
+  }
+}
+
 .release-report__field {
   margin: 0 0 var(--space-4);
+
+  .form_label,
+  .form_item_note {
+    display: block;
+    margin-bottom: var(--space-1);
+    line-height: var(--leading-snug);
+  }
 
   input[type=url],
   input[type=email],
@@ -426,5 +473,7 @@
     display: block;
     width: 100%;
     max-width: 100%;
+    min-height: var(--action-row);
+    margin: 0;
   }
 }

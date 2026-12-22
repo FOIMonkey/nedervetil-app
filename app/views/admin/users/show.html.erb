@@ -41,7 +41,7 @@
               { button: 'Ban for evading',
                 reason: _('Banned for evading another ban') },
               { button: 'Ban for misuse',
-                reason: _('Banned for misuse in breach of house rules') }
+                reason: _('Banned for breaching the terms of use') }
             ].each do |data| %>
               <li>
                 <%= form_tag admin_user_suspension_path(@admin_user, suspension_reason: data[:reason]), class: 'admin-inline-form' do %>

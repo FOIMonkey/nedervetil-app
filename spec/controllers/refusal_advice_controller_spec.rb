@@ -31,6 +31,14 @@ RSpec.describe RefusalAdviceController do
         and_return(double(actions: [action]))
     end
 
+    shared_examples 'unavailable choice' do
+      it 'offers a new choice without logging the unusable answer' do
+        expect(info_request).not_to receive(:log_event)
+        post :create, params: params
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+
     shared_examples 'internal target redirection' do
       context 'when internal followup target' do
         let(:target) { { internal: 'followup' } }
@@ -72,57 +80,16 @@ RSpec.describe RefusalAdviceController do
       context 'when unknown internal target' do
         let(:target) { { internal: 'unknown' } }
 
-        it 'raises redirection error' do
-          expect { post :create, params: params }.to raise_error(
-            RefusalAdvice::Action::RedirectionError,
-            %q(Can't redirect to {:internal=>"unknown"})
-          )
-        end
+        include_examples 'unavailable choice'
       end
     end
 
-    shared_examples 'internal target exception' do
-      context 'when internal followup target' do
-        let(:target) { { internal: 'followup' } }
+    shared_examples 'unavailable internal target' do
+      %w[followup internal_review new_request unknown].each do |destination|
+        context "with an internal #{destination} target" do
+          let(:target) { { internal: destination } }
 
-        it 'raises redirection error' do
-          expect { post :create, params: params }.to raise_error(
-            RefusalAdvice::Action::RedirectionError,
-            %q(Can't redirect to {:internal=>"followup"})
-          )
-        end
-      end
-
-      context 'when internal followup target' do
-        let(:target) { { internal: 'internal_review' } }
-
-        it 'raises redirection error' do
-          expect { post :create, params: params }.to raise_error(
-            RefusalAdvice::Action::RedirectionError,
-            %q(Can't redirect to {:internal=>"internal_review"})
-          )
-        end
-      end
-
-      context 'when new request target' do
-        let(:target) { { internal: 'new_request' } }
-
-        it 'raises redirection error' do
-          expect { post :create, params: params }.to raise_error(
-            RefusalAdvice::Action::RedirectionError,
-            %q(Can't redirect to {:internal=>"new_request"})
-          )
-        end
-      end
-
-      context 'when unknown internal target' do
-        let(:target) { { internal: 'unknown' } }
-
-        it 'raises redirection error' do
-          expect { post :create, params: params }.to raise_error(
-            RefusalAdvice::Action::RedirectionError,
-            %q(Can't redirect to {:internal=>"unknown"})
-          )
+          include_examples 'unavailable choice'
         end
       end
     end
@@ -149,16 +116,11 @@ RSpec.describe RefusalAdviceController do
       end
     end
 
-    shared_examples 'invalid target exception' do
+    shared_examples 'unsupported target' do
       context 'when invalid target' do
         let(:target) { { invalid: 'invalid' } }
 
-        it 'raises redirection error' do
-          expect { post :create, params: params }.to raise_error(
-            RefusalAdvice::Action::RedirectionError,
-            %q(Can't redirect to {:invalid=>"invalid"})
-          )
-        end
+        include_examples 'unavailable choice'
       end
     end
 
@@ -199,17 +161,26 @@ RSpec.describe RefusalAdviceController do
         include_examples 'internal target redirection'
         include_examples 'help page target redirection'
         include_examples 'external target redirection'
-        include_examples 'invalid target exception'
+        include_examples 'unsupported target'
       end
 
-      context 'invalid refusal advice params' do
-        before { params.deep_merge!(refusal_advice: { invalid: true }) }
+      it 'ignores extra fields and logs only the permitted answers' do
+        params.deep_merge!(refusal_advice: { invalid: true })
+        allow(InfoRequest).to receive(:find_by!).and_return(info_request)
+        expect(info_request).to receive(:log_event).
+          with('refusal_advice', hash_excluding(:invalid))
 
-        it 'raises error' do
-          expect { post :create, params: params }.to raise_error(
-            ActionController::UnpermittedParameters
-          )
-        end
+        post :create, params: params
+        expect(response).to have_http_status(:redirect)
+      end
+
+      it 'does not log malformed suggestions' do
+        allow(InfoRequest).to receive(:find_by!).and_return(info_request)
+        params[:refusal_advice][:actions] = { action_2: 'missing' }
+        expect(info_request).not_to receive(:log_event)
+
+        post :create, params: params
+        expect(response).to have_http_status(:unprocessable_content)
       end
 
       context 'invalid url title param' do
@@ -225,20 +196,19 @@ RSpec.describe RefusalAdviceController do
       context 'without refusal advice params' do
         before { params.delete(:refusal_advice) }
 
-        it 'raises error' do
-          expect { post :create, params: params }.to raise_error(
-            ActionController::ParameterMissing
-          )
+        it 'offers a fresh choice' do
+          post :create, params: params
+          expect(response).to have_http_status(:unprocessable_content)
         end
       end
 
       context 'without url title param' do
         before { params.delete(:url_title) }
 
-        include_examples 'internal target exception'
+        include_examples 'unavailable internal target'
         include_examples 'help page target redirection'
         include_examples 'external target redirection'
-        include_examples 'invalid target exception'
+        include_examples 'unsupported target'
       end
     end
 
@@ -255,10 +225,10 @@ RSpec.describe RefusalAdviceController do
       context 'without url title param' do
         before { params.delete(:url_title) }
 
-        include_examples 'internal target exception'
+        include_examples 'unavailable internal target'
         include_examples 'help page target redirection'
         include_examples 'external target redirection'
-        include_examples 'invalid target exception'
+        include_examples 'unsupported target'
       end
     end
 
@@ -282,10 +252,10 @@ RSpec.describe RefusalAdviceController do
       context 'without url title param' do
         before { params.delete(:url_title) }
 
-        include_examples 'internal target exception'
+        include_examples 'unavailable internal target'
         include_examples 'help page target redirection'
         include_examples 'external target redirection'
-        include_examples 'invalid target exception'
+        include_examples 'unsupported target'
       end
     end
   end

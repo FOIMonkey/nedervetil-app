@@ -20,7 +20,7 @@ RSpec.describe 'Lean incoming attention in Pro' do
     expect(response).to have_http_status(:ok)
     page = Nokogiri::HTML(response.body)
     pile = page.at_css('[data-pile="needs"]')
-    expect(pile.at_css('h2').text).to include('Needs you')
+    expect(pile.at_css('h2').text).to include('Needs attention')
     expect(pile.at_css(
       "a[href='/request/#{request.url_title}']"
     ).text).to eq(request.title)
@@ -231,7 +231,7 @@ RSpec.describe 'Lean incoming attention in Pro' do
     expect(needs.at_css(
       "a[href='/request/#{first.url_title}']"
     ).text).to eq(first.title)
-    expect(needs.at_css('.pile__reason').text.squish).to eq('Replied')
+    expect(needs.at_css('.pile__reason').text.squish).to eq('New reply')
     expect(page.at_css('.home-spots__urgent').text.squish).
       to eq("1 New reply From #{Deadlines::Overview.format_date(review.sent_at.to_date)}")
     waiting = page.at_css('[data-pile="waiting"]')
@@ -273,7 +273,7 @@ RSpec.describe 'Lean incoming attention in Pro' do
     get '/pro/info_requests'
     page = Nokogiri::HTML(response.body)
     row = page.at_css("[data-pile='needs'] [data-request-id='#{request.id}']")
-    expect(row.at_css('.pile__reason').text.squish).to eq('Replied')
+    expect(row.at_css('.pile__reason').text.squish).to eq('New reply')
     expect(row.at_css('a.pile__title')['href']).
       to eq("/request/#{request.url_title}")
     expect(page.at_css('.requests-piles a[aria-current="page"]').text.squish).

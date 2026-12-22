@@ -34,7 +34,6 @@ module ExcelAnalyzer
     # The largest converted workbook that will be probed.
     MAX_XLSX = 256 * 1024 * 1024
 
-    OLE2_CONTENT_TYPE = 'application/x-ole-storage'
     OLE2_EXTENSIONS = %w[.xls .xlsb].freeze
 
     def self.accept?(blob)

@@ -1,6 +1,7 @@
 # Registration preserves the closed-signup policy and never signs in.
 class Users::RegistrationsController < Devise::RegistrationsController
   include AuthenticationPages
+  include FormDelivery
   include UserSpamCheck
   include TurnstileCheck
   read_only :signups, only: :create
@@ -8,10 +9,10 @@ class Users::RegistrationsController < Devise::RegistrationsController
   # which claims a saved letter and uses up the remembered return path.
   skip_before_action :require_no_authentication, only: :new
   rate_limit to: 5, within: 1.hour, only: :create, name: 'signup-ip'
+  # Validate before consuming email/site limits; keep per-IP before Turnstile.
+  before_action :validate_signup, only: :create
   rate_limit to: 3, within: 1.day, only: :create, name: 'signup-email',
-             by: -> {
-               params.dig(:user_signup, :email).to_s.strip.downcase
-             }
+             by: -> { @user_signup.email.strip.downcase }
   rate_limit to: 30, within: 1.hour, only: :create, name: 'signup-site',
              by: -> { 'site' }
   layout :sign_page_layout
@@ -26,8 +27,24 @@ class Users::RegistrationsController < Devise::RegistrationsController
   end
 
   def create
-    data = params.require(:user_signup).permit(:name, :email)
-    @user_signup = User.new(data)
+    existing = User.find_user_by_email(@user_signup.email)
+    return signed_up_again(existing) if existing
+
+    # Mail after binding the pending body to the newly-created account, so its
+    # separate transfer claim is purpose-bound to exactly that account.
+    @user_signup.skip_confirmation_notification!
+    return render :new, status: :unprocessable_content unless @user_signup.save
+
+    carry_over_draft_and_return_path
+    deliver_form_mail(:signup) { @user_signup.send_confirmation_instructions }
+    render 'users/confirmations/check_email'
+  end
+
+  private
+
+  def validate_signup
+    data = params.expect(user_signup: [:name, :email])
+    @user_signup = User.new(data.select { |_, value| value.is_a?(String) })
     # Unusable placeholder password until mailbox confirmation sets one.
     @user_signup.password = SecureRandom.base64(32)
     if (refusal = turnstile_refusal('signup'))
@@ -37,33 +54,22 @@ class Users::RegistrationsController < Devise::RegistrationsController
     # Validate and strip :taken before lookup to prevent email enumeration.
     @user_signup.validate
     @user_signup.errors.delete(:email, :taken)
-    return render :new, status: :unprocessable_content if
-      @user_signup.errors.any? || blocked_as_spam?
-
-    existing = User.find_user_by_email(data[:email])
-    return signed_up_again(existing) if existing
-
-    # Mail after binding the pending body to the newly-created account, so its
-    # separate transfer claim is purpose-bound to exactly that account.
-    @user_signup.skip_confirmation_notification!
-    return render :new, status: :unprocessable_content unless @user_signup.save
-
-    carry_over_draft_and_return_path
-    @user_signup.send_confirmation_instructions
-    render 'users/confirmations/check_email'
+    if @user_signup.errors.any? || blocked_as_spam?
+      render :new, status: :unprocessable_content
+    end
   rescue ActionController::ParameterMissing
-    head :unprocessable_content
+    render_form_refused(:unprocessable_content)
   end
-
-  private
 
   # Re-registering an unconfirmed address updates its name unless suspended
   # or internal admin; confirmation still chooses the password.
   def signed_up_again(existing)
-    existing.send_confirmation_while_pending do
-      next unless existing.active? && !existing.internal_admin_user?
+    deliver_form_mail(:signup) do
+      existing.send_confirmation_while_pending do
+        next unless existing.active? && !existing.internal_admin_user?
 
-      existing.update(name: @user_signup.name)
+        existing.update(name: @user_signup.name)
+      end
     end
     AuthenticationReturn.remember(session, params[:r]) if params.key?(:r)
     render 'users/confirmations/check_email'

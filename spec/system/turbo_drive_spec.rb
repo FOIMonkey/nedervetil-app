@@ -52,7 +52,7 @@ RSpec.describe 'Turbo Drive', js: true do
   it "shows a failed form's errors without a full page load" do
     using_session(login(FactoryBot.create(:user))) do
       visit new_change_request_path
-      expect_turbo_visit { click_button 'Submit request' }
+      expect_turbo_visit { click_button 'Send suggestion' }
       expect(page).to have_css('#errorExplanation')
     end
   end

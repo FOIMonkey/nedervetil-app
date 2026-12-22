@@ -21,7 +21,8 @@ RSpec.describe 'Background disclosure work', type: :request do
     sign_in(owner)
     path = publish_reply_check_path(**arguments)
     expect do
-      post path, params: { documents: [document.public_id] }
+      post path, params: { documents: [document.public_id] }.
+                         merge(seen_params(document))
     end.to have_enqueued_job(Disclosures::PublishJob).on_queue('documents')
     expect(response).to have_http_status(:see_other)
     receipt = response.location
@@ -48,7 +49,8 @@ RSpec.describe 'Background disclosure work', type: :request do
   it 'refuses queued publication when the attachment has been replaced' do
     sign_in(owner)
     post publish_reply_check_path(**arguments),
-         params: { documents: [document.public_id] }
+         params: { documents: [document.public_id] }.
+           merge(seen_params(document))
     receipt = response.location
 
     replacement = document.foi_attachment.file.download
@@ -60,6 +62,19 @@ RSpec.describe 'Background disclosure work', type: :request do
     get receipt
     expect(response).to redirect_to(publish_reply_check_path(**arguments))
     expect(flash[:error][:locals][:message]).to match(/changed/i)
+  end
+
+  it 'opens the HTML progress page after a Turbo form redirect' do
+    sign_in(owner)
+    get publish_reply_check_path(**arguments),
+        headers: { 'Accept' => 'text/vnd.turbo-stream.html, text/html' }
+
+    expect(response).to have_http_status(:ok)
+    expect(response.media_type).to eq('text/html')
+    expect(response.headers['Cache-Control']).to eq('private, no-store')
+    expect(response.body).to include('data-disclosure-progress-url-value',
+                                     'Waiting to start')
+    expect(document.reload).to be_draft
   end
 
   it 'runs a name scan once per file version rather than once per check request' do
@@ -91,9 +106,9 @@ RSpec.describe 'Background disclosure work', type: :request do
     get path
     expect(response.body).
       to include('We couldn’t check these files for your name')
-    expect(response.body).to include('No, share it')
+    expect(response.body).to include('Share document')
 
-    post path, params: { documents: [document.public_id] }
+    post path, params: form_fields(path)
     perform_enqueued_jobs(only: Disclosures::PublishJob)
     expect(document.reload).to be_listed
   end

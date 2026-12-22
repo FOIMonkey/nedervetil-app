@@ -206,6 +206,25 @@ module Disclosures
       first_published_at.present?
     end
 
+    def hidden_file?
+      foi_attachment &&
+        Ability::RequesterVisible.own(foi_attachment) != :requester
+    end
+
+    # Allow admin restoration of a previously published hidden document; drafts
+    # remain blocked while hidden.
+    def restoring_hidden_file?
+      return false unless published? && ever_published? &&
+                          foi_attachment&.prominence == 'hidden'
+      return false if FoiAttachment::SpreadsheetHold.held?(foi_attachment)
+      return true if request_deleted?
+
+      message = foi_attachment.incoming_message
+      message && message.id == incoming_message_id &&
+        message.info_request_id == info_request_id &&
+        Ability::RequesterVisible.requester?(message)
+    end
+
     def kind_label
       self.class.kind_label(kind)
     end
@@ -369,7 +388,7 @@ module Disclosures
 
     def purge_page_files(later)
       images = ActiveStorage::Attachment.where(
-        record_type: Page.polymorphic_name, name: 'image',
+        record_type: Page.polymorphic_name, name: %w[image preview_strip],
         record_id: pages.select(:id)
       )
       cover = ActiveStorage::Attachment.where(

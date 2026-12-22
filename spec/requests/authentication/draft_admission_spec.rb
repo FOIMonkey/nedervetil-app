@@ -152,6 +152,41 @@ RSpec.describe 'Anonymous draft admission', type: :request do
     expect(response).to have_http_status(:too_many_requests)
   end
 
+  it 'refuses an incomplete form without saving a draft' do
+    [{ info_request: 'incomplete' }, { outgoing_message: ['incomplete'] },
+     { info_request: { public_body_id: authority.id } }].each do |fields|
+      post new_request_path, params: fields.merge(submitted_new_request: 1),
+                             headers: origin
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+    expect(PendingRequestDraft.count).to eq(0)
+  end
+
+  it 'only charges the shared allowance when a draft can be saved' do
+    counted = []
+    allow(RequestController.cache_store).
+      to receive(:increment).and_wrap_original do |original, key, *rest, **opts|
+        counted << key if key.include?('anonymous-draft-site')
+        original.call(key, *rest, **opts)
+      end
+
+    post new_request_path, headers: origin
+    fields = {
+      submitted_new_request: 1,
+      info_request: { title: 'Library opening hours',
+                      public_body_id: authority.id },
+      outgoing_message: { body: 'Please send the library timetable.' }
+    }
+    post new_request_path, params: fields.merge(preview: 1), headers: origin
+    expect(response).to have_http_status(:ok)
+    post new_request_path, params: fields.merge(outgoing_message: { body: '' }),
+                           headers: origin
+    expect(response).to have_http_status(:unprocessable_content)
+    expect(counted).to be_empty
+    expect { submit_letter(1) }.to change(PendingRequestDraft, :count).by(1)
+    expect(counted.size).to eq(1)
+  end
+
   it 'caps site-wide admission even when addresses and browser state change' do
     100.times do |number|
       reset!

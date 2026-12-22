@@ -38,6 +38,46 @@ RSpec.describe 'Published datasets' do
       expect(card.at_css('a.topic-out')['href']).to eq(Topics::Dataset.find('glenmoor-homelessness').url)
     end
 
+    it 'leads with the source description and uses only public text for its snippet' do
+      description = 'Households in "temporary" accommodation ' \
+                    '& emergency housing'
+      TopicDataset.find_by!(key: 'northmoor-homelessness').update!(
+        title: 'Housing (quarterly)', answers: description,
+        table_title: 'Table 3 by council'
+      )
+      get topic_question_path('homes', homeless.slug, q: 'Visitor search')
+      card = page.at_css('.topic-question__main .triage-card')
+      expect(card.at_css('.triage-lede').text).to eq(description)
+      expect(card.text.scan('quarterly').size).to eq(1)
+      expect(card.text.scan('Table 3 by council').size).to eq(1)
+      expect(page.text).not_to include('It’s already published')
+      expect(page.text).not_to include('You can look this up now')
+      expect(page.at_css('meta[name=description]')['content']).
+        to eq("#{description} · Northmoor Local Government Department " \
+              '· England')
+      expect(page.at_css('meta[property="og:description"]')['content']).
+        to eq(page.at_css('meta[name=description]')['content'])
+    end
+
+    it 'keeps any limits clear and names the kind of source behind the button' do
+      dataset = TopicDataset.find_by!(key: 'northmoor-homelessness')
+      dataset.update!(kind: 'collection', table_title: 'Housing returns')
+      topic = TopicPage.find_by!(slug: 'homes')
+      question = topic.questions.find_by!(slug: homeless.slug)
+      question.update!(partial: true)
+      get topic_question_path('homes', homeless.slug)
+      expect(page.at_css('.topic-question__lead').text).to eq('Partial answer')
+      expect(page.at_css('.triage-btn').text).
+        to start_with('Browse publications')
+      expect(page.text.scan('Housing returns').size).to eq(1)
+      expect(page.at_css('meta[name=description]')).to be_nil
+
+      question.update!(heading: 'Placements since April')
+      get topic_question_path('homes', homeless.slug)
+      expect(page.at_css('.topic-question__lead').text).
+        to eq('Placements since April')
+    end
+
     it 'still lists a published source on Who holds it when no question links to it' do
       get '/topics/policing/who-holds-it'
       expect(page.css('.topic-published a').map { _1['href'] }).to include('https://crime-maps.example/')

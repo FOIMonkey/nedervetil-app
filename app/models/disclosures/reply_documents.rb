@@ -11,16 +11,11 @@ module Disclosures
     end
 
     def all
-      @all ||= Document.where(incoming_message_id: message.id,
-                              info_request_id: info_request.id).
-        includes(:events,
-                 foi_attachment: [:file_blob, { file_attachment: :blob }]).
-        order(:created_at, :id).
-        select do |document|
-          share_reply(document)
-          ability.can?(:manage_document, document) &&
-            !document.stage_in?(:erased, :erasing, :withdrawn, :taken_down)
-        end
+      active_and_withdrawn.first
+    end
+
+    def withdrawn
+      active_and_withdrawn.last
     end
 
     def find!(public_id)
@@ -73,6 +68,28 @@ module Disclosures
     end
 
     private
+
+    # Enforce requester visibility consistently across receipt and editor.
+    def active_and_withdrawn
+      @active_and_withdrawn ||= visible_documents.partition do |document|
+        !document.stage_in?(:erased, :erasing, :withdrawn, :taken_down)
+      end
+    end
+
+    def visible_documents
+      Document.where(incoming_message_id: message.id,
+                     info_request_id: info_request.id).
+        includes(:events,
+                 foi_attachment: [:file_blob, { file_attachment: :blob }]).
+        order(:created_at, :id).
+        select do |document|
+          next unless document.foi_attachment&.incoming_message_id == message.id
+
+          share_reply(document)
+          ability.can?(:view_own_document, document) &&
+            ability.can?(:manage_document, document)
+        end
+    end
 
     # The checks read the request and reply this page has already loaded.
     def share_reply(document)

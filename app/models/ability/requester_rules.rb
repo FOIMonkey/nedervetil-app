@@ -25,8 +25,10 @@ class Ability
       can :read, Disclosures::Document do |document|
         own_document?(document)
       end
-      # Non-public management pages (unlike :read, which covers listed docs).
-      can :view_document_pages, Disclosures::Document do |document|
+      # Sharing and personal lists enforce requester visibility even for admins
+      # (who still inspect hidden files via admin/manage).
+      can %i[view_document_pages view_own_document],
+          Disclosures::Document do |document|
         own_document?(document)
       end
     end

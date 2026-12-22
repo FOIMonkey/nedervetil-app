@@ -239,6 +239,7 @@ module FoiAttachment::Maskable
   end
 
   def remember_fault(fault)
+    ConversionFailure.record(id, fault)
     return unless file.attached?
 
     file_blob.update!(metadata: file_blob.metadata.merge(fault_notes(fault)))

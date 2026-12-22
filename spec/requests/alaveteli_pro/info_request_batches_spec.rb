@@ -13,7 +13,10 @@ RSpec.describe 'Pro batch request pages', type: :request do
                             'bins? Thanks, Alice',
                       user: user)
   end
-  let(:params) { { draft_id: draft.id } }
+  let(:params) do
+    { draft_id: draft.id,
+      review_token: RequestJourney::BatchReview.token(draft) }
+  end
   let(:page) { Nokogiri::HTML(response.body) }
 
   # Signs in and checks it worked, so that a refusal which follows is the
@@ -42,6 +45,8 @@ RSpec.describe 'Pro batch request pages', type: :request do
 
   def expect_existing_batch_warning
     expect(response.body).to include('You have already sent this request')
+    expect(page.at_css("a[href='/help/terms#requests']").text).
+      to eq('terms of use')
     link = "a[href='#{info_request_batch_path(existing_batch)}']"
     expect(page.at_css(link)).to be_present
   end
@@ -139,7 +144,10 @@ RSpec.describe 'Pro batch request pages', type: :request do
 
     body_1.update!(name: 'A public body with a particularly long name')
     draft.update!(body: text)
-    post alaveteli_pro_info_request_batches_path, params: params
+    post alaveteli_pro_info_request_batches_path,
+         params: params.merge(
+           review_token: RequestJourney::BatchReview.token(draft)
+         )
     expect(response).to be_redirect
     batch = user.info_request_batches.sole
     message = batch.create_request!(body_1).outgoing_messages.sole
@@ -278,7 +286,10 @@ RSpec.describe 'Pro batch request pages', type: :request do
     end
 
     context 'when the existing batch has been ignored' do
-      let(:params) { { draft_id: draft.id, ignore_existing_batch: true } }
+      let(:params) do
+        { draft_id: draft.id, ignore_existing_batch: true,
+          review_token: RequestJourney::BatchReview.token(draft) }
+      end
       let!(:existing_batch) do
         FactoryBot.create(
           :info_request_batch,
@@ -308,6 +319,102 @@ RSpec.describe 'Pro batch request pages', type: :request do
         expect { action }.not_to change(InfoRequestBatch, :count)
         expect(response).to have_http_status(:unprocessable_content)
         expect_writing_page_with_errors
+      end
+    end
+
+    context 'when the draft changed after its preview' do
+      let(:preview_path) do
+        preview_new_alaveteli_pro_info_request_batch_path(draft_id: draft.id)
+      end
+
+      def previewed
+        sign_in user
+        get preview_path
+        Nokogiri::HTML(response.body).
+          at_css('input[name="review_token"]')['value']
+      end
+
+      def expect_fresh_preview
+        expect(response).to redirect_to(preview_path)
+        expect(flash[:notice]).to include('Check it again before sending')
+        expect(AlaveteliPro::DraftInfoRequestBatch).to exist(draft.id)
+        follow_redirect!
+        expect(heading).to include('Preview new batch request')
+      end
+
+      it 'sends from an unchanged preview' do
+        token = previewed
+        expect do
+          post alaveteli_pro_info_request_batches_path,
+               params: { draft_id: draft.id, review_token: token }
+        end.to change(InfoRequestBatch, :count).by(1)
+        expect(InfoRequestBatch.last.public_bodies).to match_array(bodies)
+      end
+
+      it 'counts a council with two translations once' do
+        translations = { 'cy' => { locale: 'cy', name: 'Llywodraeth Cymru' } }
+        body_1.update!(translations_attributes: translations)
+        token = previewed
+        post alaveteli_pro_info_request_batches_path,
+             params: { draft_id: draft.id, review_token: token }
+        expect(user.info_request_batches.sole.public_bodies).
+          to match_array(bodies)
+      end
+
+      it 'queues only the recipients used to verify the preview' do
+        token = previewed
+        extra = FactoryBot.create(:public_body)
+        allow(RequestJourney::BatchReview).to receive(:valid?).
+          and_wrap_original do |original, *args|
+            original.call(*args).tap { draft.reload.public_bodies << extra }
+          end
+        post alaveteli_pro_info_request_batches_path,
+             params: { draft_id: draft.id, review_token: token }
+        expect(user.info_request_batches.sole.public_bodies).
+          to match_array(bodies)
+      end
+
+      it 'shows a fresh preview when an authority was added' do
+        token = previewed
+        draft.public_bodies << FactoryBot.create(:public_body)
+        expect do
+          post alaveteli_pro_info_request_batches_path,
+               params: { draft_id: draft.id, review_token: token }
+        end.not_to change(InfoRequestBatch, :count)
+        expect_fresh_preview
+        expect(page.at_css('.preview_to').text).to include('3 recipients')
+      end
+
+      it 'shows a fresh preview when an authority was swapped for another' do
+        token = previewed
+        draft.public_bodies = [body_1, FactoryBot.create(:public_body)]
+        expect do
+          post alaveteli_pro_info_request_batches_path,
+               params: { draft_id: draft.id, review_token: token }
+        end.not_to change(InfoRequestBatch, :count)
+        expect_fresh_preview
+      end
+
+      it 'shows a fresh preview when the letter was edited' do
+        token = previewed
+        draft.update!(body: 'Dear [Authority name], where are the salt ' \
+                            'bins? Thanks, Alice')
+        expect do
+          post alaveteli_pro_info_request_batches_path,
+               params: { draft_id: draft.id, review_token: token }
+        end.not_to change(InfoRequestBatch, :count)
+        expect_fresh_preview
+        expect(page.at_css('.correspondence_text').text).
+          to include('salt bins')
+      end
+
+      it 'shows a fresh preview when the form carried no preview' do
+        sign_in user
+        expect do
+          post alaveteli_pro_info_request_batches_path,
+               params: { draft_id: draft.id }
+        end.not_to change(InfoRequestBatch, :count)
+        expect_fresh_preview
       end
     end
   end

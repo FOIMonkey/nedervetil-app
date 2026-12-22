@@ -1,16 +1,25 @@
-<% holders = Topics::Lookup.holders(query) %>
+<% query = search.query %>
+<% nation = topic_search_nation(search.filters) %>
+<% holders = Topics::Lookup.holders(query, nation: nation) %>
 <% names = AuthorityGroups::Names.match(query) %>
 <% if holders.any? || names.total.positive? %>
   <div class="search-answers">
     <% if holders.any? %>
       <section class="search-answer" aria-labelledby="answer-who">
         <h2 id="answer-who" class="search-answer__label"><%= _('Who holds it') %></h2>
+        <% if topic_other_site?(holders.map(&:first)) %>
+          <p class="topic-page__note"><%= topic_public_notice %></p>
+        <% end %>
         <ul class="search-answer__list">
           <% holders.each do |holder, topic| %>
             <li>
-              <span class="search-answer__who"><%= topic_link_to holder.who, holder.to %></span>
+              <span class="search-answer__who"><%= topic_holder_link(holder) %></span>
               <span class="search-answer__what"><%= holder.what %><% if holder.where %>, <%= _('in {{place}}', place: holder.where) %><% end %></span>
-              <span class="search-answer__from"><%= _('In England, from {{topic}}', topic: link_to(topic.title, topic_path(topic.slug))) %></span>
+              <span class="search-answer__from">
+                <%= _('In {{nation}}, from {{topic}}',
+                      nation: _(Topics::Topic::NATIONS.fetch(nation)),
+                      topic: link_to(topic.title_for(nation), topic_page_path(topic, nation))) %>
+              </span>
             </li>
           <% end %>
         </ul>

@@ -10,4 +10,17 @@ module AuthenticationPages
       SecureHeaders.use_secure_headers_override(request, :authentication)
     end
   end
+
+  private
+
+  def form_email(form)
+    fields = params[form]
+    return '' unless fields.is_a?(ActionController::Parameters)
+
+    value = fields[:email]
+    return '' unless value.is_a?(String) && !value.include?("\0")
+
+    address = value.strip.downcase
+    MailHeaderValidator.address?(address) ? address : ''
+  end
 end

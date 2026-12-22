@@ -3,8 +3,8 @@ require 'spec_helper'
 RSpec.describe 'Help from a help pack', type: :request do
   let(:page) { Nokogiri::HTML(response.body) }
   let(:older_pages) do
-    %w[/help/about /help/requesting /help/unhappy /help/privacy /help/officers
-       /help/api /help/credits /help/contact /help/alaveteli]
+    %w[/help/about /help/requesting /help/unhappy /help/privacy /help/terms
+       /help/officers /help/api /help/credits /help/contact /help/alaveteli]
   end
 
   after { HelpSite.reset_root! }
@@ -25,7 +25,8 @@ RSpec.describe 'Help from a help pack', type: :request do
       expect(page.at_css('h1.page-band__title').text).to eq('Help')
       expect(page.css('.help-site .help-rows a').map { _1['href'] }).
         to eq(%w[/help/about /help/requesting /help/unhappy /help/privacy
-                 /help/officers /help/api /help/credits /help/contact])
+                 /help/terms /help/officers /help/api /help/credits
+                 /help/contact])
     end
 
     it 'still serves the older help pages' do
@@ -122,9 +123,27 @@ RSpec.describe 'Help from a help pack', type: :request do
         expect(page.at_css('.help-date__result strong').text).
           to eq([due.strftime('%A'),
                  helpers.simple_date(due, format: :text)].join(' '))
-        expect(result).to include('20 working days from then',
-                                  'UK bank holidays')
+        received = helpers.simple_date(Date.new(2026, 3, 2), format: :text)
+        expect(result).to include("received on #{received}",
+                                  '20 working days from then',
+                                  'bank holidays in any part of the UK')
         expect(page.at_css('#help-date')['value']).to eq('2026-03-02')
+      end
+
+      it 'labels UK-wide and regional dates skipped by UK law' do
+        get path, params: { received: '2026-03-09', where: 'uk' }
+        entries = page.css('.help-date__result li').map { _1.text.squish }
+        expect(entries.size).to eq(3)
+        expect(entries[0]).to end_with('(Northern Ireland)')
+        expect(entries[1]).to end_with('(UK-wide)')
+        expect(entries[2]).to end_with('(England, Wales and Northern Ireland)')
+      end
+
+      it 'also shows a Scotland-only date skipped by UK law' do
+        get path, params: { received: '2026-11-02', where: 'uk' }
+        expect(result).to include('(Scotland)')
+        expect(page.at_css('.help-date__result time')['datetime']).
+          to eq('2026-11-30')
       end
 
       it 'counts Scotland’s bank holidays for an authority there' do

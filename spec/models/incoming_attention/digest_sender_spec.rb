@@ -51,7 +51,7 @@ RSpec.describe IncomingAttention::Digest do
     _, _, routine, = response('SKIP')
     expect(send_daily).to eq(true)
     expect(ActionMailer::Base.deliveries.length).to eq(1)
-    expect(body).to include('Needs you', 'Also')
+    expect(body).to include('To review', 'Other updates')
     expect([attention.reload.seen_at, routine.reload.seen_at]).
       to all(be_present)
     expect(send_daily).to eq(false)
@@ -62,7 +62,7 @@ RSpec.describe IncomingAttention::Digest do
     row.update!(eligible: true,
                 restrictions: %w[input_truncated truncation_tail])
     expect(send_daily).to eq(true)
-    expect(body).to include('Needs you')
+    expect(body).to include('To review')
     expect(notice.reload.seen_at).to be_present
   end
 
@@ -84,7 +84,7 @@ RSpec.describe IncomingAttention::Digest do
     message.response_event.update_columns(last_described_at: Time.current)
     state = target.described_state
     expect(send_daily).to eq(true)
-    expect(body).to include('Also', '· Replied')
+    expect(body).to include('Other updates', '· Replied')
     expect(reviewed.reload.seen_at).to be_present
     expect(target.reload.described_state).to eq(state)
   end
@@ -195,7 +195,7 @@ RSpec.describe IncomingAttention::Digest do
     _, _, missing, = response
     _, _, provisional, = response('SKIP', verified: false)
     expect(send_daily).to eq(true)
-    expect(body).to include('Needs you')
+    expect(body).to include('To review')
     expect(missing.reload.seen_at).to be_nil
     expect(provisional.reload.seen_at).to be_present
   end

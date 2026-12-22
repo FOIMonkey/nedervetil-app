@@ -1,86 +1,60 @@
+# Render summary template with unsaved sample rows (real delivery rechecks
+# persisted notifications against recipient permissions).
 class NotificationMailerPreview < ActionMailer::Preview
+  class SampleMailer < ApplicationMailer
+    def summary(user, rows, instant:)
+      @summary = IncomingAttention::Summary.new(user, rows)
+      @summary_instant = instant
+      template = instant ? 'response_notification' : 'daily_summary'
+      mail_user(user, subject: -> { @summary.subject },
+                      template_path: 'notification_mailer',
+                      template_name: template)
+    end
+  end
+
   def daily_summary
-    NotificationMailer.daily_summary(
-      user, [
-        notification('overdue'),
-        notification('response'),
-        notification('very_overdue'),
-        batch_notification('overdue'),
-        batch_notification('response'),
-        batch_notification('very_overdue')
-      ]
-    )
+    rows = [notification('response'), notification('overdue', batch: true)]
+    SampleMailer.summary(user, rows, instant: false)
   end
 
   def response_notification
-    NotificationMailer.response_notification(notification)
+    SampleMailer.summary(user, [notification('response')], instant: true)
   end
 
   def overdue_notification
-    NotificationMailer.overdue_notification(notification)
+    NotificationMailer.overdue_notification(notification('overdue'))
   end
 
   def very_overdue_notification
-    NotificationMailer.very_overdue_notification(notification)
+    NotificationMailer.very_overdue_notification(notification('very_overdue'))
   end
 
   private
 
-  def notification(type = 'response')
-    Notification.new(
-      user: user,
-      info_request_event: InfoRequestEvent.new(
-        event_type: type,
-        info_request: info_request,
-        incoming_message: incoming_message
-      )
-    )
-  end
-
-  def info_request
-    InfoRequest.new(
-      title: 'A request',
-      url_title: 'a_request',
-      user: User.first,
-      public_body: PublicBody.first,
+  def notification(type, batch: false)
+    request = InfoRequest.new(
+      id: batch ? 124 : 123, title: 'Road repairs', user: user,
+      public_body: PublicBody.new(name: 'Example Council'),
       described_state: 'successful'
     )
+    if batch
+      request.info_request_batch = InfoRequestBatch.new(
+        id: 456, title: 'Road repairs by council', user: user
+      )
+    end
+    event = InfoRequestEvent.new(event_type: type, info_request: request)
+    if type == 'response'
+      event.incoming_message = IncomingMessage.new(
+        id: 789, info_request: request, raw_email: RawEmail.new,
+        last_parsed: Time.current, sent_at: Time.current
+      )
+      event.incoming_message.association(:foi_attachments).loaded!
+    end
+    Notification.new(user: user, info_request_event: event)
   end
 
   def user
-    info_request.user
-  end
-
-  def incoming_message
-    IncomingMessage.new(
-      id: 123,
-      info_request: info_request,
-      raw_email: RawEmail.new,
-      last_parsed: Time.now,
-      sent_at: Time.now
-    )
-  end
-
-  def batch_notification(type = 'response')
-    Notification.new(
-      user: user,
-      info_request_event: InfoRequestEvent.new(
-        event_type: type,
-        info_request: batched_info_request,
-        incoming_message: incoming_message
-      )
-    )
-  end
-
-  def batched_info_request
-    info_request.tap do |info_request|
-      info_request.title = 'Batch request'
-      info_request.url_title = 'batched_request'
-      info_request.info_request_batch_id = 456
-      info_request.info_request_batch = InfoRequestBatch.new(
-        id: 456,
-        title: 'Batch request'
-      )
-    end
+    @user ||= User.new(id: 123, name: 'Alex Example',
+                       email: 'alex@example.test', confirmed_at: Time.current)
   end
 end

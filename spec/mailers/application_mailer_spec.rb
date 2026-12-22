@@ -173,7 +173,7 @@ RSpec.describe ApplicationMailer do
 
       mail = ActionMailer::Base.deliveries.last
       expect(mail.body.to_s).
-        to include('To view the response, click on the link below.')
+        to include('Read the reply on')
     end
 
     it 'renders the body in a non-default recipient locale' do
@@ -186,7 +186,7 @@ RSpec.describe ApplicationMailer do
 
       mail = ActionMailer::Base.deliveries.last
       expect(mail.body.to_s).
-        to include('Para ver la respuesta, usa el siguiente enlace.')
+        to include('Lee la respuesta en')
     end
 
     it 'renders UserMailer body in the recipient locale' do
