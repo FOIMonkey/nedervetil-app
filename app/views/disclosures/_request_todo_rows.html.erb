@@ -6,7 +6,7 @@
         <span class="documents-panel__name"><% if row.email_text %><%= _('The email') %><% else %><%= link_to row.name, "##{dom_id(row.attachment)}" %><% end %></span>
         <span class="documents-todo__why"><%= suggestion.reason %></span>
         <% if row.document %>
-          <span class="documents-panel__made"><%= _('Document: {{document}} ({{state}})', document: link_to(row.document.title, disclosure_manage_document_path(row.document)), state: requester_document_state(row.document).downcase) %></span>
+          <span class="documents-panel__made"><%= _('Document: {{document}} ({{state}})', document: link_to(row.document.title, document_management_path(row.document)), state: requester_document_state(row.document).downcase) %></span>
         <% end %>
       </span>
       <% if !row.document && suggestion.suggestion != 'none' && (can?(:create_document, row.attachment) || can?(:request_document_review, row.attachment)) %>
@@ -16,7 +16,7 @@
           <% notice_id = make_directly ? nil : dom_id(row.attachment, :publish_visibility) %>
           <%= document_sharing_notice(id: notice_id) if notice_id %>
           <%# data-turbo="false": making it ends on an admin page, which loads in full. %>
-          <%= form_tag make_directly ? disclosure_documents_path : disclosure_request_document_review_path, class: 'documents-panel__make', data: { turbo: false } do %>
+          <%= form_tag new_document_path(row.attachment), class: 'documents-panel__make', data: { turbo: false } do %>
             <input type="hidden" name="attachment_id" value="<%= row.attachment.id %>">
             <% if row.email_text %><input type="hidden" name="source" value="email_text"><% end %>
             <% Disclosures::Document::KIND_LABELS.each_key do |kind| %>

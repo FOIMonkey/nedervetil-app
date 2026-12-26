@@ -113,49 +113,43 @@ module Disclosures
     end
 
     def create
-      attachment = FoiAttachment.find_by(id: params[:attachment_id]) or
-        raise ActiveRecord::RecordNotFound
-      require_ability(:create_document, attachment)
-      document = Creation.new(
-        user: current_user,
-        attachment: attachment,
-        kind: params[:kind],
-        email_text: params[:source] == 'email_text'
-      ).create!
-      redirect_with(disclosure_manage_document_path(document),
-                    notice: _('Document made.'))
-    rescue Error => e
-      redirect_with(back_to_request_path(attachment), error: e.message)
+      if can?(:admin, source_attachment.info_request)
+        return refuse_moved_form(back_to_request_path(source_attachment))
+      end
+
+      super
     end
 
     def request_review
-      attachment = FoiAttachment.find_by(id: params[:attachment_id]) or
-        raise ActiveRecord::RecordNotFound
-      require_ability(:request_document_review, attachment)
-      document = Creation.new(
-        user: current_user,
-        attachment: attachment,
-        kind: params[:kind],
-        email_text: params[:source] == 'email_text'
-      ).create!(for_review: true)
-      redirect_with(disclosure_manage_document_path(document),
+      require_ability(:request_document_review, source_attachment)
+      document = new_document.create!(for_review: true)
+      redirect_with(manage_path(document),
                     notice: _('Sent for admin review. Nothing is published.'))
     rescue Error => e
-      redirect_with(back_to_request_path(attachment), error: e.message)
+      redirect_with(back_to_request_path(source_attachment), error: e.message)
     end
 
     def unwanted
       require_ability(:mark_publication_unwanted)
       ReviewSubmission.unwanted!(@document, user: current_user)
-      redirect_with(disclosure_manage_document_path(@document),
+      redirect_with(manage_path(@document),
                     notice: _('The admin will see that you no longer want ' \
                               'it published.'))
     rescue Error => e
-      redirect_with(disclosure_manage_document_path(@document),
-                    error: e.message)
+      redirect_with(manage_path(@document), error: e.message)
+    end
+
+    # Reject admin publish/erase submissions sent to legacy non-/admin URLs.
+    def moved_admin_form
+      require_ability(:admin)
+      refuse_moved_form(admin_disclosure_manage_document_path(@document))
     end
 
     private
+
+    def manage_path(document)
+      disclosure_manage_document_path(document)
+    end
 
     # Subquery enforces current Document.listed visibility in one snapshot;
     # LIMIT keeps PostgreSQL planning this lookup separately from storage joins.
@@ -299,7 +293,7 @@ module Disclosures
       { mine: current_user&.id == document.requester_id,
         redact: publish_flow_redact_path(document),
         withdraw: can?(:withdraw_document, document),
-        manage: disclosure_manage_document_path(document) }
+        manage: helpers.document_management_path(document) }
     end
 
     def render_gone

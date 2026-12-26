@@ -90,7 +90,7 @@ RSpec.describe 'A refused requester publication goes to the review queue' do
     document_request(:get, disclosure_manage_document_path(refused))
     expect(response.body).to include('sign-in link')
 
-    submit_work(disclosure_publish_document_path(refused),
+    submit_work(admin_disclosure_publish_document_path(refused),
                 params: seen_params(refused))
     expect(refused.reload.state).to eq('published')
     expect(Disclosures::ReviewSubmission.pending?(refused)).to be(false)

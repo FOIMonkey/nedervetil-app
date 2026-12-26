@@ -92,14 +92,14 @@
             <tr>
               <td><span class="label<%= ' label-warning' if document.stage_in?(:held, :in_review, :not_ready, :ready) %>"><%= document_state(document) %></span></td>
               <td>
-                <%= link_to document.title, disclosure_manage_document_path(document) %>
+                <%= link_to document.title, admin_disclosure_manage_document_path(document) %>
                 <span class="admin-documents__note">
                   <%= safe_join([line,
                                  ("public since #{document_date(document.first_published_at)}" if document.stage_in?(:listed)),
                                  ("withdrawn #{document_date(document.withdrawn_at)}#{" by #{document.withdrawn_by.name}" if document.withdrawn_by}" if document.stage_in?(:erased, :erasing, :withdrawn, :taken_down))].compact, ' · ') %>
                 </span>
               </td>
-              <td><%= link_to 'Manage', disclosure_manage_document_path(document), class: 'btn btn-mini' %></td>
+              <td><%= link_to 'Manage', admin_disclosure_manage_document_path(document), class: 'btn btn-mini' %></td>
             </tr>
           <% end %>
         </tbody>

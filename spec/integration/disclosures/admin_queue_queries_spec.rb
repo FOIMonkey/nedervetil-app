@@ -58,7 +58,7 @@ RSpec.describe 'Admin queue queries' do
   it 'keeps the same statements for /admin, the drafts list and a public page as drafts are added' do
     add_drafts(4)
     sign_in(admin)
-    paths = ['/admin', '/documents/review', '/help/about']
+    paths = ['/admin', '/admin/documents/review', '/help/about']
     paths.each { |path| get path }
     small = paths.to_h { |path| [path, uncached(path)] }
 
@@ -78,7 +78,7 @@ RSpec.describe 'Admin queue queries' do
     get '/admin'
     rows = Nokogiri::HTML(response.body).
       css('.admin-rows li .admin-rows__title').map(&:text)
-    get '/documents/review'
+    get '/admin/documents/review'
     expect(Nokogiri::HTML(response.body).
              css('.admin-rows li .admin-rows__title').map(&:text)).to eq(rows)
     expect(rows.size).to eq(3)

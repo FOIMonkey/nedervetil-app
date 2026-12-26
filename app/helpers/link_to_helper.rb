@@ -52,6 +52,14 @@ module LinkToHelper
     foi_attachment_url(foi_attachment, options.merge(only_path: true))
   end
 
+  def attachment_management_path(foi_attachment)
+    if can?(:admin, foi_attachment.info_request)
+      admin_manage_attachment_path(foi_attachment)
+    else
+      manage_attachment_path(foi_attachment)
+    end
+  end
+
   # Used in mailers where we want to give a link to a new response. Every
   # request is private to its requester, so the link goes through sign-in.
   def new_response_url(_info_request, incoming_message)

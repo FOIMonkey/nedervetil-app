@@ -146,12 +146,12 @@ RSpec.describe 'The sample data', feature: :alaveteli_pro do
     expect(response).to have_http_status(:ok)
 
     sign_in(admin)
-    ['/admin', "/admin/requests/#{badger.id}", '/documents/review',
+    ['/admin', "/admin/requests/#{badger.id}", '/admin/documents/review',
      '/admin/authority_groups', '/admin/authority_pages'].each do |path|
       get path
       expect(response).to have_http_status(:ok), path
     end
-    get '/documents/review'
+    get '/admin/documents/review'
     expect(response.body).to include('Student counselling waiting times')
     counselling = in_review.find_by!(title: 'Student counselling waiting times')
     get admin_disclosure_manage_document_path(counselling)

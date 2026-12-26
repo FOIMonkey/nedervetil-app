@@ -2,13 +2,13 @@
     lands where it is drawn. %>
 <% page_url = lambda do |n|
      if @parent
-       page_manage_attachment_revision_path(@attachment, @parent, page: n)
+       attachment_draft_path(@parent, :page, page: n)
      else
-       manage_attachment_page_path(@attachment, page: n)
+       attachment_editor_path(:page, page: n)
      end
    end %>
 <%= page_band(_('Draw redaction boxes'),
-              back: link_to(_('Back to the attachment'), manage_attachment_path(@attachment))) %>
+              back: link_to(_('Back to the attachment'), attachment_editor_path)) %>
 <div class="attachment-management">
   <p class="attachment-management__lede">
     <%= @attachment.display_filename %><% if @parent %>, <%= _('as converted to PDF') %><% end %>.
@@ -20,7 +20,7 @@
     <p class="warning"><%= _('The new PDF is made from images of the pages. Everything under a box is removed for good, and so is all the PDF’s text: the new file can’t be searched, copied from or read aloud by a screen reader.') %></p>
   <% end %>
 
-  <%= form_tag manage_attachment_revisions_path(@attachment), class: 'redaction-editor', data: { controller: 'box-editor', redaction_editor: true } do %>
+  <%= form_tag attachment_drafts_path, class: 'redaction-editor', data: { controller: 'box-editor', redaction_editor: true } do %>
     <%= hidden_field_tag :kind, @image ? 'image_redaction' : 'pdf_redaction' %>
     <%= hidden_field_tag :parent_id, @parent&.id %>
     <%= hidden_field_tag :boxes, @boxes_json.presence || '{}', id: 'redaction-boxes' %>
@@ -38,7 +38,7 @@
       </p>
     </div>
     <noscript>
-      <p class="warning"><%= _('Drawing boxes needs JavaScript. You can still {{upload_link}}.', upload_link: link_to(_('upload a replacement'), manage_attachment_path(@attachment))) %></p>
+      <p class="warning"><%= _('Drawing boxes needs JavaScript. You can still {{upload_link}}.', upload_link: link_to(_('upload a replacement'), attachment_editor_path)) %></p>
     </noscript>
 
     <%= render partial: 'attachment_management/editor_tools' %>

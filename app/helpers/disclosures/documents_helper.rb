@@ -304,7 +304,23 @@ module Disclosures
         )
       end
 
-      disclosure_manage_document_path(document)
+      document_management_path(document)
+    end
+
+    def document_management_path(document)
+      if can?(:admin, document)
+        admin_disclosure_manage_document_path(document)
+      else
+        disclosure_manage_document_path(document)
+      end
+    end
+
+    def new_document_path(attachment)
+      return admin_disclosure_documents_path if
+        can?(:admin, attachment.info_request)
+      return disclosure_documents_path if can?(:create_document, attachment)
+
+      disclosure_request_document_review_path
     end
 
     def private_note(requester_id)

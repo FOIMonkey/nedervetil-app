@@ -10,7 +10,7 @@
       <% panel.documents.each do |document| %>
         <li class="documents-panel__document">
           <span class="document-state document-state--<%= document.state %>"><%= document_state(document) %></span>
-          <%= link_to document.title, disclosure_manage_document_path(document) %>
+          <%= link_to document.title, document_management_path(document) %>
           <span class="documents-panel__meta"><%= document.kind_label %></span>
         </li>
       <% end %>

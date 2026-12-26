@@ -14,6 +14,13 @@ module SettingsHelpers
     previous.each { |name, value| receiver.public_send("#{name}=", value) }
   end
 
+  # Enable per-form CSRF verification matching production.
+  def with_csrf_checks(&block)
+    with_setting(ActionController::Base, :allow_forgery_protection, true) do
+      with_setting(ActionController::Base, :per_form_csrf_tokens, true, &block)
+    end
+  end
+
   private
 
   # The value set, not a reader's fallback to the configuration, so putting it

@@ -4,6 +4,7 @@ RSpec.describe 'Attachment management screens' do
   # Requesters reach the thread editor's screens when the publish flow is off.
   include_context 'with the publish flow off'
   include ActiveJob::TestHelper
+  include AttachmentPageHelpers
 
   include_context 'with a separate Manage workspace'
 
@@ -45,7 +46,7 @@ RSpec.describe 'Attachment management screens' do
 
   def draft!(record, **params)
     params = { source_sha256: version(record) }.merge(params)
-    post manage_attachment_revisions_path(record), params: params
+    post drafts_path(record), params: params
     perform_enqueued_jobs(only: AttachmentManagement::ProcessJob)
     AttachmentManagement::Revision.where(foi_attachment_id: record.id).
       order(:id).last&.reload
@@ -56,7 +57,7 @@ RSpec.describe 'Attachment management screens' do
   end
 
   def confirm!(record, draft, sha: draft.output_sha256, reason: 'Remove names (synthetic)', **params)
-    post apply_manage_attachment_revision_path(record, draft),
+    post apply_draft_path(record, draft),
          params: { output_sha256: sha, reason: reason, reviewed: '1',
                    **params }
   end
@@ -180,7 +181,7 @@ RSpec.describe 'Attachment management screens' do
       get manage_attachment_path(pdf)
       expect(response).to have_http_status(:not_found)
       sign_in(admin)
-      get manage_attachment_path(pdf)
+      get admin_manage_attachment_path(pdf)
       expect(response).to have_http_status(:ok)
     end
   end
@@ -345,7 +346,7 @@ RSpec.describe 'Attachment management screens' do
                    'An admin can still upload a replacement')
       expect(response.body).not_to include('Draw redaction boxes</a>')
       sign_in(admin)
-      get manage_attachment_path(attachment('locked.pdf'))
+      get admin_manage_attachment_path(attachment('locked.pdf'))
       expect(response.body).
         to include('protected with a password', 'Upload a replacement')
     end
@@ -354,7 +355,7 @@ RSpec.describe 'Attachment management screens' do
   describe 'editing text' do
     it 'replaces a text attachment with the edited text for an admin' do
       sign_in(admin)
-      get manage_attachment_text_path(text_file)
+      get admin_manage_attachment_text_path(text_file)
       expect(response.body).to include('Call Jane Example')
       draft = draft!(text_file,
                      kind: 'text_edit',
@@ -479,7 +480,7 @@ RSpec.describe 'Attachment management screens' do
     before { sign_in(admin) }
 
     it 'lists what the file hides, converts it, and redacts the PDF into a replacement' do
-      get manage_attachment_path(docx)
+      get admin_manage_attachment_path(docx)
       expect(response.body).to include('2 tracked changes', '1 comment',
                                        'Author in document properties')
 
@@ -489,7 +490,7 @@ RSpec.describe 'Attachment management screens' do
       expect(converted.report['office_findings']).
         to include('2 tracked changes')
 
-      get manage_attachment_redact_path(docx, from: converted.id)
+      get admin_manage_attachment_redact_path(docx, from: converted.id)
       expect(response).to have_http_status(:ok)
       redacted = redact!(docx, { '1' => [[0.0, 0.0, 1.0, 0.5]] },
                          parent_id: converted.id)

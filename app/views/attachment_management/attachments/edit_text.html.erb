@@ -1,5 +1,5 @@
 <%= page_band(redact_only? ? _('Redact the text') : (@attachment.main_body_part? ? _('Edit message text') : _('Edit the text')),
-              back: link_to(_('Back to the attachment'), manage_attachment_path(@attachment))) %>
+              back: link_to(_('Back to the attachment'), attachment_editor_path)) %>
 <div class="attachment-management">
   <% if redact_only? %>
     <p class="attachment-management__lede">
@@ -21,7 +21,7 @@
   <% end %>
 
   <% if @editable %>
-    <%= form_tag manage_attachment_revisions_path(@attachment), class: 'text-editor', data: { controller: 'text-redaction', text_redaction: 'text', unsaved_on_load: response.status == 422 } do %>
+    <%= form_tag attachment_drafts_path, class: 'text-editor', data: { controller: 'text-redaction', text_redaction: 'text', unsaved_on_load: response.status == 422 } do %>
       <%= hidden_field_tag :kind, 'text_edit' %>
       <%= label_tag :text, _('Text') %>
       <%= text_area_tag :text, @text, rows: 28, spellcheck: false, class: 'text-editor__field' %>

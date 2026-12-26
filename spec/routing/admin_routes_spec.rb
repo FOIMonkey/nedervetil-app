@@ -36,7 +36,12 @@ RSpec.describe 'Admin routes', type: :routing do
     [:get, '/admin/users'] => 'admin/users#index',
     [:get, '/admin/users/banned'] => 'admin/users#banned',
     [:get, '/admin/users/1/show_bounce_message'] => 'admin/users#show_bounce_message',
-    [:delete, '/admin/users/1/slugs/2'] => 'admin/users/slugs#destroy'
+    [:delete, '/admin/users/1/slugs/2'] => 'admin/users/slugs#destroy',
+    [:get, '/admin/documents/review'] => 'admin/disclosures/reviews#index',
+    [:post, '/documents/review'] => 'disclosures/documents#request_review',
+    [:post, '/admin/documents'] => 'admin/disclosures/documents#create',
+    [:post, '/documents'] => 'disclosures/documents#create',
+    [:get, '/admin/attachments/1/edit'] => 'admin/foi_attachments#edit'
   }.each do |(verb, path), target|
     it "sends #{verb.upcase} #{path} to #{target}" do
       controller, action = target.split('#')
@@ -87,5 +92,62 @@ RSpec.describe 'Admin routes', type: :routing do
       route.defaults[:controller].to_s
     end
     expect(targets.grep(/\Aadmin_/)).to eq([])
+  end
+
+  it 'has no admin controller outside /admin' do
+    outside = Rails.application.routes.routes.reject do |route|
+      route.path.spec.to_s.match?(%r{\A/admin(/|\(|\z)})
+    end
+    names = outside.filter_map { |route| route.defaults[:controller] }.uniq
+    admin = names.select do |name|
+      "#{name}_controller".camelize.constantize <= AdminController
+    end
+    expect(names).to include('disclosures/documents')
+    expect(admin).to eq([])
+  end
+
+  it 'has only admin controllers under /admin' do
+    routes = Rails.application.routes.routes.select do |route|
+      route.path.spec.to_s.match?(%r{\A/admin(/|\(|\z)})
+    end
+    names = routes.filter_map { |route| route.defaults[:controller] }.uniq
+    others = names.reject do |name|
+      "#{name}_controller".camelize.constantize <= AdminController
+    end
+    expect(names).to include('admin/disclosures/documents')
+    expect(others).to eq([])
+  end
+
+  it 'gives an admin every attachment page a requester has' do
+    pages = Rails.application.routes.routes.filter_map do |route|
+      name = route.defaults[:controller].to_s
+      next unless name.match?(%r{\A(admin/)?attachment_management/})
+
+      path = route.path.spec.to_s.
+        sub(%r{\A/(admin|manage)/attachments/:attachment_id}, '').
+        sub(%r{\A/manage\b}, '')
+      [name.start_with?('admin/'),
+       [route.verb, path, name.delete_prefix('admin/'),
+        route.defaults[:action]]]
+    end
+    admins, requesters = pages.partition(&:first).
+      map { |side| side.map(&:last) }
+    expect(admins.size).to eq(11)
+    expect(admins).to match_array(requesters)
+  end
+
+  it 'sends document publishing and erasing to the admin controller' do
+    id = 'abc123def456'
+    %w[publish erase].each do |name|
+      expect(post: "/admin/documents/#{id}/#{name}").
+        to route_to(controller: 'admin/disclosures/documents',
+                    action: name, id: id)
+      expect(post: "/documents/#{id}/#{name}").
+        to route_to(controller: 'disclosures/documents',
+                    action: 'moved_admin_form', id: id)
+      expect(get: "/documents/#{id}/#{name}").
+        to route_to(controller: 'general', action: 'not_found',
+                    path: "documents/#{id}/#{name}")
+    end
   end
 end

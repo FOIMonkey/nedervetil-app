@@ -126,4 +126,45 @@ RSpec.describe 'when handling incoming mail' do
     im = info_request.incoming_messages.first
     expect(im.foi_attachments).to_not be_empty
   end
+
+  describe 'a reply with two Auto-Submitted headers' do
+    include_context 'with production error pages'
+
+    let(:reply) { info_request.incoming_messages.last }
+
+    before do
+      receive_incoming_mail(<<~EML, to: info_request.incoming_email)
+        From: EMAIL_FROM
+        To: EMAIL_TO
+        Subject: Automatic reply
+        Auto-Submitted: auto-replied
+        Auto-Submitted: auto-generated
+
+        We have received your request.
+      EML
+
+      # Simulate a reply stored before header columns were populated.
+      reply.update_columns(sent_at: nil, subject: nil, from_name: nil,
+                           from_email: nil, from_email_domain: nil,
+                           valid_to_reply_to: nil)
+    end
+
+    it 'is shown on the request page and on its admin pages' do
+      aggregate_failures do
+        sign_in(info_request.user)
+        get show_request_path(info_request.url_title)
+        expect(response).to have_http_status(:ok)
+        expect(response.body).to include('We have received your request.')
+
+        sign_in(FactoryBot.create(:admin_user))
+        [admin_request_path(info_request),
+         edit_admin_incoming_message_path(reply)].each do |path|
+          get path
+          expect(response).to have_http_status(:ok), "#{path} did not open"
+        end
+      end
+
+      expect(reply.reload[:valid_to_reply_to]).to be(false)
+    end
+  end
 end

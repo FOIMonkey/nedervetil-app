@@ -102,7 +102,7 @@
                       <span class="admin-files__state">
                         <% if document %>
                           <span class="label<%= ' label-warning' if document.stage_in?(:held, :in_review, :not_ready, :ready) %>"><%= document_state(document) %></span>
-                          <%= link_to document.title, disclosure_manage_document_path(document) %>
+                          <%= link_to document.title, admin_disclosure_manage_document_path(document) %>
                         <% elsif set_aside %>
                           <span class="muted">Set aside</span>
                         <% else %>

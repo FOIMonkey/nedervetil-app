@@ -35,7 +35,7 @@ RSpec.describe 'Admin pages' do
         to eq(%w[Today Documents])
       expect(bar.css('.admin-bar__group--records > a').map { _1.text.squish }).
         to eq(%w[Requests Authorities Users Topics])
-      expect(bar.at_css('a[href="/documents/review"]').text.squish).
+      expect(bar.at_css('a[href="/admin/documents/review"]').text.squish).
         to start_with('Documents')
       expect(bar.at_css('a[aria-current="page"]')['href']).to eq('/admin')
       expect(bar.at_css('a.admin-bar__jump')['href']).to eq('/admin/jump')
@@ -85,11 +85,11 @@ RSpec.describe 'Admin pages' do
       end
       expect(mine.css('.admin-rows__title').map(&:text)).to eq([ready.title])
       expect(mine.at_css('.admin-rows__act a')['href']).
-        to eq("/documents/#{ready.public_id}/manage")
+        to eq("/admin/documents/#{ready.public_id}/manage")
 
       today = page.css('details.admin-todo summary').map { _1.text.squish }
 
-      document_request :get, '/documents/review'
+      get '/admin/documents/review'
       expect(page.at_css('body.admin #admin-bar')).to be_present
       expect(page.at_css('#banner')).to be_nil
       expect(page.css('details.admin-todo summary').map { _1.text.squish }).
@@ -241,16 +241,16 @@ RSpec.describe 'Admin pages' do
     it 'asks for a tick before deleting a draft, and says what each action does' do
       document = make_document
       sign_in(admin)
-      document_request :get, "/documents/#{document.public_id}/manage"
+      get "/admin/documents/#{document.public_id}/manage"
       box = page.at_css('.document-remove')
       expect(box.css('summary').map { _1.text.squish }).
         to include('Delete this draft Permanent')
       expect(box.at_css('input[name="confirm"][required]')).to be_present
-      document_request :delete, "/documents/#{document.public_id}/manage"
+      delete "/admin/documents/#{document.public_id}/manage"
       expect(flash[:error]).to eq('Tick that you want to delete the draft.')
       expect(Disclosures::Document.exists?(document.id)).to be(true)
-      document_request :delete, "/documents/#{document.public_id}/manage",
-                       params: { confirm: '1' }
+      delete "/admin/documents/#{document.public_id}/manage",
+             params: { confirm: '1' }
       expect(Disclosures::Document.exists?(document.id)).to be(false)
     end
   end

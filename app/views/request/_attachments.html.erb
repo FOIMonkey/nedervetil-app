@@ -47,6 +47,6 @@
 <% end %>
 <% if body_part && can?(:manage_attachment, body_part) && can?(:edit_attachment_text, body_part) && !publishes %>
   <p class="attachment-management-body-link">
-    <%= link_to _('Edit message text'), manage_attachment_path(body_part) %>
+    <%= link_to _('Edit message text'), attachment_management_path(body_part) %>
   </p>
 <% end %>

@@ -56,9 +56,9 @@
     <% if @available %>
       <ul class="attachment-management__links">
         <% if FileDelivery.inline_viewable?(@attachment.content_type) %>
-          <li><%= link_to _('Open the current file'), manage_attachment_current_path(@attachment, inline: 1) %></li>
+          <li><%= link_to _('Open the current file'), attachment_editor_path(:current, inline: 1) %></li>
         <% end %>
-        <li><%= link_to _('Download the current file'), manage_attachment_current_path(@attachment) %></li>
+        <li><%= link_to _('Download the current file'), attachment_editor_path(:current) %></li>
       </ul>
     <% else %>
       <p><%= _('The site couldn’t process this attachment, so it can’t be shown here.') %> <%= redact_only? ? _('An admin can upload a replacement.') : _('Upload a replacement below.') %></p>
@@ -92,7 +92,7 @@
         <% else %>
           <p><%= _('Draw boxes over anything to remove. A new image is made with the boxes painted in, and its metadata (camera, location, comments) removed.') %></p>
         <% end %>
-        <p><%= link_to _('Draw redaction boxes'), manage_attachment_redact_path(@attachment), class: 'attachment-management__button' %></p>
+        <p><%= link_to _('Draw redaction boxes'), attachment_editor_path(:redact), class: 'attachment-management__button' %></p>
       </div>
     <% end %>
 
@@ -101,11 +101,11 @@
         <% if redact_only? %>
           <h3><%= _('Redact the text') %></h3>
           <p><%= _('Replace what should go with <code>[redacted]</code>, then check the result before it replaces the {{message_text_or_file}}. Nothing else in the text can be changed.', message_text_or_file: @capabilities.main_body? ? _('message text') : _('file')) %></p>
-          <p><%= link_to _('Redact the text'), manage_attachment_text_path(@attachment), class: 'attachment-management__button' %></p>
+          <p><%= link_to _('Redact the text'), attachment_editor_path(:edit_text), class: 'attachment-management__button' %></p>
         <% else %>
           <h3><%= _('Edit the text') %></h3>
           <p><%= _('Change or remove words, then check the result before it replaces the {{message_text_or_file}}.', message_text_or_file: @capabilities.main_body? ? _('message text') : _('file')) %></p>
-          <p><%= link_to _('Edit the text'), manage_attachment_text_path(@attachment), class: 'attachment-management__button' %></p>
+          <p><%= link_to _('Edit the text'), attachment_editor_path(:edit_text), class: 'attachment-management__button' %></p>
         <% end %>
       </div>
     <% end %>
@@ -120,7 +120,7 @@
         <p><%= @capabilities.limitation %></p>
         <% if @capabilities.convert_to_pdf? && @available %>
           <p><%= _('LibreOffice, on this server, makes a PDF of the document as it would print. You can then draw boxes on it. <strong>If it replaces the attachment, the attachment becomes a PDF.</strong>') %></p>
-          <%= form_tag manage_attachment_revisions_path(@attachment), class: 'attachment-management__inline-form' do %>
+          <%= form_tag attachment_drafts_path, class: 'attachment-management__inline-form' do %>
             <%= hidden_field_tag :kind, 'office_pdf' %>
             <%= submit_tag _('Convert to PDF') %>
           <% end %>
@@ -134,7 +134,7 @@
       <div class="attachment-management__action">
         <h3><%= _('Upload a replacement') %></h3>
         <p><%= _('A file you have checked or redacted yourself. If it is a different format, you’ll be asked to accept the change. The name shown on the site stays <strong>{{filename}}</strong>, with the new file’s extension.', filename: @attachment.display_filename.sub(/\.[A-Za-z0-9]{1,5}\z/, '')) %></p>
-        <%= form_tag manage_attachment_revisions_path(@attachment), multipart: true, class: 'attachment-management__inline-form' do %>
+        <%= form_tag attachment_drafts_path, multipart: true, class: 'attachment-management__inline-form' do %>
           <%= hidden_field_tag :kind, 'upload' %>
           <%= label_tag :file, _('Replacement file') %>
           <%= file_field_tag :file, required: true %>
@@ -154,7 +154,7 @@
         <tbody>
           <% @drafts.each do |draft| %>
             <tr>
-              <td><%= link_to draft.kind_label, manage_attachment_revision_path(@attachment, draft) %></td>
+              <td><%= link_to draft.kind_label, attachment_draft_path(draft) %></td>
               <td><%= draft.status_label %></td>
               <td><%= _('{{date}} by {{user_name}}', date: simple_date(draft.created_at), user_name: draft.user.name) %></td>
             </tr>

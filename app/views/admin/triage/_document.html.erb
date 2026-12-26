@@ -4,7 +4,7 @@
 </div>
 
 <h2 class="admin-triage__title">
-  <%= link_to document.title, disclosure_manage_document_path(document), data: { turbo_frame: '_top' } %>
+  <%= link_to document.title, admin_disclosure_manage_document_path(document), data: { turbo_frame: '_top' } %>
 </h2>
 
 <dl class="admin-facts">
@@ -27,7 +27,7 @@
 </dl>
 
 <div class="admin-triage__links">
-  <%= link_to 'Open check desk', disclosure_manage_document_path(document), class: 'btn btn-primary', data: { turbo_frame: '_top' } %>
+  <%= link_to 'Open check desk', admin_disclosure_manage_document_path(document), class: 'btn btn-primary', data: { turbo_frame: '_top' } %>
   <% if document.info_request %>
     <%= link_to 'Open request', admin_request_path(document.info_request), class: 'btn', data: { turbo_frame: '_top' } %>
   <% end %>

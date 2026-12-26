@@ -79,7 +79,7 @@ RSpec.describe 'Requester Document controls' do
     expect(response).to have_http_status(:not_found)
     sign_in(admin)
     expect {
-      document_request :post, '/documents',
+      document_request :post, '/admin/documents',
            params: { attachment_id: attachment.id, kind: 'released_records' }
     }.to change(Disclosures::Document, :count).by(1)
     expect(response).to have_http_status(:redirect)
@@ -170,7 +170,7 @@ RSpec.describe 'Requester Document controls' do
     expect(response).to redirect_to(path(document, '/manage'))
 
     sign_in(admin)
-    document_request :get, '/documents/review'
+    get '/admin/documents/review'
     expect(response).to have_http_status(:ok)
     expect(response.body).to include(document.title)
   end
@@ -194,7 +194,7 @@ RSpec.describe 'Requester Document controls' do
     document = queued
     [nil, owner, other].each do |user|
       user ? sign_in(user) : reset!
-      document_request :get, '/documents/review'
+      get '/admin/documents/review'
       expect(response.body).not_to include(document.title)
       expect(response.body).not_to include('These drafts are private')
       expect(response).to have_http_status(:not_found) if user

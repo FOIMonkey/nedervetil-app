@@ -27,7 +27,7 @@ RSpec.describe 'Sharing a reply when an admin hides a file', type: :request do
   end
   let(:document) { document_from_attachment(routes, by: owner) }
   let(:manage) { disclosure_manage_document_path(document) }
-  let(:approve) { disclosure_publish_document_path(document) }
+  let(:approve) { admin_disclosure_publish_document_path(document) }
 
   def change_visibility(value)
     sign_in(admin)
@@ -173,7 +173,7 @@ RSpec.describe 'Sharing a reply when an admin hides a file', type: :request do
     expect(queue).to include(document)
     change_visibility('hidden')
     expect(queue).not_to include(document)
-    get disclosure_document_reviews_path
+    get admin_disclosure_document_reviews_path
     expect(response.body).not_to include(manage)
     change_visibility('requester_only')
     expect(queue).to include(document)

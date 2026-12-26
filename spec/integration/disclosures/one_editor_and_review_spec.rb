@@ -430,16 +430,16 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
       text_part = message.get_main_body_text_part
 
       sign_in admin
-      get manage_attachment_redact_path(pdf_part)
+      get admin_manage_attachment_redact_path(pdf_part)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('name="black_mask"')
 
-      get manage_attachment_text_path(text_part)
+      get admin_manage_attachment_text_path(text_part)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('name="black_mask"')
 
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(text_part),
+        post admin_manage_attachment_revisions_path(text_part),
              params: { kind: 'text_edit',
                        text: '[redacted] reply body.',
                        black_mask: '1' }
@@ -448,11 +448,11 @@ RSpec.describe 'One working-copy editor, requester gate, and review setting' do
                  where(foi_attachment_id: text_part.id).last
       expect(revision.instructions['black_mask']).to be(true)
 
-      get manage_attachment_revision_path(text_part, revision)
+      get admin_manage_attachment_revision_path(text_part, revision)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Black mask')
 
-      post apply_manage_attachment_revision_path(text_part, revision),
+      post apply_admin_manage_attachment_revision_path(text_part, revision),
            params: { reviewed: '1', reason: 'Admin black mask',
                      output_sha256: revision.output_sha256 }
       text_part.reload

@@ -70,7 +70,7 @@ RSpec.describe 'Admin attachment pages', type: :request do
 
       prominence_path = admin_foi_attachment_prominence_path(attachment)
       form = page.at_css("form[action='#{prominence_path}']")
-      manage_path = disclosure_manage_document_path(document)
+      manage_path = admin_disclosure_manage_document_path(document)
       link = form.at_css("a[href='#{manage_path}']")
       expect(link).to be_present
       expect(link.text).to eq(document.title)

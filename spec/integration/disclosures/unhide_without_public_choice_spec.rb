@@ -16,8 +16,8 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
                        "Repairs: 12\nWard: North Lane\n", by: publisher)
   end
   let(:file) { document.foi_attachment }
-  let(:manage_path) { disclosure_manage_document_path(document) }
-  let(:publish_path) { disclosure_publish_document_path(document) }
+  let(:admin_manage_path) { admin_disclosure_manage_document_path(document) }
+  let(:publish_path) { admin_disclosure_publish_document_path(document) }
 
   def visitor_state
     reset!
@@ -41,13 +41,13 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
     get edit_admin_foi_attachment_path(file)
     form = Nokogiri::HTML(response.body).
       at_css("form[action='#{admin_foi_attachment_prominence_path(file)}']")
-    form.at_css("a[href='#{manage_path}']")
+    form.at_css("a[href='#{admin_manage_path}']")
   end
 
   before do
     sign_in(publisher)
     submit_work publish_path, params: seen_params(document)
-    expect(response).to redirect_to(manage_path)
+    expect(response).to redirect_to(admin_manage_path)
     expect(flash[:notice]).
       to eq('Published for the requester. It is now public.')
     @initial_first_published_at = document.reload.first_published_at
@@ -74,7 +74,7 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
     file.update!(prominence: 'hidden',
                  prominence_reason: _(FoiAttachment::SpreadsheetHold::REASON))
     sign_in(admin)
-    document_request(:get, manage_path)
+    get admin_manage_path
     expect(response.body).not_to include('Make public again')
     expect(Ability.new(admin).can?(:publish_document, document.reload)).
       to be(false)
@@ -114,7 +114,7 @@ RSpec.describe 'Bringing back a hidden file without a public prominence choice',
       to eq('Make public again')
 
     submit_work publish_path, params: seen_params(document)
-    expect(response).to redirect_to(manage_path)
+    expect(response).to redirect_to(admin_manage_path)
     expect(flash[:notice]).
       to eq('Published for the requester. It is now public.')
 

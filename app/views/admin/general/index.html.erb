@@ -39,7 +39,7 @@
     <div class="<%= 'admin-split__list' if show_split %>" data-controller="triage-list" data-action="keydown@document->triage-list#keydown">
       <% if %w[all documents].include?(filter) && queue %>
         <section class="admin-block" aria-labelledby="todo-documents">
-          <h2 id="todo-documents">Documents <%= link_to 'Review queue', disclosure_document_reviews_path, class: 'admin-block__more' %></h2>
+          <h2 id="todo-documents">Documents <%= link_to 'Review queue', admin_disclosure_document_reviews_path, class: 'admin-block__more' %></h2>
           <% if queue.drafts.empty? && queue.source_changed.empty? && queue.erasing.empty? %>
             <p class="admin-clear">No drafts waiting.</p>
           <% end %>
@@ -68,7 +68,7 @@
                                           turbo_frame: 'triage_detail',
                                           triage_list_target: 'item',
                                           action: 'click->triage-list#select' } %>
-                      <span class="admin-rows__act"><%= link_to 'Check', manage_attachment_revision_path(revision.foi_attachment, revision), class: 'admin-rows__open' %></span>
+                      <span class="admin-rows__act"><%= link_to 'Check', admin_manage_attachment_revision_path(revision.foi_attachment, revision), class: 'admin-rows__open' %></span>
                       <span class="admin-rows__meta"><span><%= revision.kind_label %></span><span>by <%= revision.user.name %></span><span><%= distance_of_time_in_words_to_now(revision.created_at) %></span></span>
                     </li>
                   <% end %>

@@ -33,7 +33,7 @@ RSpec.describe 'Keeping a reply’s document suggestions', type: :request do
 
   def draft(kind, **params)
     sign_in(admin)
-    post manage_attachment_revisions_path(pdf), params: {
+    post admin_manage_attachment_revisions_path(pdf), params: {
       source_sha256: Digest::SHA256.hexdigest(pdf.reload.body),
       kind: kind, **params
     }
@@ -44,7 +44,7 @@ RSpec.describe 'Keeping a reply’s document suggestions', type: :request do
   end
 
   def apply(revision)
-    post apply_manage_attachment_revision_path(pdf, revision), params: {
+    post apply_admin_manage_attachment_revision_path(pdf, revision), params: {
       output_sha256: revision.output_sha256, reviewed: '1',
       reason: 'Update a synthetic attachment'
     }

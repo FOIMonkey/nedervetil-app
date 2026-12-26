@@ -6,7 +6,7 @@
     <ul class="admin-rows">
       <% items.each do |item| %>
         <% document = item.respond_to?(:document) ? item.document : item %>
-        <% target = disclosure_manage_document_path(document) %>
+        <% target = admin_disclosure_manage_document_path(document) %>
         <% active = triage_frame && selected_triage && selected_triage[:kind] == 'document' && selected_triage[:record]&.id == document.id %>
         <li class="<%= 'admin-triage-row' if triage_frame %>"<% if active %> data-selected="true"<% end %><% if triage_frame %> data-action="click->triage-list#selectRow"<% end %>>
           <% if triage_frame %>

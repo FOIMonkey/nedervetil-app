@@ -1,6 +1,6 @@
 <% report = @revision.report || {} %>
 <%= page_band(_('Check the draft'),
-              back: link_to(_('Back to the attachment'), manage_attachment_path(@attachment))) %>
+              back: link_to(_('Back to the attachment'), attachment_editor_path)) %>
 <div class="attachment-management">
   <p class="attachment-management__lede">
     <%= _('{{kind}} for <strong>{{filename}}</strong>,
@@ -11,14 +11,14 @@
   <% case @revision.status %>
   <% when 'processing' %>
     <meta http-equiv="refresh" content="2">
-    <p class="attachment-management__waiting" role="status"><%= _('Making the file. This page checks again every two seconds. {{check_now_link}}.', check_now_link: link_to(_('Check now'), manage_attachment_revision_path(@attachment, @revision))) %></p>
+    <p class="attachment-management__waiting" role="status"><%= _('Making the file. This page checks again every two seconds. {{check_now_link}}.', check_now_link: link_to(_('Check now'), attachment_draft_path(@revision))) %></p>
     <% if @revision.stuck? %>
       <p class="warning"><%= _('This has taken more than ten minutes. The background job runner may be stopped. The attachment hasn’t changed; you can discard this draft and try again.') %></p>
     <% end %>
 
   <% when 'failed' %>
     <p class="warning"><%= @revision.error %></p>
-    <p><%= _('The attachment hasn’t changed. {{back_link}} to try again or upload a replacement.', back_link: link_to(_('Back to the attachment'), manage_attachment_path(@attachment))) %></p>
+    <p><%= _('The attachment hasn’t changed. {{back_link}} to try again or upload a replacement.', back_link: link_to(_('Back to the attachment'), attachment_editor_path)) %></p>
 
   <% when 'applied' %>
     <p><%= _('Applied on {{date}} by {{user_name}}. Reason: {{reason}}', date: simple_date(@revision.applied_at), user_name: @revision.applied_by&.name, reason: @revision.reason) %></p>
@@ -58,9 +58,9 @@
       <h2 id="am-file"><%= _('The new file') %></h2>
       <ul class="attachment-management__links">
         <% if @revision.output_kind.in?(%i[pdf image text]) %>
-          <li><%= link_to _('Open the new file'), file_manage_attachment_revision_path(@attachment, @revision, inline: 1) %></li>
+          <li><%= link_to _('Open the new file'), attachment_draft_path(@revision, :file, inline: 1) %></li>
         <% end %>
-        <li><%= link_to _('Download the new file'), file_manage_attachment_revision_path(@attachment, @revision) %></li>
+        <li><%= link_to _('Download the new file'), attachment_draft_path(@revision, :file) %></li>
       </ul>
 
       <% if @page_count.positive? %>
@@ -68,7 +68,7 @@
         <ol class="attachment-management__pages">
           <% (1..@page_count).each do |n| %>
             <li>
-              <%= image_tag page_manage_attachment_revision_path(@attachment, @revision, page: n), alt: _('Page {{page}} of the new file', page: n), loading: (n > 2 ? 'lazy' : 'eager'), class: 'attachment-management__page-image' %>
+              <%= image_tag attachment_draft_path(@revision, :page, page: n), alt: _('Page {{page}} of the new file', page: n), loading: (n > 2 ? 'lazy' : 'eager'), class: 'attachment-management__page-image' %>
             </li>
           <% end %>
         </ol>
@@ -86,14 +86,14 @@
       <section class="attachment-management__section" aria-labelledby="am-next">
         <h2 id="am-next"><%= _('Redact it') %></h2>
         <p><%= _('The converted PDF still has its text, fonts and document properties. To remove anything from it, draw boxes: the result is rebuilt from page images like any redacted PDF.') %></p>
-        <p><%= link_to _('Draw redaction boxes on this PDF'), manage_attachment_redact_path(@attachment, from: @revision.id), class: 'attachment-management__button' %></p>
+        <p><%= link_to _('Draw redaction boxes on this PDF'), attachment_editor_path(:redact, from: @revision.id), class: 'attachment-management__button' %></p>
       </section>
     <% end %>
 
     <% if confirmable?(@revision) %>
     <section class="attachment-management__section attachment-management__confirm" aria-labelledby="am-confirm">
       <h2 id="am-confirm"><%= _('Replace the attachment with this file') %></h2>
-      <%= form_tag apply_manage_attachment_revision_path(@attachment, @revision) do %>
+      <%= form_tag attachment_draft_path(@revision, :apply) do %>
         <%= hidden_field_tag :output_sha256, @revision.output_sha256 %>
         <p class="attachment-management__fingerprint"><%= _('Confirming this exact file: SHA-256 <code>{{fingerprint}}…</code>. A new draft needs a new confirmation.', fingerprint: @revision.output_sha256.first(16)) %></p>
         <p>
@@ -119,7 +119,7 @@
   <% end %>
 
   <% if @revision.processing? || @revision.ready? || @revision.failed? %>
-    <%= form_tag discard_manage_attachment_revision_path(@attachment, @revision), class: 'attachment-management__discard' do %>
+    <%= form_tag attachment_draft_path(@revision, :discard), class: 'attachment-management__discard' do %>
       <%= submit_tag _('Discard this draft'), class: 'attachment-management__secondary' %>
     <% end %>
   <% end %>
