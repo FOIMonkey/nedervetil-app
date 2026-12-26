@@ -144,3 +144,29 @@ RSpec.shared_context 'with the publish flow off' do
     with_setting(Disclosures, :requester_editing, false) { example.run }
   end
 end
+
+# Non-admin visitor contexts for admin route specs (expects `owner`).
+RSpec.shared_context 'with visitors who are not admins' do
+  let(:other) { FactoryBot.create(:user, name: 'Morgan Neighbour') }
+  let(:banned) { FactoryBot.create(:user, ban_text: 'Synthetic ban') }
+
+  # Sign in an admin with OTP required but not yet enrolled (bypassing helper
+  # enrolment).
+  def sign_in_without_second_factor
+    reset!
+    unenrolled = FactoryBot.create(:admin_user, otp_required_for_login: true)
+    post '/profile/sign_in',
+         params: { user_signin: { email: unenrolled.email,
+                                  password: 'jonespassword' } },
+         headers: { 'Origin' => "http://#{host}" }
+  end
+
+  def visitors
+    { 'signed out' => -> { reset! },
+      'the requester' => -> { sign_in(owner) },
+      'another account' => -> { sign_in(other) },
+      'a banned account' => -> { sign_in(banned) },
+      'an admin without a second factor' =>
+        -> { sign_in_without_second_factor } }
+  end
+end

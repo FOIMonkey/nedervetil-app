@@ -79,7 +79,7 @@ Things to try:
   to see published documents from that council suggested on the check step (or
   try **abandoned vehicles** to see a matching topic question and dataset).
 - Sign in as `admin@example.org`, complete the 2FA setup prompt, and open
-  `/documents/review` to inspect the requester's redaction of a decision letter.
+  `/admin/documents/review` to inspect the requester's redaction of a decision letter.
 - On the requester's dashboard, press **Remind them** on the overdue internal
   review (**Use of live facial recognition**; the SEND transport sample
   already shows an earlier reminder). The follow-up appears in MailHog at

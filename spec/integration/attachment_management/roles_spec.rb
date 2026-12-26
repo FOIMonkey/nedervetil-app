@@ -5,6 +5,7 @@ RSpec.describe 'Attachment management roles' do
   include_context 'with the publish flow off'
   include ActiveJob::TestHelper
   include DisclosuresHelpers
+  include AttachmentPageHelpers
 
   include_context 'with a separate Manage workspace'
 
@@ -60,7 +61,7 @@ RSpec.describe 'Attachment management roles' do
   end
 
   def draft!(record, **params)
-    post manage_attachment_revisions_path(record),
+    post drafts_path(record),
          params: { source_sha256: version(record), **params }
     perform_enqueued_jobs(only: AttachmentManagement::ProcessJob)
     AttachmentManagement::Revision.where(foi_attachment_id: record.id).
@@ -68,7 +69,7 @@ RSpec.describe 'Attachment management roles' do
   end
 
   def confirm!(record, draft, **params)
-    post apply_manage_attachment_revision_path(record, draft),
+    post apply_draft_path(record, draft),
          params: { reviewed: '1', reason: 'Synthetic role check',
                    output_sha256: draft.output_sha256, **params }
   end
@@ -255,7 +256,7 @@ RSpec.describe 'Attachment management roles' do
         boxes: { '1' => [AttachmentFixtures.letter_secret_box] }.to_json
       )
       sign_in(admin)
-      get manage_attachment_revision_path(pdf, draft)
+      get admin_manage_attachment_revision_path(pdf, draft)
       expect(response).to have_http_status(:ok)
       confirm!(pdf, draft)
       expect(draft.reload).to be_applied

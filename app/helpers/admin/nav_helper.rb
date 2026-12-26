@@ -62,7 +62,7 @@ module Admin::NavHelper
         ['Two factor', admin_two_factor_path]
       ],
       'Topics & documents' => [
-        ['Document review', disclosure_document_reviews_path],
+        ['Document review', admin_disclosure_document_reviews_path],
         ['Published documents', disclosure_documents_path],
         ['Topics', admin_topic_pages_path],
         ['Datasets', admin_topic_datasets_path],
@@ -151,7 +151,7 @@ module Admin::NavHelper
   end
 
   def document_domain_path?(path)
-    path.start_with?('/documents/review', '/admin/documents')
+    path.start_with?('/admin/documents')
   end
 
   def authority_domain_path?(path)
@@ -199,7 +199,7 @@ module Admin::NavHelper
 
   def document_subnav_items
     [
-      ['Review queue', disclosure_document_reviews_path],
+      ['Review queue', admin_disclosure_document_reviews_path],
       ['Published documents', disclosure_documents_path]
     ]
   end

@@ -28,9 +28,10 @@ RSpec.describe 'Disclosures erasure' do
 
   def erase(document)
     sign_in(admin)
-    document_request :post, "/documents/#{document.public_id}/erase",
-                     params: { confirm: '1' }
-    expect(response).to redirect_to("/documents/#{document.public_id}/manage")
+    post "/admin/documents/#{document.public_id}/erase",
+         params: { confirm: '1' }
+    expect(response).
+      to redirect_to("/admin/documents/#{document.public_id}/manage")
     perform_enqueued_jobs(only: ActiveStorage::PurgeJob)
   end
 

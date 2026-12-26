@@ -8,7 +8,7 @@
     <nav class="admin-bar__nav" aria-label="Admin">
       <div class="admin-bar__group admin-bar__group--queues" role="group" aria-label="Queues">
         <%= link_to 'Today', admin_general_index_path, 'aria-current': admin_domain_current(:today) %>
-        <%= link_to 'Documents', disclosure_document_reviews_path, 'aria-current': admin_domain_current(:documents) %>
+        <%= link_to 'Documents', admin_disclosure_document_reviews_path, 'aria-current': admin_domain_current(:documents) %>
       </div>
 
       <div class="admin-bar__group admin-bar__group--records" role="group" aria-label="Records">
@@ -56,7 +56,7 @@
             <li><%= link_to 'Two factor', admin_two_factor_path %></li>
           </ul>
           <ul aria-label="Topics &amp; documents">
-            <li><%= link_to 'Document review', disclosure_document_reviews_path %></li>
+            <li><%= link_to 'Document review', admin_disclosure_document_reviews_path %></li>
             <li><%= link_to 'Published documents', disclosure_documents_path %></li>
             <li><%= link_to 'Topics', admin_topic_pages_path %></li>
             <li><%= link_to 'Datasets', admin_topic_datasets_path %></li>

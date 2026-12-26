@@ -4,8 +4,8 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
   include ::Disclosures::DocumentProgress
 
   skip_before_action :html_response, only: %i[download page_image work]
-  before_action :find_document
-  before_action { require_ability(:admin) }
+  before_action :find_document, except: :create
+  before_action(except: :create) { require_ability(:admin) }
   read_only except: %i[manage edit download page_image work]
 
   def manage
@@ -35,7 +35,7 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
     require_ability(:publish_document)
     seen = ::Disclosures::Seen.check([@document], params[:seen])
     unless seen.current?
-      return redirect_with(disclosure_manage_document_path(@document),
+      return redirect_with(admin_disclosure_manage_document_path(@document),
                            error: ::Disclosures::Seen.admin_message(seen,
                                                                     @document))
     end
@@ -47,7 +47,8 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
     )
     redirect_to work_path(work), status: :see_other
   rescue ::Disclosures::Error => e
-    redirect_with(disclosure_manage_document_path(@document), error: e.message)
+    redirect_with(admin_disclosure_manage_document_path(@document),
+                  error: e.message)
   end
 
   def work
@@ -57,7 +58,7 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
       kind: 'admin_publish'
     )
     show_document_work(work, work_path(work)) do
-      path = disclosure_manage_document_path(@document)
+      path = admin_disclosure_manage_document_path(@document)
       if work.succeeded?
         redirect_with(path, notice: work.result['notice'])
       else
@@ -70,17 +71,21 @@ class Admin::Disclosures::DocumentsController < Admin::Disclosures::BaseControll
     require_ability(:erase_document)
     unless params[:confirm] == '1'
       return redirect_with(
-        disclosure_manage_document_path(@document),
+        admin_disclosure_manage_document_path(@document),
         error: 'Tick that you want to erase every file of this document.'
       )
     end
 
     ::Disclosures::Publication.new(@document, user: current_user).erase!
-    redirect_with(disclosure_manage_document_path(@document),
+    redirect_with(admin_disclosure_manage_document_path(@document),
                   notice: 'Erased. Only a record of the document is left.')
   end
 
   private
+
+  def manage_path(document)
+    admin_disclosure_manage_document_path(document)
+  end
 
   def work_path(work)
     admin_disclosure_document_work_path(@document, work_id: work.id)

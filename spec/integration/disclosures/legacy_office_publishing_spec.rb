@@ -405,14 +405,14 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(part),
+        post admin_manage_attachment_revisions_path(part),
              params: { kind: 'office_pdf' }
       end
       revision = AttachmentManagement::Revision.
                  where(foi_attachment_id: part.id, kind: 'office_pdf').last
       expect(revision).to be_ready
 
-      post apply_manage_attachment_revision_path(part, revision),
+      post apply_admin_manage_attachment_revision_path(part, revision),
            params: { reviewed: '1',
                      accept_format_change: '1',
                      reason: 'Convert spreadsheet to PDF',
@@ -447,14 +447,14 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(part),
+        post admin_manage_attachment_revisions_path(part),
              params: { kind: 'upload', file: upload }
       end
       revision = AttachmentManagement::Revision.
                  where(foi_attachment_id: part.id, kind: 'upload').last
       expect(revision).to be_ready
 
-      post apply_manage_attachment_revision_path(part, revision),
+      post apply_admin_manage_attachment_revision_path(part, revision),
            params: { reviewed: '1',
                      accept_format_change: '1',
                      reason: 'Replace Word file with clean PDF',
@@ -476,12 +476,12 @@ RSpec.describe 'Legacy Office (.doc and .xls) publishing and conversion notes' d
         original_filename: 'notice.pdf'
       )
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(pdf_part),
+        post admin_manage_attachment_revisions_path(pdf_part),
              params: { kind: 'upload', file: same_upload }
       end
       pdf_rev = AttachmentManagement::Revision.
                 where(foi_attachment_id: pdf_part.id, kind: 'upload').last
-      post apply_manage_attachment_revision_path(pdf_part, pdf_rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, pdf_rev),
            params: { reviewed: '1',
                      reason: 'Replace PDF with PDF',
                      output_sha256: pdf_rev.output_sha256 }

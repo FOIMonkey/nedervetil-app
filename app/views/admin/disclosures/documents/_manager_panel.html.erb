@@ -72,7 +72,7 @@
   <% end %>
 
   <% if can?(:publish_document, document) && !stage.in?(%i[listed erasing erased]) && document.servable? %>
-    <%= form_tag disclosure_publish_document_path(document), class: 'document-manage__form', data: { turbo: false } do %>
+    <%= form_tag admin_disclosure_publish_document_path(document), class: 'document-manage__form', data: { turbo: false } do %>
       <%= hidden_field_tag "seen[#{document.public_id}]", Disclosures::Seen.token(document), id: nil %>
       <button type="submit" class="button document-manage__primary"><%= hidden ? _('Make public again') : _('Publish') %></button>
     <% end %>

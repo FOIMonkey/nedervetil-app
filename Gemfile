@@ -81,7 +81,7 @@ gem 'rails', '~> 8.1.4', '>= 8.1.4.1'
 gem 'pg', '~> 1.7.1'
 
 # Caches load paths and compiled Ruby to speed up boot (config/boot.rb).
-gem 'bootsnap', '~> 1.27.0', require: false
+gem 'bootsnap', '~> 1.27.1', require: false
 
 gem 'devise', '~> 5.0.4'
 gem 'devise-two-factor', '~> 6.4.1'
@@ -100,7 +100,7 @@ gem 'countries', '~> 8.1.0'
 gem 'mail', '~> 2.9.1'
 # Active Storage selects Marcel 1.x on Rails 8.1 and 2.x on Rails 8.2.
 gem 'marcel', '>= 1.2', '< 3'
-gem 'nokogiri', '~> 1.19.7'
+gem 'nokogiri', '~> 1.19.8'
 gem 'puma', '~> 8.2.0'
 gem 'rack', '~> 3.2.9'
 gem 'rack-utf8_sanitizer', '~> 1.11.1'
@@ -128,7 +128,7 @@ gem 'rails-html-sanitizer', '~> 1.7.2'
 gem 'benchmark', '~> 0.5.0'
 gem 'csv', '~> 3.3.6'
 gem 'drb', '~> 2.3.0'
-gem 'rdoc', '~> 8.1.0'
+gem 'rdoc', '~> 8.2.0'
 gem 'uri', '~> 1.1.4'
 
 # Gems related to internationalisation
@@ -161,7 +161,7 @@ gem 'excel_analyzer', path: 'gems/excel_analyzer', require: false
 group :test do
   gem 'compare-xml', '~> 1.0'
   gem 'webmock', '~> 5.1.1'
-  gem 'simplecov', '~> 1.3.2'
+  gem 'simplecov', '~> 1.4.0'
   gem 'simplecov-lcov', '~> 0.9.0'
   gem 'capybara', '~> 3.40.0'
   gem 'cuprite', '~> 1.0'

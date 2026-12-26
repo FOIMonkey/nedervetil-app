@@ -347,7 +347,7 @@ RSpec.describe 'The public site under Turbo Drive', js: true do
         expect_turbo_visit { find_by_id('plain-link').click }
         expect(page).to have_css('#left_column')
 
-        add_plain_link_to(manage_attachment_path(attachment))
+        add_plain_link_to(admin_manage_attachment_path(attachment))
         expect_left_to_browser { find_by_id('plain-link').click }
       end
     end

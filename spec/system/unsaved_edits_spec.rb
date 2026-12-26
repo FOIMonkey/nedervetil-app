@@ -42,25 +42,27 @@ RSpec.describe 'Leaving the editors with unsaved edits', js: true do
       it 'asks before a link leaves typed text, and stays when told to' do
         notes = attachment('notes.txt')
         using_session(login(admin)) do
-          visit manage_attachment_text_path(notes)
+          visit admin_manage_attachment_text_path(notes)
           fill_in 'text', with: "Name: [redacted]\nPhone: 01632 960123\n"
 
           dismiss_confirm(leave) { click_link 'Back to the attachment' }
-          expect(page).to have_current_path(manage_attachment_text_path(notes))
+          expect(page).to have_current_path(
+            admin_manage_attachment_text_path(notes)
+          )
           expect(find_field('text').value).to include('Name: [redacted]')
 
           accept_confirm(leave) { click_link 'Back to the attachment' }
-          expect(page).to have_current_path(manage_attachment_path(notes))
+          expect(page).to have_current_path(admin_manage_attachment_path(notes))
         end
       end
 
       it 'leaves without asking when nothing has changed' do
         notes = attachment('notes.txt')
         using_session(login(admin)) do
-          visit manage_attachment_text_path(notes)
+          visit admin_manage_attachment_text_path(notes)
           record_confirms
           click_link 'Back to the attachment'
-          expect(page).to have_current_path(manage_attachment_path(notes))
+          expect(page).to have_current_path(admin_manage_attachment_path(notes))
           expect(recorded_confirm).to be_nil
         end
       end
@@ -68,12 +70,12 @@ RSpec.describe 'Leaving the editors with unsaved edits', js: true do
       it 'saves typed text without asking' do
         notes = attachment('notes.txt')
         using_session(login(admin)) do
-          visit manage_attachment_text_path(notes)
+          visit admin_manage_attachment_text_path(notes)
           fill_in 'text', with: "Name: [redacted]\nPhone: 01632 960123\n"
           record_confirms
           click_button 'Save as a draft'
           expect(page).to have_no_current_path(
-            manage_attachment_text_path(notes)
+            admin_manage_attachment_text_path(notes)
           )
           expect(recorded_confirm).to be_nil
         end
@@ -82,12 +84,14 @@ RSpec.describe 'Leaving the editors with unsaved edits', js: true do
       it 'asks before a link leaves a box that has not been made' do
         png = attachment('notice.png')
         using_session(login(admin)) do
-          visit manage_attachment_redact_path(png)
+          visit admin_manage_attachment_redact_path(png)
           find('[data-add-box]').click
           expect(page).to have_css('.redaction-box')
 
           dismiss_confirm(leave) { click_link 'Back to the attachment' }
-          expect(page).to have_current_path(manage_attachment_redact_path(png))
+          expect(page).to have_current_path(
+            admin_manage_attachment_redact_path(png)
+          )
           expect(page).to have_css('.redaction-box')
         end
       end

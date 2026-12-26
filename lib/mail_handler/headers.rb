@@ -92,8 +92,9 @@ module MailHandler
       false
     end
 
+    # Mail returns an array when a header is repeated; take the first value.
     def get_auto_submitted(mail)
-      mail['auto-submitted'] ? mail['auto-submitted'].value : nil
+      Array(mail['auto-submitted']).first&.value
     end
 
     def address_from_name_and_email(name, email)

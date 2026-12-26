@@ -99,7 +99,7 @@
         <% summary.recent_documents.each do |document| %>
           <% line = Disclosures::Attribution.new(document).text.presence %>
           <li>
-            <%= link_to document.public_view.title, disclosure_manage_document_path(document), class: 'admin-rows__title' %>
+            <%= link_to document.public_view.title, admin_disclosure_manage_document_path(document), class: 'admin-rows__title' %>
             <span class="admin-rows__meta"><span><%= document.kind_label %></span><% if line %><span><%= line %></span><% end %><span>public since <%= document_date(document.first_published_at) %></span></span>
           </li>
         <% end %>

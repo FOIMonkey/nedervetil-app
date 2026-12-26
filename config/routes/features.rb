@@ -172,6 +172,10 @@ scope 'request/:url_title/publish/:message_id',
                 defaults: { format: :json }
 end
 
+get 'admin/documents/review', to: 'admin/disclosures/reviews#index',
+                              as: 'admin_disclosure_document_reviews'
+post 'admin/documents', to: 'admin/disclosures/documents#create',
+                        as: 'admin_disclosure_documents'
 scope 'admin/documents/:id', module: 'admin/disclosures',
                              as: 'admin_disclosure',
                              constraints: { id: /[a-z0-9]{12}/ } do
@@ -185,7 +189,9 @@ scope 'admin/documents/:id', module: 'admin/disclosures',
   get 'pages/:page', to: 'documents#page_image',
                      as: 'document_page',
                      constraints: { page: /\d+/ }
+  post 'publish', to: 'documents#publish', as: 'publish_document'
   post 'withdraw', to: 'documents#withdraw', as: 'withdraw_document'
+  post 'erase', to: 'documents#erase', as: 'erase_document'
 end
 
 # Documents: permissions in Ability::DocumentRules; ids are random public ids.
@@ -193,7 +199,8 @@ scope 'documents', module: 'disclosures', as: 'disclosure' do
   get '', to: 'documents#index', as: 'documents'
   post '', to: 'documents#create'
   get 'yours', to: 'documents#yours', as: 'your_documents'
-  get 'review', to: '/admin/disclosures/reviews#index', as: 'document_reviews'
+  # Requester review submissions; admin queue is at /admin/documents/review.
+  get 'review', to: redirect('/admin/documents/review', status: 302)
   post 'review', to: 'documents#request_review', as: 'request_document_review'
   scope ':id', constraints: { id: /[a-z0-9]{12}/ } do
     get '', to: 'documents#show', as: 'document'
@@ -211,19 +218,15 @@ scope 'documents', module: 'disclosures', as: 'disclosure' do
     get 'previews/:page', to: 'documents#preview_strip',
                           as: 'document_preview_strip',
                           constraints: { page: /\d+/ }
-    post 'publish', to: '/admin/disclosures/documents#publish',
-                    as: 'publish_document'
     post 'withdraw', to: 'documents#withdraw', as: 'withdraw_document'
-    post 'erase', to: '/admin/disclosures/documents#erase', as: 'erase_document'
     post 'unwanted', to: 'documents#unwanted', as: 'document_unwanted'
+    # Reject stale admin form posts to legacy non-/admin URLs without replay.
+    post 'publish', to: 'documents#moved_admin_form'
+    post 'erase', to: 'documents#moved_admin_form'
   end
 end
 
-scope 'manage/attachments/:attachment_id',
-      module: 'attachment_management',
-      as: 'manage_attachment',
-      constraints: { attachment_id: /\d+/ } do
-  get '', to: 'attachments#show', as: ''
+concern :attachment_pages do
   get 'current', to: 'attachments#current', as: 'current'
   get 'pages/:page', to: 'attachments#page',
                      as: 'page',
@@ -239,4 +242,20 @@ scope 'manage/attachments/:attachment_id',
       post 'discard'
     end
   end
+end
+
+scope 'manage/attachments/:attachment_id',
+      module: 'attachment_management',
+      as: 'manage_attachment',
+      constraints: { attachment_id: /\d+/ } do
+  get '', to: 'attachments#show', as: ''
+  concerns :attachment_pages
+end
+
+scope 'admin/attachments/:attachment_id',
+      module: 'admin/attachment_management',
+      as: 'admin_manage_attachment',
+      constraints: { attachment_id: /\d+/ } do
+  get 'manage', to: 'attachments#show', as: ''
+  concerns :attachment_pages
 end

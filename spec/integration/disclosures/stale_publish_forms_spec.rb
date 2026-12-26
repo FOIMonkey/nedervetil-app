@@ -13,8 +13,8 @@ RSpec.describe 'Publish forms from an old page', type: :request do
     delivered_document(info_request, 'repairs.txt', 'text/plain',
                        "Repairs: 12\nWard: North Lane\n", by: owner)
   end
-  let(:manage_path) { disclosure_manage_document_path(document) }
-  let(:publish_path) { disclosure_publish_document_path(document) }
+  let(:manage_path) { admin_disclosure_manage_document_path(document) }
+  let(:publish_path) { admin_disclosure_publish_document_path(document) }
   let(:reply_args) do
     { url_title: info_request.url_title,
       message_id: document.incoming_message_id }

@@ -116,7 +116,7 @@ RSpec.describe 'admin/public_bodies/_summary' do
       to eq("/documents?body=#{body.url_name}")
     expect(section.css('a.admin-rows__title').map { |link| link['href'] }).
       to eq(documents.last(5).reverse.map { |document|
-        "/documents/#{document.public_id}/manage"
+        "/admin/documents/#{document.public_id}/manage"
       })
     expect(section.at_css('.admin-rows__meta').text).to include('public since')
   end

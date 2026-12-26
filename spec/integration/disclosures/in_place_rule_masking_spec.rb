@@ -342,7 +342,7 @@ RSpec.describe 'In-place rule masking' do
       get download_unmasked_admin_foi_attachment_path(pdf_part)
       expect(response).to have_http_status(:ok)
 
-      get manage_attachment_path(pdf_part)
+      get admin_manage_attachment_path(pdf_part)
       expect(response).to have_http_status(:ok)
 
       safe_pdf = DocumentFixtures.text_pdf(title: 'Safe',
@@ -352,14 +352,14 @@ RSpec.describe 'In-place rule masking' do
         original_filename: 'report.pdf'
       )
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(pdf_part),
+        post admin_manage_attachment_revisions_path(pdf_part),
              params: { kind: 'upload', file: upload }
       end
       revision = AttachmentManagement::Revision.
                  where(foi_attachment_id: pdf_part.id).order(:id).last
       expect(revision).to be_ready
 
-      post apply_manage_attachment_revision_path(pdf_part, revision),
+      post apply_admin_manage_attachment_revision_path(pdf_part, revision),
            params: { reviewed: '1', reason: 'Admin clean upload',
                      output_sha256: revision.output_sha256 }
       pdf_part.reload
@@ -380,7 +380,7 @@ RSpec.describe 'In-place rule masking' do
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'text_edit',
                        text: 'Edited SecretTerm text.' }
       end
@@ -399,10 +399,10 @@ RSpec.describe 'In-place rule masking' do
       expect(txt_part.file.download).to include('[black]')
       expect(txt_part.file.download).not_to include('SecretTerm')
 
-      post apply_manage_attachment_revision_path(txt_part, stale_draft),
+      post apply_admin_manage_attachment_revision_path(txt_part, stale_draft),
            params: { reviewed: '1', reason: 'Apply stale edit',
                      output_sha256: stale_draft.output_sha256 }
-      expect(response).to redirect_to(manage_attachment_path(txt_part))
+      expect(response).to redirect_to(admin_manage_attachment_path(txt_part))
       expect(flash[:error]).to include('changed since this draft')
 
       expect(stale_draft.reload).to be_superseded
@@ -422,13 +422,13 @@ RSpec.describe 'In-place rule masking' do
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'text_edit',
                        text: 'Updated with BlueWord and officer@example.com.' }
       end
       text_rev = AttachmentManagement::Revision.
                  where(foi_attachment_id: txt_part.id).order(:id).last
-      post apply_manage_attachment_revision_path(txt_part, text_rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, text_rev),
            params: { reviewed: '1', reason: 'Update text',
                      output_sha256: text_rev.output_sha256 }
 
@@ -447,12 +447,12 @@ RSpec.describe 'In-place rule masking' do
         StringIO.new(docx), docx_type, true, original_filename: 'notes.docx'
       )
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'upload', file: upload }
       end
       docx_rev = AttachmentManagement::Revision.
                  where(foi_attachment_id: txt_part.id).order(:id).last
-      post apply_manage_attachment_revision_path(txt_part, docx_rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, docx_rev),
            params: { reviewed: '1', accept_format_change: '1',
                      reason: 'Replace with docx',
                      output_sha256: docx_rev.output_sha256 }
@@ -471,17 +471,17 @@ RSpec.describe 'In-place rule masking' do
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'text_edit', text: 'Changed text.' }
       end
       rev = AttachmentManagement::Revision.
             where(foi_attachment_id: txt_part.id).order(:id).last
 
-      post apply_manage_attachment_revision_path(txt_part, rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, rev),
            params: { reviewed: '1', reason: 'Wrong digest',
                      output_sha256: '0' * 64 }
       expect(response).
-        to redirect_to(manage_attachment_revision_path(txt_part, rev))
+        to redirect_to(admin_manage_attachment_revision_path(txt_part, rev))
       expect(flash[:error]).to include('different version')
       expect(rev.reload).to be_ready
       expect(txt_part.reload.file.download).to eq('Original text.')
@@ -503,7 +503,7 @@ RSpec.describe 'In-place rule masking' do
       )
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(pdf_part),
+        post admin_manage_attachment_revisions_path(pdf_part),
              params: { kind: 'upload', file: upload }
       end
       rev = AttachmentManagement::Revision.
@@ -515,7 +515,7 @@ RSpec.describe 'In-place rule masking' do
         with(anything, 'application/pdf', anything).
         and_raise(AlaveteliTextMasker::PDFMaskingError, 'synthetic fault')
 
-      post apply_manage_attachment_revision_path(pdf_part, rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, rev),
            params: { reviewed: '1', reason: 'Upload replacement pdf',
                      output_sha256: rev.output_sha256 }
 
@@ -538,7 +538,7 @@ RSpec.describe 'In-place rule masking' do
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'text_edit', text: 'Updated public text.' }
       end
       rev = AttachmentManagement::Revision.
@@ -546,7 +546,7 @@ RSpec.describe 'In-place rule masking' do
 
       expect(old_blob).not_to receive(:upload)
 
-      post apply_manage_attachment_revision_path(txt_part, rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, rev),
            params: { reviewed: '1', reason: 'Replace public text',
                      output_sha256: rev.output_sha256 }
 
@@ -577,7 +577,7 @@ RSpec.describe 'In-place rule masking' do
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'text_edit',
                        text: 'Contains BlackSecret and BlueSecret.' }
       end
@@ -596,7 +596,7 @@ RSpec.describe 'In-place rule masking' do
           m.call(*a)
         end
 
-      post apply_manage_attachment_revision_path(txt_part, rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, rev),
            params: { reviewed: '1', reason: 'Replace with ruled terms',
                      output_sha256: rev.output_sha256 }
 
@@ -701,7 +701,7 @@ RSpec.describe 'In-place rule masking' do
       )
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(attachment),
+        post admin_manage_attachment_revisions_path(attachment),
              params: { kind: 'upload', file: upload }
       end
       rev = AttachmentManagement::Revision.
@@ -729,14 +729,14 @@ RSpec.describe 'In-place rule masking' do
 
       sign_in(admin)
       perform_enqueued_jobs do
-        post manage_attachment_revisions_path(txt_part),
+        post admin_manage_attachment_revisions_path(txt_part),
              params: { kind: 'text_edit',
                        text: 'Edited with BlackSecret inside.',
                        black_mask: '1' }
       end
       txt_rev = AttachmentManagement::Revision.
                 where(foi_attachment_id: txt_part.id).order(:id).last
-      post apply_manage_attachment_revision_path(txt_part, txt_rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, txt_rev),
            params: { reviewed: '1', reason: 'Admin text edit',
                      output_sha256: txt_rev.output_sha256 }
 
@@ -752,7 +752,7 @@ RSpec.describe 'In-place rule masking' do
       )
       pdf_rev = build_ready_upload(pdf_part, secret_pdf, 'report.pdf',
                                    'application/pdf')
-      post apply_manage_attachment_revision_path(pdf_part, pdf_rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, pdf_rev),
            params: { reviewed: '1', reason: 'Admin pdf upload',
                      output_sha256: pdf_rev.output_sha256 }
 
@@ -797,7 +797,7 @@ RSpec.describe 'In-place rule masking' do
       allow(PDFRedactor).to receive(:redact).
         and_raise(PDFRedactor::PasswordRequired, 'encrypted')
 
-      post apply_manage_attachment_revision_path(pdf_part, pdf_rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, pdf_rev),
            params: { reviewed: '1', reason: 'Upload encrypted PDF',
                      output_sha256: pdf_rev.output_sha256 }
 
@@ -810,7 +810,7 @@ RSpec.describe 'In-place rule masking' do
       expect(Ability.new(owner).can?(:read, pdf_part)).to be(true)
       expect(Ability.new(owner).can?(:create_document, pdf_part)).to be(false)
 
-      get manage_attachment_path(pdf_part)
+      get admin_manage_attachment_path(pdf_part)
       expect(response).to have_http_status(:ok)
       expect(response.body).to include('Automatic masking failed on this file.')
       expect(response.body).to include(edit_admin_foi_attachment_path(pdf_part))
@@ -823,7 +823,7 @@ RSpec.describe 'In-place rule masking' do
         with(anything, 'application/pdf', anything).
         and_raise(AlaveteliTextMasker::PDFMaskingError, 'synthetic fault')
 
-      post apply_manage_attachment_revision_path(pdf_part, fault_rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, fault_rev),
            params: { reviewed: '1', reason: 'Upload broken PDF',
                      output_sha256: fault_rev.output_sha256 }
 
@@ -851,12 +851,12 @@ RSpec.describe 'In-place rule masking' do
 
       zip_rev = build_ready_upload(txt_part, "PK\x03\x04binary".b,
                                    'archive.zip', 'application/zip')
-      get manage_attachment_revision_path(txt_part, zip_rev)
+      get admin_manage_attachment_revision_path(txt_part, zip_rev)
       expect(response).to have_http_status(:ok)
       expect(response.body).
         to include('Automatic black masking doesn’t run on this file format.')
 
-      post apply_manage_attachment_revision_path(txt_part, zip_rev),
+      post apply_admin_manage_attachment_revision_path(txt_part, zip_rev),
            params: { reviewed: '1', accept_format_change: '1',
                      reason: 'Upload zip archive',
                      output_sha256: zip_rev.output_sha256 }
@@ -880,7 +880,7 @@ RSpec.describe 'In-place rule masking' do
 
       expect(Disclosures::Ocr).not_to receive(:pdf_page)
       with_setting(Disclosures, :ocr, true) do
-        post apply_manage_attachment_revision_path(pdf_part, raster_rev),
+        post apply_admin_manage_attachment_revision_path(pdf_part, raster_rev),
              params: { reviewed: '1', reason: 'Box redaction',
                        output_sha256: raster_rev.output_sha256 }
       end
@@ -916,7 +916,7 @@ RSpec.describe 'In-place rule masking' do
         with(anything, 'application/pdf', anything).
         and_raise(AlaveteliTextMasker::PDFMaskingError, 'synthetic fault')
 
-      post apply_manage_attachment_revision_path(pdf_part, rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, rev),
            params: { reviewed: '1', reason: 'Upload broken pdf',
                      output_sha256: rev.output_sha256 }
 
@@ -955,7 +955,7 @@ RSpec.describe 'In-place rule masking' do
         with(anything, 'application/pdf', anything).
         and_raise(AlaveteliTextMasker::PDFMaskingError, 'synthetic fault')
 
-      post apply_manage_attachment_revision_path(pdf_part, rev),
+      post apply_admin_manage_attachment_revision_path(pdf_part, rev),
            params: { reviewed: '1', reason: 'Upload blue pdf',
                      output_sha256: rev.output_sha256 }
 

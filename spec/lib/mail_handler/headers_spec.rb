@@ -154,6 +154,19 @@ RSpec.describe MailHandler::Headers do
       mail = Mail.new
       expect(get_auto_submitted(mail)).to be_nil
     end
+
+    it 'returns the first value if the header is repeated' do
+      mail = Mail.new(<<~EOF)
+        From: "FOI Person" <foiperson@localhost>
+        Auto-Submitted: auto-replied
+        Auto-Submitted: auto-generated
+        Subject: Test
+
+        Test
+      EOF
+
+      expect(get_auto_submitted(mail)).to eq('auto-replied')
+    end
   end
 
   describe :address_from_name_and_email do

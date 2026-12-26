@@ -1,8 +1,16 @@
 module Disclosures
-  # Shared manage, edit, update, destroy and withdraw actions mixed into public
-  # and admin Disclosures document controllers.
+  # Shared create, manage, edit, update, destroy, and withdraw actions for
+  # requester and admin document controllers.
   module DocumentManagement
     EDITABLE = %w[title description document_date kind].freeze
+
+    def create
+      require_ability(:create_document, source_attachment)
+      document = new_document.create!
+      redirect_with(manage_path(document), notice: _('Document made.'))
+    rescue Error => e
+      redirect_with(back_to_request_path(source_attachment), error: e.message)
+    end
 
     def manage
       unless can?(:view_document_pages, @document)
@@ -39,7 +47,7 @@ module Disclosures
       end
       if saved
         back = publish_flow_check_path(@document) if params[:flow] == 'check'
-        return redirect_with(back || disclosure_manage_document_path(@document),
+        return redirect_with(back || manage_path(@document),
                              notice: _('Details saved.'))
       end
 
@@ -51,7 +59,7 @@ module Disclosures
       require_ability(:delete_document)
       unless params[:confirm] == '1'
         return redirect_with(
-          disclosure_manage_document_path(@document),
+          manage_path(@document),
           error: _('Tick that you want to delete the draft.')
         )
       end
@@ -75,18 +83,25 @@ module Disclosures
         Publication.new(@document, user: current_user).
           withdraw!(reason: params[:reason])
       end
-      redirect_with(
-        flow_receipt_path || disclosure_manage_document_path(@document),
-        notice: _('Withdrawn. It is no longer public.')
-      )
+      redirect_with(flow_receipt_path || manage_path(@document),
+                    notice: _('Withdrawn. It is no longer public.'))
     rescue Error => e
-      redirect_with(
-        flow_receipt_path || disclosure_manage_document_path(@document),
-        error: e.message
-      )
+      redirect_with(flow_receipt_path || manage_path(@document),
+                    error: e.message)
     end
 
     private
+
+    def source_attachment
+      @source_attachment ||= FoiAttachment.find(params[:attachment_id].to_s)
+    end
+
+    def new_document
+      Creation.new(user: current_user,
+                   attachment: source_attachment,
+                   kind: params[:kind],
+                   email_text: params[:source] == 'email_text')
+    end
 
     def details_params
       params.require(:document).

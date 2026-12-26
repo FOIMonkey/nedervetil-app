@@ -67,7 +67,7 @@ module ApplicationHelper
                   tag.h1(title, class: 'page-band__title')
                 ])
     end
-    return header if controller.is_a?(AdminController)
+    return header if admin_page?
 
     safe_join([header, band_notice])
   end

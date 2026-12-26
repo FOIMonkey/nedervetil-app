@@ -111,7 +111,7 @@ RSpec.describe 'Disclosures views by role' do
                    "/request/#{info_request.url_title}/publish/" \
                    "#{document.incoming_message_id}/check"
                  else
-                   "#{document_path(document)}/manage"
+                   "/admin#{document_path(document)}/manage"
                  end
       expect(line.at_css('a')['href']).to eq(expected)
     end

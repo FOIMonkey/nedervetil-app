@@ -34,7 +34,7 @@
           <% end %>
 
           <% if can?(:manage_attachment, a) && !publishes %>
-            <%= link_to _('Manage'), manage_attachment_path(a), class: 'attachment__manage' %>
+            <%= link_to _('Manage'), attachment_management_path(a), class: 'attachment__manage' %>
           <% end %>
 
           <% if note = a.extra_note %>

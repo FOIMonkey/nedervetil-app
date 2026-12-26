@@ -43,7 +43,7 @@
       <div class="admin-jump__group">
         <div class="admin-jump__heading">Documents</div>
         <% @documents.each do |doc| %>
-          <%= link_to disclosure_manage_document_path(doc), class: 'admin-jump__item' do %>
+          <%= link_to admin_disclosure_manage_document_path(doc), class: 'admin-jump__item' do %>
             <strong><%= doc.title %></strong>
             <span class="muted"><%= document_state(doc) %><% if doc.authority %> · <%= doc.authority.name %><% end %></span>
           <% end %>

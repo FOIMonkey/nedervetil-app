@@ -95,7 +95,7 @@ RSpec.describe 'The box and text editors', js: true do
 
     it 'draws a box by dragging, steps back and forward, and sends it' do
       using_session(login(admin)) do
-        visit manage_attachment_redact_path(attachment)
+        visit admin_manage_attachment_redact_path(attachment)
         expect(page).to have_text('No boxes yet.')
 
         drag_box(1, [0.2, 0.3], [0.6, 0.4])
@@ -130,7 +130,7 @@ RSpec.describe 'The box and text editors', js: true do
 
     it 'places, moves, sizes and removes a box with the keyboard' do
       using_session(login(admin)) do
-        visit manage_attachment_redact_path(attachment)
+        visit admin_manage_attachment_redact_path(attachment)
         sheet_rect(1)
         within('.redaction-page[data-page="1"]') { click_button 'Add a box' }
         expect(page).to have_text('1 box in total.')
@@ -174,7 +174,7 @@ RSpec.describe 'The box and text editors', js: true do
         info_request, [['long.pdf', 'application/pdf', long_pdf]]
       ).get_attachments_for_display.find { |part| part.filename == 'long.pdf' }
       using_session(login(admin)) do
-        visit manage_attachment_redact_path(long)
+        visit admin_manage_attachment_redact_path(long)
         expect(page).to have_css('form.is-ready')
         within('.redaction-page[data-page="4"]') do
           expect(page).to have_button('Add a box', disabled: false)
@@ -188,7 +188,7 @@ RSpec.describe 'The box and text editors', js: true do
 
     it 'starts again cleanly when its form is taken out and put back' do
       using_session(login(admin)) do
-        visit manage_attachment_redact_path(attachment)
+        visit admin_manage_attachment_redact_path(attachment)
         sheet_rect(1)
         within('.redaction-page[data-page="1"]') { click_button 'Add a box' }
         expect(page).to have_text('1 box in total.')

@@ -15,7 +15,7 @@
       <% elsif suggestion.suggestion != 'none' && (can?(:create_document, row.attachment) || can?(:request_document_review, row.attachment)) %>
         <% make_directly = can?(:create_document, row.attachment) %>
         <%# data-turbo="false": making it ends on an admin page, which loads in full. %>
-        <%= form_tag make_directly ? disclosure_documents_path : disclosure_request_document_review_path, class: 'documents-panel__make', data: { turbo: false } do %>
+        <%= form_tag new_document_path(row.attachment), class: 'documents-panel__make', data: { turbo: false } do %>
           <input type="hidden" name="attachment_id" value="<%= row.attachment.id %>">
           <% if row.email_text %><input type="hidden" name="source" value="email_text"><% end %>
           <% Disclosures::Document::KIND_LABELS.each_key do |kind| %>

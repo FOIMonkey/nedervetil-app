@@ -22,7 +22,7 @@
           <% if can?(:withdraw_document, document) %>
             <details class="publish-receipt__withdraw">
               <summary><%= can?(:publish_document, document) ? _('Withdraw') : _('Withdraw (only an admin can share it again)') %><span class="visually-hidden">: <%= document.title %></span></summary>
-              <%= form_tag disclosure_withdraw_document_path(document) do %>
+              <%= form_tag document_withdrawal_path(document) do %>
                 <%= hidden_field_tag :flow, '1', id: nil %>
                 <label for="reason-<%= document.public_id %>"><%= _('Why? It goes in the document’s history.') %></label>
                 <input type="text" id="reason-<%= document.public_id %>" name="reason" maxlength="500" required>

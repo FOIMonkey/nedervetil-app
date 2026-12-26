@@ -1,7 +1,7 @@
 <% @title = @document.title %>
 <article class="document admin-doc-manage" aria-labelledby="document-title">
   <nav class="admin-doc-manage__crumbs" aria-label="Breadcrumb">
-    <%= link_to '← Review queue', disclosure_document_reviews_path %>
+    <%= link_to '← Review queue', admin_disclosure_document_reviews_path %>
     <% if @document.info_request %>
       <span aria-hidden="true">·</span>
       <%= link_to "Request ##{@document.info_request.id}", admin_request_path(@document.info_request) %>
