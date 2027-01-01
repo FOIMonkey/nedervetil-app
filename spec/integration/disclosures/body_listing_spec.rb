@@ -14,7 +14,7 @@ RSpec.describe 'Authority list pages' do
         queries << payload[:sql]
       end
     end
-    ActiveSupport::Notifications.subscribed(listener, 'sql.active_record') do
+    measure_request_sql(listener) do
       yield
     end
     queries

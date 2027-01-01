@@ -63,7 +63,7 @@ RSpec.describe TopicChange do
   end
 
   describe 'with writes committed from two connections' do
-    self.use_transactional_tests = false
+    include_context 'with concurrent database connections'
 
     let!(:datasets) { TopicDataset.order(:id).first(2) }
     let!(:titles) { datasets.map(&:title) }
@@ -79,13 +79,6 @@ RSpec.describe TopicChange do
 
     def in_thread(&block)
       Thread.new { ActiveRecord::Base.connection_pool.with_connection(&block) }
-    end
-
-    def waiting_on_a_lock?
-      ActiveRecord::Base.connection.select_value(<<~SQL).positive?
-        SELECT count(*) FROM pg_stat_activity
-        WHERE datname = current_database() AND wait_event_type = 'Lock'
-      SQL
     end
 
     it 'holds a later write until the earlier commits, so the newest id moves with each commit' do

@@ -18,7 +18,7 @@ RSpec.describe 'What a request page costs' do
 
       count += 1
     end
-    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+    measure_request_sql(counter) do
       get path
     end
     count
@@ -96,7 +96,7 @@ RSpec.describe 'What a request page costs' do
       counter = ->(*, payload) do
         count += 1 if payload[:name] == 'Disclosures::Event Load'
       end
-      ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+      measure_request_sql(counter) do
         get path
       end
       expect(response).to have_http_status(:ok)

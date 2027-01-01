@@ -30,7 +30,7 @@ RSpec.describe 'Reading the public copy of a document' do
       sql = payload[:sql]
       queries << sql if sql.match?(/\A\s*(SELECT|WITH)\s/i)
     end
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+    measure_request_sql(callback) do
       yield
     end
     queries

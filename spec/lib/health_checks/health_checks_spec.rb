@@ -13,6 +13,28 @@ RSpec.describe HealthChecks do
       check = double('BadCheck')
       expect(add(check)).to eq(false)
     end
+
+    it 'keeps quiet activity visible without failing an operational service' do
+      service = double(ok?: true)
+      quiet = double(ok?: false)
+      add(service)
+      add(quiet, activity: true)
+      expect(all).to contain_exactly(service, quiet)
+      expect(activity_checks).to eq([quiet])
+      expect(operational_checks).to eq([service])
+      expect(quiet).not_to receive(:ok?)
+      expect(ok?).to be true
+    end
+
+    it 'treats time limits as operational unless explicitly marked as activity' do
+      add(HealthChecks::Checks::PeriodCheck.new { 2.days.ago })
+      expect(ok?).to be false
+    end
+
+    it 'does not report healthy if only activity has been registered' do
+      add(double(ok?: true), activity: true)
+      expect(ok?).to be false
+    end
   end
 
   describe '#all' do
@@ -38,7 +60,7 @@ RSpec.describe HealthChecks do
         double('FakeCheck', ok?: true),
         double('TestCheck', ok?: true)
       ]
-      allow(HealthChecks).to receive_messages(all: checks)
+      allow(HealthChecks).to receive_messages(operational_checks: checks)
 
       expect(HealthChecks.ok?).to be true
     end
@@ -49,7 +71,7 @@ RSpec.describe HealthChecks do
         double('FakeCheck', ok?: false),
         double('TestCheck', ok?: false)
       ]
-      allow(HealthChecks).to receive_messages(all: checks)
+      allow(HealthChecks).to receive_messages(operational_checks: checks)
 
       expect(HealthChecks.ok?).to be false
     end
@@ -60,7 +82,7 @@ RSpec.describe HealthChecks do
         double('FakeCheck', ok?: false),
         double('TestCheck', ok?: true)
       ]
-      allow(HealthChecks).to receive_messages(all: checks)
+      allow(HealthChecks).to receive_messages(operational_checks: checks)
 
       expect(HealthChecks.ok?).to be false
     end

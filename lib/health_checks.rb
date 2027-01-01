@@ -10,12 +10,23 @@ module HealthChecks
   extend self
 
   def all
-    @checks ||= []
+    activity_checks + operational_checks
   end
 
-  def add(check)
+  def activity_checks
+    @activity_checks ||= []
+  end
+
+  def operational_checks
+    @operational_checks ||= []
+  end
+
+  # Only explicitly identified activity indicators are advisory. A check
+  # for a scheduled task can still use a time limit and affect health.
+  def add(check, activity: false)
     if valid_check?(check)
-      all << check
+      checks = activity ? activity_checks : operational_checks
+      checks << check
       check
     else
       false
@@ -27,7 +38,7 @@ module HealthChecks
   end
 
   def ok?
-    all.all?(&:ok?)
+    operational_checks.any? && operational_checks.all?(&:ok?)
   end
 
   private

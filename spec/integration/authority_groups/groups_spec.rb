@@ -241,8 +241,7 @@ RSpec.describe 'Authority groups' do
             queries << payload[:sql]
           end
         end
-        ActiveSupport::Notifications.
-          subscribed(listener, 'sql.active_record') { get path }
+        measure_request_sql(listener) { get path }
         expect(response).to have_http_status(:ok)
         expect(queries.grep(/\ASELECT "info_requests"\.\*/)).to be_empty
         queries.size

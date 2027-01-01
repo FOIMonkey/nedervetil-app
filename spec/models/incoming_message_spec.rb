@@ -100,8 +100,7 @@ RSpec.describe IncomingMessage do
     end
 
     context 'when another process parses the message concurrently' do
-      # Threads need their own connections and to see committed data
-      self.use_transactional_tests = false
+      include_context 'with concurrent database connections'
 
       let(:message) do
         FactoryBot.create(:incoming_message, :with_html_attachment)
