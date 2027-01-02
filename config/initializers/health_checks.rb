@@ -52,9 +52,9 @@ Rails.application.config.after_initialize do
     success_message: _('The Office worker can run')
   )
 
-  HealthChecks.add user_last_created
-  HealthChecks.add incoming_message_last_created
-  HealthChecks.add outgoing_message_last_created
+  HealthChecks.add user_last_created, activity: true
+  HealthChecks.add incoming_message_last_created, activity: true
+  HealthChecks.add outgoing_message_last_created, activity: true
   HealthChecks.add pdf_masking
   HealthChecks.add outlook_conversion
   HealthChecks.add mail_read

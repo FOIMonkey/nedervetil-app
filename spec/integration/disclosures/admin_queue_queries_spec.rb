@@ -48,7 +48,7 @@ RSpec.describe 'Admin queue queries' do
       event = args.last
       sql << event[:sql] unless event[:cached] || event[:name] == 'SCHEMA'
     end
-    ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+    measure_request_sql(callback) do
       get path
     end
     expect(response).to have_http_status(:ok), path

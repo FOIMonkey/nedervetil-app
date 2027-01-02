@@ -199,7 +199,7 @@ RSpec.describe 'Your documents batched visibility checks' do
         event = args.last
         seen[:records][event[:class_name]] += event[:record_count]
       end
-      ActiveSupport::Notifications.subscribed(sql, 'sql.active_record') do
+      measure_request_sql(sql) do
         ActiveSupport::Notifications.subscribed(built,
                                                 'instantiation.active_record') {
           get '/documents/yours'

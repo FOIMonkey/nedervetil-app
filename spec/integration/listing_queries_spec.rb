@@ -21,7 +21,7 @@ RSpec.describe 'What a list costs as it grows' do
 
       list << payload[:sql]
     end
-    ActiveSupport::Notifications.subscribed(counter, 'sql.active_record') do
+    measure_request_sql(counter) do
       get path
     end
     expect(response).to have_http_status(:ok)

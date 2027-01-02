@@ -1,7 +1,8 @@
 <h1>Health Checks</h1>
 
+<h2>Operational checks</h2>
 <div class="checks">
-  <% @health_checks.each do |check| %>
+  <% @operational_checks.each do |check| %>
     <div class="check">
       <ul>
         <li>Message: <%= check_status(check) %></li>
@@ -9,4 +10,17 @@
       </ul>
     </div>
   <% end %>
+</div>
+
+<div class="activity">
+  <h2>Recent activity</h2>
+  <p>Advisory only. Quiet periods do not affect service health.</p>
+  <% if ReadOnly.feature?(:signups) %>
+    <p>Sign-ups are closed.</p>
+  <% end %>
+  <ul>
+    <% @activity_checks.each do |check| %>
+      <li><%= check.message %></li>
+    <% end %>
+  </ul>
 </div>

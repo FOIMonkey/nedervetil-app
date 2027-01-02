@@ -222,9 +222,22 @@ RSpec.describe RequestLimits do
 end
 
 RSpec.describe 'Request limits under simultaneous submissions' do
-  self.use_transactional_tests = false
+  include_context 'with concurrent database connections'
   include_context 'with request limits on, on the real clock'
   include_context 'with incoming attention off'
+
+  def expect_submissions(first, second, proceed)
+    begin
+      Timeout.timeout(10) { sleep 0.05 until waiting_on_a_lock? }
+    ensure
+      # Even on timeout, let the workers finish before removing their rows.
+      proceed << true
+      [first, second].each do |thread|
+        thread.join(15) || raise('submission did not finish')
+      end
+    end
+    expect([first.value, second.value]).to contain_exactly(:sent, :refused)
+  end
 
   # Follow-ups to two different requests: nothing else in their creation locks
   # a shared row, so only RequestLimits' lock on the account can order them.
@@ -262,14 +275,7 @@ RSpec.describe 'Request limits under simultaneous submissions' do
     first = send.call(requests[0], true)
     Timeout.timeout(10) { ready.pop }
     second = send.call(requests[1], false)
-    Timeout.timeout(10) do
-      sleep 0.05 until ActiveRecord::Base.connection.select_value(
-        "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-      ).to_i.positive?
-    end
-    proceed << true
-    expect([first, second].map { |thread| thread.join(15).value }).
-      to contain_exactly(:sent, :refused)
+    expect_submissions(first, second, proceed)
     expect(OutgoingMessage.where(info_request_id: requests.map(&:id),
                                  message_type: 'followup').count).to eq(1)
   ensure
@@ -312,14 +318,7 @@ RSpec.describe 'Request limits under simultaneous submissions' do
     first = send.call(true, bodies[0], 'Gritting routes 2025')
     Timeout.timeout(10) { ready.pop }
     second = send.call(false, bodies[1], 'Bin collection rounds 2025')
-    Timeout.timeout(10) do
-      sleep 0.05 until ActiveRecord::Base.connection.select_value(
-        "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-      ).to_i.positive?
-    end
-    proceed << true
-    expect([first, second].map { |thread| thread.join(15).value }).
-      to contain_exactly(:sent, :refused)
+    expect_submissions(first, second, proceed)
     expect(InfoRequest.where(user_id: user.id).count).to eq(1)
   ensure
     proceed&.<<(true)

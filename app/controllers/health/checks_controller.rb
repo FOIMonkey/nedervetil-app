@@ -7,7 +7,8 @@ module Health
   #
   class ChecksController < ApplicationController
     def index
-      @health_checks = HealthChecks.all
+      @operational_checks = HealthChecks.operational_checks
+      @activity_checks = HealthChecks.activity_checks
 
       if HealthChecks.ok?
         render action: :index, layout: false

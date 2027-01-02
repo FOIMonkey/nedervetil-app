@@ -87,7 +87,7 @@ RSpec.describe Deadlines::Overview do
         to eq(['0 New replies',
                '0 Late',
                '10 Coming up Next ' \
-               "#{Deadlines::Overview.format_date(today + 1)}"])
+               "#{Deadlines::Overview.format_date(today + 1, today)}"])
       expect(page.at_css('[data-pile="needs"]')).to be_nil
     end
 
